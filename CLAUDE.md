@@ -17,7 +17,29 @@ Haze 是一個 Windows 桌面工具：按快捷鍵就把目前焦點中的視窗
 
 - 不用每次問，可以自己 commit。
 - 改得越頻繁，就要越常 commit。每完成一個有意義的小段落就 commit 一次，例如一份 ADR、一個實驗、一個功能、一次修正，不要累積一大包再一次 commit。
-- commit 訊息用繁體中文，第一行寫「做了什麼」。
+- commit 訊息照 [Conventional Commits](https://www.conventionalcommits.org/) 規範：開頭的類型關鍵字維持英文（業界通用、工具也認得），描述用繁體中文。
+
+  ```
+  <類型>(<範圍，可省略>): <一句話描述>
+
+  <內文，可省略：為什麼要改、改了什麼>
+  ```
+
+  | 類型 | 用在 |
+  |---|---|
+  | `feat` | 新功能 |
+  | `fix` | 修 bug |
+  | `docs` | 只改文件（含 ADR、CONTEXT.md） |
+  | `refactor` | 重構，不改行為 |
+  | `perf` | 效能改善 |
+  | `test` | 測試 |
+  | `build` | 建置設定、相依套件 |
+  | `ci` | 自動化流程 |
+  | `chore` | 雜事（.gitignore、設定檔等） |
+  | `exp` | 本專案自訂：`experiments/` 裡的技術驗證 |
+
+  範例：`docs(adr): 新增 ADR-0004 多視窗鎖定與全部解鎖`、`feat(veil): 實作霧化遮罩`
+- 有破壞性變更時，類型後面加 `!`，例如 `feat!: ...`。
 
 ## 分支規則
 
