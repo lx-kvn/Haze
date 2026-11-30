@@ -1,0 +1,552 @@
+# 2026-12-01 02:38:20  D:\Github\Haze_專案\cargo-target-exp\release\haze-exp05.exe watcher --rounds 20 --settle-ms 400 --observe-ms 800 --out D:\Github\Haze_專案\Haze\experiments\05-reshow-flash\results
+開始時間：2026-12-01 02:38:21
+target：pid 45420，視窗 (880,470)-(1680,970)，內容區 (889,508)-(1671,961)
+hook：SHOW=ok FOREGROUND=ok LOCATION=ok
+畫面偵測：\\.\DISPLAY1 螢幕 (0, 0, 2560, 1440) 檢查範圍(螢幕內) (889, 508, 782, 453) API DuplicateOutput1
+健全性檢查（target 顯示時偵測得到洋紅）：通過
+設定：每組 20 輪，settle 400 ms，observe 800 ms，QPC 頻率 10000000 Hz
+== plain 上鎖：（無額外操作）
+[plain                 show          #01] 事件   58.78 ms (SHOW      ) 藏回   76.55 ms | 洋紅 21 格 首   80.93 末  468.93 ms
+[plain                 show          #02] 事件    5.88 ms (SHOW      ) 藏回   15.06 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #03] 事件   17.66 ms (SHOW      ) 藏回   47.36 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #04] 事件   38.67 ms (SHOW      ) 藏回   81.66 ms | 洋紅  0 格 首         末         ms  [漏格 acc=3]
+[plain                 show          #05] 事件   27.31 ms (SHOW      ) 藏回   56.80 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #06] 事件   46.78 ms (SHOW      ) 藏回  100.06 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #07] 事件   73.08 ms (SHOW      ) 藏回  109.08 ms | 洋紅  0 格 首         末         ms  [漏格 acc=3]
+[plain                 show          #08] 事件   34.86 ms (SHOW      ) 藏回   64.41 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #09] 事件   42.77 ms (SHOW      ) 藏回   65.05 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #10] 事件   64.24 ms (SHOW      ) 藏回  106.30 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #11] 事件   61.86 ms (SHOW      ) 藏回  107.87 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #12] 事件   48.87 ms (SHOW      ) 藏回   81.87 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #13] 事件   55.19 ms (SHOW      ) 藏回   67.41 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #14] 事件   64.74 ms (SHOW      ) 藏回   74.72 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #15] 事件   38.59 ms (SHOW      ) 藏回   58.22 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #16] 事件   42.10 ms (SHOW      ) 藏回   61.38 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #17] 事件   41.56 ms (SHOW      ) 藏回   60.80 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #18] 事件   57.70 ms (SHOW      ) 藏回   79.78 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #19] 事件   54.00 ms (SHOW      ) 藏回   68.93 ms | 洋紅  0 格 首         末         ms
+[plain                 show          #20] 事件   84.55 ms (SHOW      ) 藏回  103.69 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #01] 事件   47.88 ms (SHOW      ) 藏回   67.24 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #02] 事件   51.98 ms (SHOW      ) 藏回   73.31 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #03] 事件   51.98 ms (SHOW      ) 藏回   78.22 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #04] 事件   49.85 ms (SHOW      ) 藏回   75.41 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #05] 事件   53.64 ms (SHOW      ) 藏回   73.41 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #06] 事件   53.14 ms (SHOW      ) 藏回   70.84 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #07] 事件   66.44 ms (SHOW      ) 藏回   95.92 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #08] 事件   50.81 ms (SHOW      ) 藏回   73.83 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #09] 事件   55.32 ms (SHOW      ) 藏回  111.10 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #10] 事件   67.78 ms (SHOW      ) 藏回   90.35 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #11] 事件   50.67 ms (SHOW      ) 藏回   84.00 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #12] 事件   57.22 ms (SHOW      ) 藏回   89.18 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #13] 事件   63.61 ms (SHOW      ) 藏回  104.11 ms | 洋紅 20 格 首  107.73 末  239.68 ms
+[plain                 restore       #14] 事件   49.88 ms (SHOW      ) 藏回   92.77 ms | 洋紅 18 格 首  112.85 末  229.24 ms
+[plain                 restore       #15] 事件   56.81 ms (SHOW      ) 藏回   83.32 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #16] 事件   49.71 ms (SHOW      ) 藏回  105.33 ms | 洋紅 20 格 首   92.79 末  223.84 ms
+[plain                 restore       #17] 事件   58.06 ms (SHOW      ) 藏回   67.98 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #18] 事件   90.61 ms (SHOW      ) 藏回  131.84 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #19] 事件  118.71 ms (SHOW      ) 藏回  157.79 ms | 洋紅  0 格 首         末         ms
+[plain                 restore       #20] 事件   89.89 ms (SHOW      ) 藏回  149.52 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #01] 事件   89.28 ms (SHOW      ) 藏回  134.10 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #02] 事件  126.70 ms (SHOW      ) 藏回  159.22 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #03] 事件  101.98 ms (SHOW      ) 藏回  172.55 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #04] 事件   99.28 ms (SHOW      ) 藏回  181.22 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #05] 事件   89.16 ms (SHOW      ) 藏回  131.63 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #06] 事件  103.78 ms (SHOW      ) 藏回  136.51 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #07] 事件  114.51 ms (SHOW      ) 藏回  157.17 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #08] 事件  118.39 ms (SHOW      ) 藏回  153.79 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #09] 事件   91.78 ms (SHOW      ) 藏回  160.33 ms | 洋紅 20 格 首  146.92 末  279.57 ms
+[plain                 shownormal_fg #10] 事件   95.70 ms (SHOW      ) 藏回  136.75 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #11] 事件  100.21 ms (SHOW      ) 藏回  119.48 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #12] 事件  108.26 ms (SHOW      ) 藏回  134.12 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #13] 事件   80.31 ms (SHOW      ) 藏回  103.24 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #14] 事件   47.70 ms (SHOW      ) 藏回   90.79 ms | 洋紅 20 格 首   91.93 末  221.23 ms
+[plain                 shownormal_fg #15] 事件   47.19 ms (SHOW      ) 藏回   55.49 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #16] 事件   49.17 ms (SHOW      ) 藏回  102.80 ms | 洋紅 21 格 首   93.88 末  231.75 ms
+[plain                 shownormal_fg #17] 事件   63.40 ms (SHOW      ) 藏回   74.81 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #18] 事件   56.57 ms (SHOW      ) 藏回   76.07 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #19] 事件   57.17 ms (SHOW      ) 藏回   72.95 ms | 洋紅  0 格 首         末         ms
+[plain                 shownormal_fg #20] 事件   52.71 ms (SHOW      ) 藏回   65.98 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #01] 事件   31.69 ms (SHOW      ) 藏回   63.82 ms | 洋紅 20 格 首   76.14 末  204.69 ms
+[plain                 setwindowpos  #02] 事件   30.70 ms (SHOW      ) 藏回   48.43 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #03] 事件   30.56 ms (SHOW      ) 藏回   47.88 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #04] 事件   32.15 ms (SHOW      ) 藏回   55.67 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #05] 事件   29.28 ms (SHOW      ) 藏回   48.98 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #06] 事件   26.45 ms (SHOW      ) 藏回   49.10 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #07] 事件   43.97 ms (SHOW      ) 藏回   61.56 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #08] 事件   26.78 ms (SHOW      ) 藏回   42.11 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #09] 事件   25.78 ms (SHOW      ) 藏回   66.43 ms | 洋紅 20 格 首   68.21 末  198.69 ms
+[plain                 setwindowpos  #10] 事件   26.26 ms (SHOW      ) 藏回   74.14 ms | 洋紅 20 格 首   74.43 末  204.21 ms
+[plain                 setwindowpos  #11] 事件   36.91 ms (SHOW      ) 藏回   61.20 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #12] 事件   41.49 ms (SHOW      ) 藏回   62.16 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #13] 事件   38.17 ms (SHOW      ) 藏回  100.09 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #14] 事件   48.62 ms (SHOW      ) 藏回   94.49 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #15] 事件   49.92 ms (SHOW      ) 藏回  108.08 ms | 洋紅 20 格 首  112.26 末  242.20 ms
+[plain                 setwindowpos  #16] 事件   55.82 ms (SHOW      ) 藏回   81.70 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #17] 事件   53.76 ms (SHOW      ) 藏回   86.41 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #18] 事件   52.67 ms (SHOW      ) 藏回  109.00 ms | 洋紅  0 格 首         末         ms
+[plain                 setwindowpos  #19] 事件   80.12 ms (SHOW      ) 藏回  143.28 ms | 洋紅 20 格 首  147.48 末  277.60 ms
+[plain                 setwindowpos  #20] 事件   42.45 ms (SHOW      ) 藏回  114.79 ms | 洋紅 20 格 首  117.76 末  246.64 ms
+== offscreen 上鎖：offscreen(placement=ok pos=ok now=6560,5440)
+[offscreen             show          #01] 事件   62.25 ms (SHOW      ) 藏回   87.27 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #02] 事件   63.69 ms (SHOW      ) 藏回  123.35 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #03] 事件   61.86 ms (SHOW      ) 藏回   79.64 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #04] 事件   52.99 ms (SHOW      ) 藏回   70.13 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #05] 事件   56.84 ms (SHOW      ) 藏回  108.53 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #06] 事件   51.67 ms (SHOW      ) 藏回  103.79 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #07] 事件  164.29 ms (SHOW      ) 藏回  222.58 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #08] 事件   87.84 ms (SHOW      ) 藏回  112.46 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #09] 事件  111.95 ms (SHOW      ) 藏回  160.22 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #10] 事件   92.06 ms (SHOW      ) 藏回  150.22 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #11] 事件   95.56 ms (SHOW      ) 藏回  134.37 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #12] 事件  197.21 ms (SHOW      ) 藏回  293.35 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #13] 事件  124.26 ms (SHOW      ) 藏回  167.13 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #14] 事件   95.70 ms (SHOW      ) 藏回  200.78 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #15] 事件  100.44 ms (SHOW      ) 藏回  147.54 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #16] 事件   89.08 ms (SHOW      ) 藏回  134.73 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #17] 事件  156.63 ms (SHOW      ) 藏回  217.33 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #18] 事件  102.48 ms (SHOW      ) 藏回  187.07 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #19] 事件   90.90 ms (SHOW      ) 藏回  142.58 ms | 洋紅  0 格 首         末         ms
+[offscreen             show          #20] 事件   90.07 ms (SHOW      ) 藏回  137.12 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #01] 事件   79.11 ms (SHOW      ) 藏回  110.67 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #02] 事件   98.93 ms (SHOW      ) 藏回  199.02 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #03] 事件   80.20 ms (SHOW      ) 藏回  106.37 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #04] 事件   55.10 ms (SHOW      ) 藏回   82.86 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #05] 事件   51.60 ms (SHOW      ) 藏回   86.24 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #06] 事件   80.27 ms (SHOW      ) 藏回   93.60 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #07] 事件   52.47 ms (SHOW      ) 藏回  106.34 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #08] 事件   66.64 ms (SHOW      ) 藏回   89.65 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #09] 事件   48.24 ms (SHOW      ) 藏回   60.61 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #10] 事件   62.33 ms (SHOW      ) 藏回   70.46 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #11] 事件   93.08 ms (SHOW      ) 藏回  113.40 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #12] 事件   50.41 ms (SHOW      ) 藏回   64.38 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #13] 事件   67.62 ms (SHOW      ) 藏回   97.07 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #14] 事件   54.08 ms (SHOW      ) 藏回   68.76 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #15] 事件   52.25 ms (SHOW      ) 藏回   75.21 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #16] 事件   52.09 ms (SHOW      ) 藏回   89.53 ms | 洋紅 20 格 首   98.06 末  227.90 ms
+[offscreen             restore       #17] 事件   52.85 ms (SHOW      ) 藏回   97.99 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #18] 事件  112.73 ms (SHOW      ) 藏回  195.26 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #19] 事件   60.03 ms (SHOW      ) 藏回   89.44 ms | 洋紅  0 格 首         末         ms
+[offscreen             restore       #20] 事件   54.05 ms (SHOW      ) 藏回   79.34 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #01] 事件   65.97 ms (SHOW      ) 藏回   85.46 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #02] 事件   59.78 ms (SHOW      ) 藏回   80.81 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #03] 事件   62.95 ms (SHOW      ) 藏回   96.83 ms | 洋紅  0 格 首         末         ms  [漏格 acc=2]
+[offscreen             shownormal_fg #04] 事件   60.71 ms (SHOW      ) 藏回  110.28 ms | 洋紅  0 格 首         末         ms  [漏格 acc=2]
+[offscreen             shownormal_fg #05] 事件   55.52 ms (SHOW      ) 藏回   77.96 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #06] 事件   62.55 ms (SHOW      ) 藏回  109.20 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #07] 事件   60.80 ms (SHOW      ) 藏回  129.05 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #08] 事件  118.89 ms (SHOW      ) 藏回  201.00 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #09] 事件  113.62 ms (SHOW      ) 藏回  154.87 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #10] 事件  128.37 ms (SHOW      ) 藏回  186.69 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #11] 事件   99.79 ms (SHOW      ) 藏回  162.78 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #12] 事件  131.46 ms (SHOW      ) 藏回  208.28 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #13] 事件  103.32 ms (SHOW      ) 藏回  148.62 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #14] 事件  155.47 ms (SHOW      ) 藏回  219.65 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #15] 事件  150.25 ms (SHOW      ) 藏回  198.12 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #16] 事件  127.55 ms (SHOW      ) 藏回  158.51 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #17] 事件   92.38 ms (SHOW      ) 藏回  144.54 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #18] 事件   89.17 ms (SHOW      ) 藏回  141.03 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #19] 事件  137.68 ms (SHOW      ) 藏回  175.59 ms | 洋紅  0 格 首         末         ms
+[offscreen             shownormal_fg #20] 事件  122.83 ms (SHOW      ) 藏回  181.93 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #01] 事件   47.98 ms (SHOW      ) 藏回  105.41 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #02] 事件   49.51 ms (SHOW      ) 藏回   92.07 ms | 洋紅 20 格 首   99.57 末  229.68 ms
+[offscreen             setwindowpos  #03] 事件   26.15 ms (SHOW      ) 藏回   86.69 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #04] 事件   28.63 ms (SHOW      ) 藏回   69.62 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #05] 事件   32.39 ms (SHOW      ) 藏回   80.90 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #06] 事件   37.08 ms (SHOW      ) 藏回   72.08 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #07] 事件   29.14 ms (SHOW      ) 藏回   74.47 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #08] 事件   29.26 ms (SHOW      ) 藏回   73.80 ms | 洋紅 20 格 首   79.94 末  209.66 ms
+[offscreen             setwindowpos  #09] 事件   34.96 ms (SHOW      ) 藏回   47.22 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #10] 事件   48.59 ms (SHOW      ) 藏回  101.64 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #11] 事件   38.22 ms (SHOW      ) 藏回   93.85 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #12] 事件   27.89 ms (SHOW      ) 藏回   58.40 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #13] 事件   25.86 ms (SHOW      ) 藏回   76.52 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #14] 事件   45.58 ms (SHOW      ) 藏回   84.49 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #15] 事件   40.59 ms (SHOW      ) 藏回   82.08 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #16] 事件   32.78 ms (SHOW      ) 藏回   80.21 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #17] 事件   27.79 ms (SHOW      ) 藏回   72.46 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #18] 事件   31.19 ms (SHOW      ) 藏回   77.05 ms | 洋紅 20 格 首   85.21 末  214.18 ms
+[offscreen             setwindowpos  #19] 事件   25.94 ms (SHOW      ) 藏回   63.83 ms | 洋紅  0 格 首         末         ms
+[offscreen             setwindowpos  #20] 事件   51.21 ms (SHOW      ) 藏回  123.75 ms | 洋紅  0 格 首         末         ms
+== transparent 上鎖：layered(exstyle=ok has_layered=true alpha0=ok readback=alpha=0)
+[transparent           show          #01] 事件   58.64 ms (SHOW      ) 藏回   78.06 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #02] 事件   55.17 ms (SHOW      ) 藏回   89.86 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #03] 事件   52.36 ms (SHOW      ) 藏回   80.97 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #04] 事件   82.09 ms (SHOW      ) 藏回   98.51 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #05] 事件   53.48 ms (SHOW      ) 藏回   72.90 ms | 洋紅  0 格 首         末         ms  [漏格 acc=2]
+[transparent           show          #06] 事件   50.82 ms (SHOW      ) 藏回   67.56 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #07] 事件   45.37 ms (SHOW      ) 藏回   77.90 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #08] 事件   52.13 ms (SHOW      ) 藏回   74.62 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #09] 事件   90.05 ms (SHOW      ) 藏回  109.70 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #10] 事件   48.83 ms (SHOW      ) 藏回   70.06 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #11] 事件   58.07 ms (SHOW      ) 藏回   77.72 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #12] 事件   58.01 ms (SHOW      ) 藏回   83.07 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #13] 事件   50.87 ms (SHOW      ) 藏回   73.46 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #14] 事件   78.44 ms (SHOW      ) 藏回   99.19 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #15] 事件   54.46 ms (SHOW      ) 藏回   71.28 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #16] 事件   47.89 ms (SHOW      ) 藏回   68.42 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #17] 事件   56.48 ms (SHOW      ) 藏回   73.89 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #18] 事件   56.04 ms (SHOW      ) 藏回   77.36 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #19] 事件   52.97 ms (SHOW      ) 藏回   75.43 ms | 洋紅  0 格 首         末         ms
+[transparent           show          #20] 事件   54.88 ms (SHOW      ) 藏回   70.74 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #01] 事件   87.32 ms (SHOW      ) 藏回  107.23 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #02] 事件   59.54 ms (SHOW      ) 藏回   90.88 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #03] 事件  138.09 ms (SHOW      ) 藏回  190.65 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #04] 事件  136.10 ms (SHOW      ) 藏回  195.64 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #05] 事件  110.90 ms (SHOW      ) 藏回  165.88 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #06] 事件  114.26 ms (SHOW      ) 藏回  166.77 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #07] 事件   99.98 ms (SHOW      ) 藏回  130.62 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #08] 事件  154.75 ms (SHOW      ) 藏回  192.28 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #09] 事件   92.32 ms (SHOW      ) 藏回  116.83 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #10] 事件  163.35 ms (SHOW      ) 藏回  223.20 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #11] 事件   93.69 ms (SHOW      ) 藏回  156.67 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #12] 事件   61.70 ms (SHOW      ) 藏回   87.54 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #13] 事件   89.20 ms (SHOW      ) 藏回  134.27 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #14] 事件  105.90 ms (SHOW      ) 藏回  137.63 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #15] 事件  125.67 ms (SHOW      ) 藏回  173.48 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #16] 事件  103.83 ms (SHOW      ) 藏回  142.65 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #17] 事件   86.79 ms (SHOW      ) 藏回  110.13 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #18] 事件   70.61 ms (SHOW      ) 藏回   83.48 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #19] 事件   49.08 ms (SHOW      ) 藏回   68.53 ms | 洋紅  0 格 首         末         ms
+[transparent           restore       #20] 事件   67.63 ms (SHOW      ) 藏回   87.89 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #01] 事件   54.46 ms (SHOW      ) 藏回   70.35 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #02] 事件   58.30 ms (SHOW      ) 藏回   69.59 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #03] 事件   57.40 ms (SHOW      ) 藏回   79.66 ms | 洋紅  0 格 首         末         ms  [漏格 acc=2]
+[transparent           shownormal_fg #04] 事件   65.05 ms (SHOW      ) 藏回   91.01 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #05] 事件   85.57 ms (SHOW      ) 藏回  152.84 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #06] 事件   54.39 ms (SHOW      ) 藏回   73.35 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #07] 事件   80.45 ms (SHOW      ) 藏回   99.65 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #08] 事件   49.80 ms (SHOW      ) 藏回   66.77 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #09] 事件   73.65 ms (SHOW      ) 藏回   98.08 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #10] 事件   56.67 ms (SHOW      ) 藏回   74.57 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #11] 事件   52.37 ms (SHOW      ) 藏回   67.91 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #12] 事件   52.61 ms (SHOW      ) 藏回   75.88 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #13] 事件   53.09 ms (SHOW      ) 藏回   71.55 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #14] 事件   48.65 ms (SHOW      ) 藏回   66.11 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #15] 事件   71.18 ms (SHOW      ) 藏回   91.16 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #16] 事件   70.39 ms (SHOW      ) 藏回  139.92 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #17] 事件   79.28 ms (SHOW      ) 藏回  103.75 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #18] 事件   85.67 ms (SHOW      ) 藏回  126.27 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #19] 事件  110.06 ms (SHOW      ) 藏回  140.97 ms | 洋紅  0 格 首         末         ms
+[transparent           shownormal_fg #20] 事件  132.33 ms (SHOW      ) 藏回  242.94 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #01] 事件   74.31 ms (SHOW      ) 藏回  118.77 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #02] 事件   41.02 ms (SHOW      ) 藏回   84.77 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #03] 事件   43.05 ms (SHOW      ) 藏回   71.22 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #04] 事件   44.09 ms (SHOW      ) 藏回   81.87 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #05] 事件   54.21 ms (SHOW      ) 藏回  118.64 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #06] 事件  108.62 ms (SHOW      ) 藏回  129.49 ms | 洋紅  0 格 首         末         ms  [漏格 acc=2]
+[transparent           setwindowpos  #07] 事件   45.49 ms (SHOW      ) 藏回   72.51 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #08] 事件   64.90 ms (SHOW      ) 藏回  127.74 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #09] 事件   86.80 ms (SHOW      ) 藏回  134.66 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #10] 事件   30.39 ms (SHOW      ) 藏回   48.31 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #11] 事件   44.64 ms (SHOW      ) 藏回   75.00 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #12] 事件   35.00 ms (SHOW      ) 藏回   60.36 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #13] 事件   39.84 ms (SHOW      ) 藏回   52.71 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #14] 事件   31.70 ms (SHOW      ) 藏回   47.39 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #15] 事件   24.51 ms (SHOW      ) 藏回   83.41 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #16] 事件   33.81 ms (SHOW      ) 藏回   50.74 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #17] 事件   24.28 ms (SHOW      ) 藏回   37.66 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #18] 事件   26.20 ms (SHOW      ) 藏回   47.04 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #19] 事件   27.73 ms (SHOW      ) 藏回   36.99 ms | 洋紅  0 格 首         末         ms
+[transparent           setwindowpos  #20] 事件   24.76 ms (SHOW      ) 藏回   46.11 ms | 洋紅  0 格 首         末         ms
+== offscreen_transparent 上鎖：offscreen(placement=ok pos=ok now=6560,5440) layered(exstyle=ok has_layered=true alpha0=ok readback=alpha=0)
+[offscreen_transparent show          #01] 事件  129.30 ms (SHOW      ) 藏回  154.85 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #02] 事件   65.10 ms (SHOW      ) 藏回   86.01 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #03] 事件   49.03 ms (SHOW      ) 藏回   78.20 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #04] 事件   66.54 ms (SHOW      ) 藏回   93.26 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #05] 事件   47.63 ms (SHOW      ) 藏回   63.24 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #06] 事件   58.78 ms (SHOW      ) 藏回   80.24 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #07] 事件   55.21 ms (SHOW      ) 藏回   78.37 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #08] 事件   52.29 ms (SHOW      ) 藏回   73.50 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #09] 事件   47.79 ms (SHOW      ) 藏回   68.24 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #10] 事件   84.52 ms (SHOW      ) 藏回  105.42 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #11] 事件   56.77 ms (SHOW      ) 藏回  100.80 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #12] 事件   52.18 ms (SHOW      ) 藏回   74.70 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #13] 事件   50.62 ms (SHOW      ) 藏回   61.99 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #14] 事件   50.92 ms (SHOW      ) 藏回   79.27 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #15] 事件   48.24 ms (SHOW      ) 藏回   80.36 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #16] 事件   59.38 ms (SHOW      ) 藏回   77.60 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #17] 事件   56.14 ms (SHOW      ) 藏回   76.64 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #18] 事件   54.40 ms (SHOW      ) 藏回   70.43 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #19] 事件   57.46 ms (SHOW      ) 藏回   89.18 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent show          #20] 事件   66.84 ms (SHOW      ) 藏回  110.49 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #01] 事件  117.85 ms (SHOW      ) 藏回  171.97 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #02] 事件   91.30 ms (SHOW      ) 藏回  133.94 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #03] 事件   89.86 ms (SHOW      ) 藏回  146.92 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #04] 事件   83.73 ms (SHOW      ) 藏回  134.50 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #05] 事件  140.25 ms (SHOW      ) 藏回  198.15 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #06] 事件  123.15 ms (SHOW      ) 藏回  191.17 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #07] 事件  113.75 ms (SHOW      ) 藏回  186.92 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #08] 事件  144.88 ms (SHOW      ) 藏回  191.08 ms | 洋紅  0 格 首         末         ms  [漏格 acc=2]
+[offscreen_transparent restore       #09] 事件   97.93 ms (SHOW      ) 藏回  148.01 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #10] 事件   86.53 ms (SHOW      ) 藏回  157.88 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #11] 事件  128.87 ms (SHOW      ) 藏回  177.54 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #12] 事件   94.77 ms (SHOW      ) 藏回  115.56 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #13] 事件   67.25 ms (SHOW      ) 藏回   92.19 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #14] 事件   56.92 ms (SHOW      ) 藏回  134.06 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #15] 事件   48.82 ms (SHOW      ) 藏回   66.93 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #16] 事件   65.44 ms (SHOW      ) 藏回   77.41 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #17] 事件   76.01 ms (SHOW      ) 藏回  100.28 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #18] 事件   57.50 ms (SHOW      ) 藏回   86.67 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #19] 事件   50.79 ms (SHOW      ) 藏回   74.78 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent restore       #20] 事件   47.13 ms (SHOW      ) 藏回   72.62 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #01] 事件   63.41 ms (SHOW      ) 藏回  103.78 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #02] 事件   58.92 ms (SHOW      ) 藏回   75.51 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #03] 事件   51.29 ms (SHOW      ) 藏回   61.02 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #04] 事件   49.08 ms (SHOW      ) 藏回   81.57 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #05] 事件   54.38 ms (SHOW      ) 藏回   86.89 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #06] 事件   72.15 ms (SHOW      ) 藏回   83.09 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #07] 事件   50.51 ms (SHOW      ) 藏回   76.29 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #08] 事件   52.74 ms (SHOW      ) 藏回   71.66 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #09] 事件   63.26 ms (SHOW      ) 藏回   89.68 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #10] 事件   53.45 ms (SHOW      ) 藏回   73.32 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #11] 事件   92.62 ms (SHOW      ) 藏回  122.58 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #12] 事件   88.87 ms (SHOW      ) 藏回  144.09 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #13] 事件  103.20 ms (SHOW      ) 藏回  154.85 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #14] 事件   93.68 ms (SHOW      ) 藏回  146.51 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #15] 事件   82.72 ms (SHOW      ) 藏回  107.37 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #16] 事件  157.25 ms (SHOW      ) 藏回  225.03 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #17] 事件  119.38 ms (SHOW      ) 藏回  160.65 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #18] 事件  110.61 ms (SHOW      ) 藏回  153.37 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #19] 事件   95.75 ms (SHOW      ) 藏回  150.97 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent shownormal_fg #20] 事件   87.85 ms (SHOW      ) 藏回  191.83 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #01] 事件   77.25 ms (SHOW      ) 藏回  141.73 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #02] 事件   80.46 ms (SHOW      ) 藏回  132.88 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #03] 事件   47.29 ms (SHOW      ) 藏回   81.07 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #04] 事件   47.95 ms (SHOW      ) 藏回   92.58 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #05] 事件   46.27 ms (SHOW      ) 藏回   86.29 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #06] 事件   55.02 ms (SHOW      ) 藏回   69.99 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #07] 事件   40.86 ms (SHOW      ) 藏回   50.55 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #08] 事件   38.18 ms (SHOW      ) 藏回  112.96 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #09] 事件   29.06 ms (SHOW      ) 藏回   38.30 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #10] 事件   23.93 ms (SHOW      ) 藏回   36.39 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #11] 事件   26.67 ms (SHOW      ) 藏回   54.99 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #12] 事件   29.96 ms (SHOW      ) 藏回   54.69 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #13] 事件   28.57 ms (SHOW      ) 藏回   51.30 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #14] 事件   28.61 ms (SHOW      ) 藏回   54.60 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #15] 事件   39.94 ms (SHOW      ) 藏回   67.43 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #16] 事件   29.13 ms (SHOW      ) 藏回   38.93 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #17] 事件   33.41 ms (SHOW      ) 藏回   62.93 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #18] 事件   25.88 ms (SHOW      ) 藏回   41.56 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #19] 事件   33.41 ms (SHOW      ) 藏回   43.51 ms | 洋紅  0 格 首         末         ms
+[offscreen_transparent setwindowpos  #20] 事件   28.83 ms (SHOW      ) 藏回   47.80 ms | 洋紅  0 格 首         末         ms
+== cloak 上鎖：cloak=err 0x80070005 cloaked=2
+[cloak                 show          #01] 事件   67.69 ms (SHOW      ) 藏回   99.48 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #02] 事件   62.48 ms (SHOW      ) 藏回   76.47 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #03] 事件   51.71 ms (SHOW      ) 藏回   92.56 ms | 洋紅 20 格 首   99.21 末  229.28 ms
+[cloak                 show          #04] 事件   52.04 ms (SHOW      ) 藏回   69.63 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #05] 事件   50.37 ms (SHOW      ) 藏回   64.70 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #06] 事件   53.78 ms (SHOW      ) 藏回   74.43 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #07] 事件   59.66 ms (SHOW      ) 藏回   90.74 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #08] 事件   54.01 ms (SHOW      ) 藏回   80.53 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #09] 事件   55.97 ms (SHOW      ) 藏回   78.67 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #10] 事件   56.98 ms (SHOW      ) 藏回   78.78 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #11] 事件   57.23 ms (SHOW      ) 藏回   84.99 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #12] 事件   64.32 ms (SHOW      ) 藏回   85.42 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #13] 事件   52.88 ms (SHOW      ) 藏回   69.21 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #14] 事件   55.91 ms (SHOW      ) 藏回   64.78 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #15] 事件   58.07 ms (SHOW      ) 藏回   95.33 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #16] 事件   55.58 ms (SHOW      ) 藏回   74.26 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #17] 事件   59.06 ms (SHOW      ) 藏回   93.17 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #18] 事件   72.09 ms (SHOW      ) 藏回  130.60 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #19] 事件  151.79 ms (SHOW      ) 藏回  192.68 ms | 洋紅  0 格 首         末         ms
+[cloak                 show          #20] 事件   93.79 ms (SHOW      ) 藏回  154.97 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #01] 事件  108.42 ms (SHOW      ) 藏回  162.84 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #02] 事件  105.09 ms (SHOW      ) 藏回  174.79 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #03] 事件   99.65 ms (SHOW      ) 藏回  178.35 ms | 洋紅 20 格 首  165.89 末  297.39 ms
+[cloak                 restore       #04] 事件  152.43 ms (SHOW      ) 藏回  213.45 ms | 洋紅 20 格 首  203.35 末  336.65 ms
+[cloak                 restore       #05] 事件  104.38 ms (SHOW      ) 藏回  152.39 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #06] 事件   97.10 ms (SHOW      ) 藏回  149.31 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #07] 事件  113.85 ms (SHOW      ) 藏回  150.27 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #08] 事件   91.76 ms (SHOW      ) 藏回  125.08 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #09] 事件  140.09 ms (SHOW      ) 藏回  195.50 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #10] 事件   90.15 ms (SHOW      ) 藏回  145.60 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #11] 事件  106.82 ms (SHOW      ) 藏回  142.29 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #12] 事件  110.02 ms (SHOW      ) 藏回  137.64 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #13] 事件   78.38 ms (SHOW      ) 藏回   95.61 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #14] 事件   67.22 ms (SHOW      ) 藏回   86.84 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #15] 事件   56.26 ms (SHOW      ) 藏回   72.02 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #16] 事件   51.33 ms (SHOW      ) 藏回   68.37 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #17] 事件   74.93 ms (SHOW      ) 藏回   97.38 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #18] 事件   60.71 ms (SHOW      ) 藏回   89.91 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #19] 事件   55.77 ms (SHOW      ) 藏回   81.88 ms | 洋紅  0 格 首         末         ms
+[cloak                 restore       #20] 事件   48.96 ms (SHOW      ) 藏回   84.93 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #01] 事件   53.89 ms (SHOW      ) 藏回   73.28 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #02] 事件   81.95 ms (SHOW      ) 藏回  105.06 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #03] 事件   60.89 ms (SHOW      ) 藏回   74.38 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #04] 事件   50.80 ms (SHOW      ) 藏回   68.52 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #05] 事件   49.85 ms (SHOW      ) 藏回   67.04 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #06] 事件   52.47 ms (SHOW      ) 藏回  101.39 ms | 洋紅 20 格 首  102.10 末  231.24 ms
+[cloak                 shownormal_fg #07] 事件   81.97 ms (SHOW      ) 藏回  136.36 ms | 洋紅 19 格 首  143.71 末  272.75 ms  [漏格 acc=2]
+[cloak                 shownormal_fg #08] 事件   87.86 ms (SHOW      ) 藏回  108.02 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #09] 事件   58.84 ms (SHOW      ) 藏回   94.20 ms | 洋紅 20 格 首   97.90 末  229.10 ms
+[cloak                 shownormal_fg #10] 事件   58.03 ms (SHOW      ) 藏回   73.75 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #11] 事件   64.61 ms (SHOW      ) 藏回   83.79 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #12] 事件   48.93 ms (SHOW      ) 藏回   69.52 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #13] 事件   61.75 ms (SHOW      ) 藏回   80.12 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #14] 事件   59.27 ms (SHOW      ) 藏回   75.50 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #15] 事件   54.79 ms (SHOW      ) 藏回   64.75 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #16] 事件   59.68 ms (SHOW      ) 藏回   93.16 ms | 洋紅  0 格 首         末         ms
+[cloak                 shownormal_fg #17] 事件  126.56 ms (SHOW      ) 藏回  187.91 ms | 洋紅 20 格 首  191.12 末  321.79 ms
+[cloak                 shownormal_fg #18] 事件  108.80 ms (SHOW      ) 藏回  173.66 ms | 洋紅 20 格 首  176.05 末  305.58 ms
+[cloak                 shownormal_fg #19] 事件  135.83 ms (SHOW      ) 藏回  189.49 ms | 洋紅  0 格 首         末         ms  [漏格 acc=2]
+[cloak                 shownormal_fg #20] 事件   87.34 ms (SHOW      ) 藏回  119.80 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #01] 事件   64.07 ms (SHOW      ) 藏回  117.58 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #02] 事件  108.14 ms (SHOW      ) 藏回  159.18 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #03] 事件   71.79 ms (SHOW      ) 藏回  133.42 ms | 洋紅 20 格 首  137.11 末  268.64 ms
+[cloak                 setwindowpos  #04] 事件   46.51 ms (SHOW      ) 藏回   71.38 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #05] 事件   51.74 ms (SHOW      ) 藏回   75.66 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #06] 事件   49.90 ms (SHOW      ) 藏回   73.78 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #07] 事件   92.13 ms (SHOW      ) 藏回  114.69 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #08] 事件   69.29 ms (SHOW      ) 藏回  109.03 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #09] 事件   50.24 ms (SHOW      ) 藏回   89.91 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #10] 事件   44.10 ms (SHOW      ) 藏回   80.59 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #11] 事件   47.17 ms (SHOW      ) 藏回   87.52 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #12] 事件   48.62 ms (SHOW      ) 藏回   82.14 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #13] 事件   31.83 ms (SHOW      ) 藏回   65.21 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #14] 事件   27.00 ms (SHOW      ) 藏回   64.26 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #15] 事件   28.61 ms (SHOW      ) 藏回   67.08 ms | 洋紅 20 格 首   77.63 末  206.53 ms
+[cloak                 setwindowpos  #16] 事件   30.23 ms (SHOW      ) 藏回   55.54 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #17] 事件   29.61 ms (SHOW      ) 藏回   49.02 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #18] 事件   34.59 ms (SHOW      ) 藏回   73.08 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #19] 事件   32.29 ms (SHOW      ) 藏回   54.67 ms | 洋紅  0 格 首         末         ms
+[cloak                 setwindowpos  #20] 事件   29.97 ms (SHOW      ) 藏回   56.00 ms | 洋紅  0 格 首         末         ms
+== notransition 上鎖：transitions_off=ok
+[notransition          show          #01] 事件   91.24 ms (SHOW      ) 藏回  124.04 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #02] 事件  112.78 ms (SHOW      ) 藏回  133.81 ms | 洋紅  0 格 首         末         ms  [漏格 acc=2]
+[notransition          show          #03] 事件  141.37 ms (SHOW      ) 藏回  173.37 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #04] 事件   54.43 ms (SHOW      ) 藏回   80.33 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #05] 事件   48.34 ms (SHOW      ) 藏回   93.30 ms | 洋紅 20 格 首   90.62 末  222.68 ms
+[notransition          show          #06] 事件   51.55 ms (SHOW      ) 藏回   74.37 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #07] 事件   63.35 ms (SHOW      ) 藏回   78.38 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #08] 事件   61.96 ms (SHOW      ) 藏回   88.36 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #09] 事件   70.95 ms (SHOW      ) 藏回   91.78 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #10] 事件   54.16 ms (SHOW      ) 藏回   76.40 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #11] 事件   54.10 ms (SHOW      ) 藏回   71.00 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #12] 事件   59.66 ms (SHOW      ) 藏回  104.44 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #13] 事件   64.87 ms (SHOW      ) 藏回  132.87 ms | 洋紅 21 格 首  120.89 末  259.59 ms
+[notransition          show          #14] 事件   71.39 ms (SHOW      ) 藏回   93.38 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #15] 事件   53.40 ms (SHOW      ) 藏回   76.43 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #16] 事件   73.58 ms (SHOW      ) 藏回   95.33 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #17] 事件   48.92 ms (SHOW      ) 藏回   91.44 ms | 洋紅 20 格 首   98.03 末  228.12 ms
+[notransition          show          #18] 事件   54.01 ms (SHOW      ) 藏回   76.69 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #19] 事件   58.36 ms (SHOW      ) 藏回   85.05 ms | 洋紅  0 格 首         末         ms
+[notransition          show          #20] 事件   54.02 ms (SHOW      ) 藏回   74.10 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #01] 事件   50.79 ms (SHOW      ) 藏回   60.53 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #02] 事件   49.56 ms (SHOW      ) 藏回   93.05 ms | 洋紅 20 格 首   96.13 末  227.12 ms
+[notransition          restore       #03] 事件   51.82 ms (SHOW      ) 藏回  124.10 ms | 洋紅 20 格 首  108.40 末  238.17 ms
+[notransition          restore       #04] 事件   62.17 ms (SHOW      ) 藏回  112.19 ms | 洋紅 20 格 首  104.88 末  235.42 ms
+[notransition          restore       #05] 事件   55.96 ms (SHOW      ) 藏回   72.95 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #06] 事件   62.90 ms (SHOW      ) 藏回   81.50 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #07] 事件   77.13 ms (SHOW      ) 藏回  118.84 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #08] 事件  117.44 ms (SHOW      ) 藏回  167.36 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #09] 事件  116.35 ms (SHOW      ) 藏回  168.90 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #10] 事件   94.22 ms (SHOW      ) 藏回  123.83 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #11] 事件  106.87 ms (SHOW      ) 藏回  165.19 ms | 洋紅  0 格 首         末         ms  [漏格 acc=2]
+[notransition          restore       #12] 事件   88.00 ms (SHOW      ) 藏回  116.69 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #13] 事件   88.84 ms (SHOW      ) 藏回  117.53 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #14] 事件  113.27 ms (SHOW      ) 藏回  158.77 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #15] 事件  145.77 ms (SHOW      ) 藏回  178.35 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #16] 事件  137.80 ms (SHOW      ) 藏回  179.11 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #17] 事件   97.46 ms (SHOW      ) 藏回  146.01 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #18] 事件   99.85 ms (SHOW      ) 藏回  146.51 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #19] 事件  162.70 ms (SHOW      ) 藏回  192.38 ms | 洋紅  0 格 首         末         ms
+[notransition          restore       #20] 事件  100.96 ms (SHOW      ) 藏回  142.77 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #01] 事件   49.45 ms (SHOW      ) 藏回   77.22 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #02] 事件   71.82 ms (SHOW      ) 藏回   92.61 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #03] 事件   49.74 ms (SHOW      ) 藏回   66.91 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #04] 事件   76.16 ms (SHOW      ) 藏回  118.74 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #05] 事件   46.58 ms (SHOW      ) 藏回   70.95 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #06] 事件   57.36 ms (SHOW      ) 藏回   86.41 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #07] 事件   49.51 ms (SHOW      ) 藏回   68.38 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #08] 事件   50.49 ms (SHOW      ) 藏回   68.39 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #09] 事件   68.57 ms (SHOW      ) 藏回  102.18 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #10] 事件   88.03 ms (SHOW      ) 藏回  119.38 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #11] 事件   52.12 ms (SHOW      ) 藏回   71.75 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #12] 事件   52.41 ms (SHOW      ) 藏回   67.11 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #13] 事件   55.92 ms (SHOW      ) 藏回   73.75 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #14] 事件   73.31 ms (SHOW      ) 藏回  131.52 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #15] 事件   65.01 ms (SHOW      ) 藏回   86.69 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #16] 事件   51.59 ms (SHOW      ) 藏回   71.25 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #17] 事件   50.94 ms (SHOW      ) 藏回   83.51 ms | 洋紅 20 格 首   87.05 末  222.96 ms
+[notransition          shownormal_fg #18] 事件   67.23 ms (SHOW      ) 藏回   86.48 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #19] 事件   51.72 ms (SHOW      ) 藏回   78.46 ms | 洋紅  0 格 首         末         ms
+[notransition          shownormal_fg #20] 事件   58.48 ms (SHOW      ) 藏回   69.15 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #01] 事件   28.65 ms (SHOW      ) 藏回   76.84 ms | 洋紅 20 格 首   79.44 末  211.15 ms
+[notransition          setwindowpos  #02] 事件   26.77 ms (SHOW      ) 藏回   34.87 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #03] 事件   31.31 ms (SHOW      ) 藏回   53.33 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #04] 事件   28.45 ms (SHOW      ) 藏回   65.32 ms | 洋紅 19 格 首   78.13 末  202.03 ms
+[notransition          setwindowpos  #05] 事件   32.99 ms (SHOW      ) 藏回   70.26 ms | 洋紅 20 格 首   73.37 末  207.00 ms
+[notransition          setwindowpos  #06] 事件   25.14 ms (SHOW      ) 藏回   68.50 ms | 洋紅 20 格 首   68.83 末  203.76 ms
+[notransition          setwindowpos  #07] 事件   33.07 ms (SHOW      ) 藏回   72.40 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #08] 事件   52.84 ms (SHOW      ) 藏回   84.23 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #09] 事件   48.85 ms (SHOW      ) 藏回  111.06 ms | 洋紅 20 格 首  112.86 末  243.53 ms  [漏格 acc=2]
+[notransition          setwindowpos  #10] 事件   59.52 ms (SHOW      ) 藏回  120.80 ms | 洋紅 21 格 首  122.60 末  261.38 ms
+[notransition          setwindowpos  #11] 事件   64.12 ms (SHOW      ) 藏回  142.59 ms | 洋紅 20 格 首  148.24 末  278.57 ms
+[notransition          setwindowpos  #12] 事件   44.52 ms (SHOW      ) 藏回   77.72 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #13] 事件   48.14 ms (SHOW      ) 藏回   93.21 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #14] 事件   49.30 ms (SHOW      ) 藏回   99.53 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #15] 事件   68.11 ms (SHOW      ) 藏回  113.39 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #16] 事件   48.41 ms (SHOW      ) 藏回   83.17 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #17] 事件   55.90 ms (SHOW      ) 藏回  126.37 ms | 洋紅  0 格 首         末         ms  [漏格 acc=3]
+[notransition          setwindowpos  #18] 事件   96.81 ms (SHOW      ) 藏回  129.05 ms | 洋紅  0 格 首         末         ms
+[notransition          setwindowpos  #19] 事件   47.48 ms (SHOW      ) 藏回  118.88 ms | 洋紅 20 格 首  117.96 末  248.11 ms
+[notransition          setwindowpos  #20] 事件   51.47 ms (SHOW      ) 藏回   94.18 ms | 洋紅  0 格 首         末         ms
+
+# 實驗 05 量測摘要
+
+- 開始時間：2026-12-01 02:38:21
+- target：pid 45420，視窗 (880,470)-(1680,970)，內容區 (889,508)-(1671,961)
+- hook：SHOW=ok FOREGROUND=ok LOCATION=ok
+- 畫面偵測：\\.\DISPLAY1 螢幕 (0, 0, 2560, 1440) 檢查範圍(螢幕內) (889, 508, 782, 453) API DuplicateOutput1
+- 健全性檢查（target 顯示時偵測得到洋紅）：通過
+- 設定：每組 20 輪，settle 400 ms，observe 800 ms，QPC 頻率 10000000 Hz
+- 結束時間：2026-12-01 02:48:33
+- 抓到的畫面格：65361 格，Desktop Duplication 重建 0 次，連續畫面間隔中位數 6.95 ms（約 144 Hz）
+
+## 各對策上鎖時的操作結果
+
+- `plain`：（無額外操作）
+- `offscreen`：offscreen(placement=ok pos=ok now=6560,5440)
+- `transparent`：layered(exstyle=ok has_layered=true alpha0=ok readback=alpha=0)
+- `offscreen_transparent`：offscreen(placement=ok pos=ok now=6560,5440) layered(exstyle=ok has_layered=true alpha0=ok readback=alpha=0)
+- `cloak`：cloak=err 0x80070005 cloaked=2
+- `notransition`：transitions_off=ok
+
+## 統計（時間都是從 target 呼叫叫回 API 的那一刻起算）
+
+| 對策 | 叫回方式 | 輪數 | 事件延遲 中位/最大 ms | 藏回完成 中位/最大 ms | 露出次數 | 洋紅格數 中位/最大 | 首個洋紅 中位 ms | 末個洋紅 最大 ms | 沒藏回去 | 漏格 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| plain | show | 20 | 47.83 / 84.55 | 71.82 / 109.08 | 1/20 | 0 / 21 | 80.93 | 468.93 | 100 | 1/20 | 0 | 2 |
+| plain | restore | 20 | 54.48 / 118.71 | 86.59 / 157.79 | 3/20 | 0 / 20 | 107.73 | 239.68 | 100 | 3/20 | 0 | 0 |
+| plain | shownormal_fg | 20 | 90.53 / 126.70 | 132.87 / 181.22 | 3/20 | 0 / 21 | 93.88 | 279.57 | 100 | 3/20 | 0 | 0 |
+| plain | setwindowpos | 20 | 37.54 / 80.12 | 65.13 / 143.28 | 6/20 | 0 / 20 | 94.20 | 277.60 | 100 | 6/20 | 0 | 0 |
+| offscreen | show | 20 | 91.48 / 197.21 | 139.85 / 293.35 | 0/20 | 0 / 0 |  |  | 0 | 0/20 | 0 | 0 |
+| offscreen | restore | 20 | 57.56 / 112.73 | 89.59 / 199.02 | 1/20 | 0 / 20 | 98.06 | 227.90 | 100 | 1/20 | 0 | 0 |
+| offscreen | shownormal_fg | 20 | 101.55 / 155.47 | 151.74 / 219.65 | 0/20 | 0 / 0 |  |  | 0 | 0/20 | 0 | 2 |
+| offscreen | setwindowpos | 20 | 32.58 / 51.21 | 78.63 / 123.75 | 3/20 | 0 / 20 | 85.21 | 229.68 | 100 | 3/20 | 0 | 0 |
+| transparent | show | 20 | 54.67 / 90.05 | 76.40 / 109.70 | 0/20 | 0 / 0 |  |  | 0 | 0/20 | 0 | 1 |
+| transparent | restore | 20 | 96.83 / 163.35 | 135.95 / 223.20 | 0/20 | 0 / 0 |  |  | 0 | 0/20 | 0 | 0 |
+| transparent | shownormal_fg | 20 | 61.67 / 132.33 | 85.33 / 242.94 | 0/20 | 0 / 0 |  |  | 0 | 0/20 | 0 | 1 |
+| transparent | setwindowpos | 20 | 40.43 / 108.62 | 71.86 / 134.66 | 0/20 | 0 / 0 |  |  | 0 | 0/20 | 0 | 1 |
+| offscreen_transparent | show | 20 | 55.68 / 129.30 | 78.82 / 154.85 | 0/20 | 0 / 0 |  |  | 0 | 0/20 | 0 | 0 |
+| offscreen_transparent | restore | 20 | 88.20 / 144.88 | 134.28 / 198.15 | 0/20 | 0 / 0 |  |  | 0 | 0/20 | 0 | 1 |
+| offscreen_transparent | shownormal_fg | 20 | 77.43 / 157.25 | 105.57 / 225.03 | 0/20 | 0 / 0 |  |  | 0 | 0/20 | 0 | 0 |
+| offscreen_transparent | setwindowpos | 20 | 33.41 / 80.46 | 54.84 / 141.73 | 0/20 | 0 / 0 |  |  | 0 | 0/20 | 0 | 0 |
+| cloak | show | 20 | 57.11 / 151.79 | 82.76 / 192.68 | 1/20 | 0 / 20 | 99.21 | 229.28 | 100 | 1/20 | 0 | 0 |
+| cloak | restore | 20 | 94.43 / 152.43 | 139.96 / 213.45 | 2/20 | 0 / 20 | 184.62 | 336.65 | 100 | 2/20 | 0 | 0 |
+| cloak | shownormal_fg | 20 | 60.29 / 135.83 | 88.48 / 189.49 | 5/20 | 0 / 20 | 143.71 | 321.79 | 100 | 5/20 | 0 | 2 |
+| cloak | setwindowpos | 20 | 46.84 / 108.14 | 74.72 / 159.18 | 2/20 | 0 / 20 | 107.37 | 268.64 | 100 | 2/20 | 0 | 0 |
+| notransition | show | 20 | 59.01 / 141.37 | 89.90 / 173.37 | 3/20 | 0 / 21 | 98.03 | 259.59 | 100 | 3/20 | 0 | 1 |
+| notransition | restore | 20 | 95.84 / 162.70 | 133.43 / 192.38 | 3/20 | 0 / 20 | 104.88 | 238.17 | 100 | 3/20 | 0 | 1 |
+| notransition | shownormal_fg | 20 | 54.17 / 88.03 | 77.84 / 131.52 | 1/20 | 0 / 20 | 87.05 | 222.96 | 100 | 1/20 | 0 | 0 |
+| notransition | setwindowpos | 20 | 48.27 / 96.81 | 88.72 / 142.59 | 8/20 | 0 / 21 | 96.15 | 278.57 | 100 | 8/20 | 0 | 2 |
+
+欄位說明：
+- 事件延遲：target 呼叫 ShowWindow 等 API 之前 → watcher 收到第一個事件。
+- 藏回完成：同起點 → watcher 的 ShowWindow(SW_HIDE) 回來。
+- 露出次數：DXGI 抓到的畫面格裡，target 區域出現洋紅的輪數／總輪數。
+- 洋紅格數：一輪裡出現洋紅的畫面格數；首／末個洋紅：該格 LastPresentTime 距離叫回的時間。
+- 沒藏回去：觀察時間結束時視窗還是可見（事件沒來或藏失敗）。
+- 漏格：AccumulatedFrames > 1 的輪數，代表偵測執行緒有畫面格沒看到，那輪的格數可能低估。
+
+CSV：D:\Github\Haze_專案\Haze\experiments\05-reshow-flash\results\rounds.csv
