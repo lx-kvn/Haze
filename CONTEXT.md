@@ -13,7 +13,8 @@
 | **聲音策略 (Audio Policy)** | 遮罩期間目標視窗的聲音處理：`靜音` 或 `不處理` | 草稿 |
 | **上鎖 (Lock)** | 用快捷鍵對目標視窗套上遮罩的動作 | 草稿 |
 | **解鎖 (Unlock)** | 通過驗證（密碼或 Passkey）後移除遮罩 | 草稿 |
-| **驗證方式 (Unlock Credential)** | 密碼，或 Passkey（Windows Hello / 安全金鑰） | 草稿 |
+| **主密碼 (Master Password)** | 第一次啟動時設定的一組密碼，所有被鎖的視窗共用。見 ADR-0003 | 已定案 |
+| **Windows Hello** | 主密碼以外的解鎖方式：指紋、臉部辨識、Windows PIN、安全金鑰。需求裡寫的「Passkey」就是指這個 | 已定案 |
 
 | **縮圖外洩 (Thumbnail Leak)** | 被鎖的視窗內容出現在 Alt+Tab、Win+Tab、工作列預覽這些系統縮圖裡 | 必須防止 |
 | **防護範圍 (Protection Scope)** | 要擋隨手繞過（切換視窗、看縮圖、拖走遮罩），不擋強制結束 Haze。見 ADR-0001 | 已定案 |
