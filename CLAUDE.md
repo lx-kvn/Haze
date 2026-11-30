@@ -4,6 +4,7 @@
 
 Haze 是一個 Windows 桌面工具：按快捷鍵就把目前焦點中的視窗鎖起來（霧化或純色遮罩），要用主密碼或 Windows Hello 才能解開。
 
+- **設計方向：這個專案的目的之一是學習 Apple 的設計。** 做任何介面、動畫、互動之前，先載入 `apple-design` skill，照它的原則做：即時回饋、彈簧動畫、可以中途打斷、材質與層次、字體細節。Haze 自己的視窗不用系統標題列，見 ADR-0009。
 - 技術：Rust + `windows` crate + Slint（fluent 樣式、固定用 CPU 繪圖），見 ADR-0007
 - 本機 Rust 是 1.93，`Cargo.toml` 要寫 `rust-version = "1.93"`（edition 2024），讓 cargo 自動挑相容的套件版本。不要擅自更新使用者電腦上的 Rust。
 - 領域詞彙：`CONTEXT.md`，用詞以這份為準
