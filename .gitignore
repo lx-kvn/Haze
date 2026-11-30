@@ -1,4 +1,5 @@
 # 編譯產物
+target/
 bin/
 obj/
 *.user
