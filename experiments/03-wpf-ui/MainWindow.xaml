@@ -1,0 +1,25 @@
+<Window x:Class="HazeExp03.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="記事本（已被 Haze 鎖定）" Width="960" Height="600"
+        ContentRendered="OnContentRendered">
+    <Grid>
+        <Image x:Name="Backdrop" Stretch="UniformToFill" />
+        <Border Width="340" Height="320" CornerRadius="16" Background="#D0FFFFFF"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.19" />
+            </Border.Effect>
+            <StackPanel Margin="28" VerticalAlignment="Center">
+                <TextBlock Text="🔒" FontFamily="Segoe UI Emoji" FontSize="40" HorizontalAlignment="Center" />
+                <TextBlock Text="記事本 已鎖定" FontSize="20" FontWeight="SemiBold" Foreground="#1A1A1A"
+                           HorizontalAlignment="Center" Margin="0,8,0,14" />
+                <PasswordBox x:Name="Pw" KeyDown="OnPwKeyDown" Margin="0,0,0,14" />
+                <Button Content="解鎖" Style="{DynamicResource AccentButtonStyle}"
+                        HorizontalAlignment="Stretch" Margin="0,0,0,14" Click="OnUnlock" />
+                <Button Content="使用 Windows Hello" HorizontalAlignment="Stretch" Click="OnHello" />
+                <TextBlock x:Name="Status" Foreground="#C42B1C" HorizontalAlignment="Center" Margin="0,10,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
