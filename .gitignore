@@ -1,0 +1,9 @@
+# 編譯產物
+bin/
+obj/
+*.user
+.vs/
+
+# 系統雜物
+Thumbs.db
+Desktop.ini
