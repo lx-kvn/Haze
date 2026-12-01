@@ -30,10 +30,23 @@ Haze 是一個 Windows 桌面工具：按快捷鍵就把目前焦點中的視窗
 - Windows PowerShell 5.1 讀 UTF-8 腳本需要 BOM；PowerShell 7（`pwsh`）不需要。
 - 量用顯示卡繪圖的效能時，留意使用者可能同時在跑吃顯示卡的程式，數字要註明當時狀況。
 
+## 編譯與實測正式程式
+
+- 編譯一律設 `CARGO_TARGET_DIR=D:/Github/Haze_專案/cargo-target-app`（正式程式共用，相依套件已經編好；實驗用的是 `cargo-target-exp`）。
+- Haze 在跑的時候 `cargo build --release` 會失敗（exe 被佔用），要先結束 Haze。
+- 程式是 library（`src/lib.rs`）加很薄的進入點（`src/main.rs`）；examples 用 `use haze::...`，不要用 `#[path]` 把原始碼抄進去。
+- **實測一律用測試資料夾**：`pwsh -File tools/run-test-haze.ps1`，資料放在 `D:\Github\Haze_專案\haze-test-data`，不碰使用者真正的 `%APPDATA%\Haze`。`-Fresh` 清掉測試資料、重跑第一次設定。
+- **第一次設定的「開機自動啟動」實測時要關掉**，不然會把測試版 exe 寫進 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`（2026-12-01 發生過）。測完用 `reg query` 確認沒有 `Haze` 這個值。
+- **測試視窗用 `tools/test-window.ps1`**（A、B 兩個，假的機密內容，有「自己叫出來」「跳對話框」按鈕），不要拿使用者的程式。它是不懂螢幕縮放的舊式程式，剛好能測 DPI 問題。
+- **需要拿使用者的程式實測時**（例如 Chrome，實驗 09）：先問過；請使用者開新視窗、只放公開網頁；不截那個程式的畫面、不讀標題，用 `tools/locked-state.ps1` 只讀看不看得見、透明度、位置大小；畫面正不正常靠使用者目視。
+- 上鎖、解鎖時的位置大小會寫到測試資料夾的 `err.log`（`Haze：上鎖`／`Haze：解鎖`），追「解鎖後視窗變小」用。
+- 強制結束 Haze 就能測當機還原（ADR-0012）：重開後鎖住的視窗要自己回來、不重新上鎖。
+
 ## 資料夾
 
 - `D:\Github\Haze_專案\Haze`：專案本體，有 Git 追蹤。
-- `D:\Github\Haze_專案`（上一層）：放雜物和暫存素材，不進 Git，不要把專案檔案放到那裡。
+- `D:\Github\Haze_專案`（上一層）：放雜物和暫存素材，不進 Git，不要把專案檔案放到那裡。編譯產物（`cargo-target-app`、`cargo-target-exp`）和實測資料（`haze-test-data`）也在這裡。
+- `tools/`：實測用的小工具（測試視窗、監看被鎖視窗的狀態、用測試資料夾開 Haze）。
 
 ## Commit 規則
 
