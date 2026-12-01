@@ -1,6 +1,59 @@
 import { Theme } from "theme.slint";
+import { FullRepaint } from "chrome.slint";
+import { LockGlyph } from "unlock-card.slint";
 
-// 佔位：由負責的模組改寫。
+// 小提示（ADR-0015）：螢幕右下角浮出、約 1.8 秒後淡出。不搶焦點、不在工作列、滑鼠可以穿過去。
+// 視窗本身是不透明的（CPU 繪圖沒辦法逐像素透明），「半透明」用整個視窗的透明度做（src/ui/toast.rs）。
 export component ToastWindow inherits Window {
-    background: Theme.background;
+    in property <string> message;
+    in property <bool> repaint-tick;
+    // 視窗要的大小（Rust 依這個擺到右下角）
+    out property <length> want-width: layout.preferred-width;
+    out property <length> want-height: layout.preferred-height;
+
+    title: "Haze";
+    no-frame: true;
+    always-on-top: true;
+    default-font-family: Theme.font-family;
+    background: Theme.elevated;
+    preferred-width: layout.preferred-width;
+    preferred-height: layout.preferred-height;
+
+    FullRepaint {
+        tick: root.repaint-tick;
+    }
+
+    // Win11 會把視窗切成 8px 圓角（DWM），細框跟著畫同樣的圓角
+    Rectangle {
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.material-border;
+    }
+
+    layout := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 18px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 10px;
+
+        VerticalLayout {
+            alignment: center;
+            LockGlyph {
+                width: 13px;
+                height: 15px;
+                color: Theme.secondary-label;
+            }
+        }
+        Text {
+            text: root.message;
+            font-size: Theme.font-subhead;
+            font-weight: 500;
+            letter-spacing: Theme.tracking-caption;
+            color: Theme.label;
+            vertical-alignment: center;
+            max-width: 360px;
+            wrap: word-wrap;
+        }
+    }
 }
