@@ -43,6 +43,10 @@ pub struct StandInParams {
 pub enum StandInAction {
     UnlockWithPassword(String),
     UnlockWithHello,
+    /// 忘記密碼：用 Windows Hello 確認本人後重設（ADR-0011）
+    ForgotWithHello,
+    /// 忘記密碼：用 Windows 帳號密碼確認本人後重設（ADR-0011）
+    ForgotWithAccount,
     /// 叉叉／Alt+F4：卡片已經以「解鎖後關閉」浮出。送出密碼時用 [`StandIn::card_purpose`] 判斷要不要關真視窗。
     CloseRequested,
     PlacementChanged(Placement),
@@ -104,6 +108,10 @@ impl StandIn {
             ui.on_submit_password(move |p| f(StandInAction::UnlockWithPassword(p.into())));
             let f = on_action.clone();
             ui.on_hello_clicked(move || f(StandInAction::UnlockWithHello));
+            let f = on_action.clone();
+            ui.on_forgot_hello(move || f(StandInAction::ForgotWithHello));
+            let f = on_action.clone();
+            ui.on_forgot_account(move || f(StandInAction::ForgotWithAccount));
             ui.on_is_printable(|t| is_printable(&t));
 
             let weak = ui.as_weak();

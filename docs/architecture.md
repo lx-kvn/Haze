@@ -32,7 +32,7 @@ src/
     profile.rs     上鎖設定的兩層解析
     registry.rs    鎖定清單（記憶體 + 存檔）
     throttle.rs    錯誤等待
-    credential.rs  主密碼、救援碼
+    credential.rs  主密碼
     blur.rs        模糊
   win/
     stealth.rs     拍畫面、藏起／還原真視窗、守衛
@@ -124,14 +124,12 @@ impl Throttle {
 // 第 5 次錯 → 30 秒；之後 1、2、4、8 分，最多 15 分鐘
 
 // credential.rs —— ADR-0003、0011
-pub struct CredentialStore { ... }   // 存 argon2 雜湊（主密碼、救援碼），不存原文
+pub struct CredentialStore { ... }   // 存主密碼的 argon2 雜湊，不存原文（2026-12-01 拿掉救援碼，ADR-0011）
 impl CredentialStore {
     pub fn load(path) -> Self; pub fn is_configured(&self) -> bool;
-    pub fn set_password(&mut self, path, password: &str) -> io::Result<String>; // 回傳新救援碼（XXXX-XXXX-XXXX-XXXX，避開 0/O/1/I）
+    pub fn set_password(&mut self, path, password: &str) -> io::Result<()>;   // 全形英數一律當半形
     pub fn verify_password(&self, password: &str) -> bool;
-    pub fn verify_recovery(&self, code: &str) -> bool;   // 不分大小寫、忽略連字號和空白
 }
-// 救援碼用過一次就作廢：重設密碼時呼叫 set_password，自然換一組新的
 
 // blur.rs —— ADR-0007、0017
 pub fn frost(src: &RgbaImage) -> RgbaImage;  // 只做模糊、不疊色。先縮小再做三次方框模糊，再放回原尺寸；
@@ -181,6 +179,10 @@ impl AudioGuard {
     pub fn snapshot(&self) -> Vec<MuteRecord>;
 }
 pub fn recover(records: &[MuteRecord]);   // 當機重開：只恢復 originally_muted == false 的，同步執行
+
+// account.rs —— ADR-0011，實驗 08
+pub enum AccountResult { Verified, WrongCredentials, NotCurrentUser, Canceled, Failed }
+pub fn request(owner: Hwnd, done: impl FnOnce(AccountResult) + Send + 'static); // Windows 驗證視窗 + LsaLogonUser + 比對 SID，背景執行緒
 
 // hello.rs —— ADR-0003
 pub enum HelloAvailability { Available, NotConfigured, Unavailable }
@@ -245,7 +247,7 @@ pub enum CardPurpose { Unlock, UnlockAndClose }
 
 // unlock.rs —— 獨立解鎖視窗：全部解鎖、結束 Haze、重設主密碼前的驗證
 pub enum UnlockPurpose { UnlockAll, ExitHaze, ResetPassword }
-pub struct UnlockWindow; 介面同替身的解鎖卡片（密碼、Hello、錯誤晃動、倒數、救援碼入口）
+pub struct UnlockWindow; 介面同替身的解鎖卡片（密碼、Hello、錯誤晃動、倒數、「忘記密碼？」）
 pub enum UnlockAction { Password(String), Hello, RecoveryCode(String), Cancel }
 
 // toast.rs —— ADR-0015
@@ -260,9 +262,8 @@ pub struct SettingsWindow; pub fn open(current: &Settings, hooks: SettingsHooks)
 // SettingsHooks：on_save(Settings)、try_hotkey(Hotkey) -> bool、on_change_password()、on_autostart(bool)
 
 // onboarding.rs —— ADR-0003、0011、0013
-pub fn run(on_done: impl FnOnce(OnboardingResult) + 'static); // 設主密碼 → 顯示救援碼、確認抄好 → 告知開機自動啟動
+pub fn run(mode, ...); // 第一次：設主密碼 → 告知開機自動啟動；重設模式：只有設新密碼那一頁
 pub struct OnboardingResult { pub password: String, pub autostart: bool }
-// 救援碼是 credential 產生的，所以實際流程是：輸入密碼 → 回呼給 app 存 → app 回傳救援碼 → 顯示
 ```
 
 ## app（整合）

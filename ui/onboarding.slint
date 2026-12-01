@@ -120,26 +120,24 @@ component Page inherits Rectangle {
 }
 
 export component OnboardingWindow inherits Window {
-    title: "歡迎使用 Haze";
+    title: root.reset-mode ? "重設主密碼" : "歡迎使用 Haze";
     width: 560px;
     height: 520px;
     default-font-family: Theme.font-family;
     background: Theme.background;
 
-    // 目前第幾頁（0～4）
+    // 重設模式（忘記密碼、變更主密碼，ADR-0011）：只有「設定主密碼」那一頁
+    in property <bool> reset-mode;
+    // 目前第幾頁（0～3）。重設模式固定在第 1 頁
     in-out property <int> page: 0;
-    out property <int> page-count: 5;
+    out property <int> page-count: 4;
 
     // 第 2 頁：主密碼
     in-out property <string> password;
     in-out property <string> confirm;
     in property <bool> busy;              // 正在存密碼（argon2 要一點時間）
     in property <string> password-error;  // 存檔失敗等，由 Rust 給
-    // 第 3 頁：救援碼
-    in property <string> recovery-code;
-    in-out property <bool> copied;
-    in-out property <bool> written-down;
-    // 第 4 頁
+    // 第 3 頁
     in-out property <bool> autostart: true;
 
     callback submit-password(string);
@@ -160,11 +158,10 @@ export component OnboardingWindow inherits Window {
     property <bool> can-continue:
         root.page == 0 ? true
         : root.page == 1 ? root.password-ok && !root.busy
-        : root.page == 2 ? root.written-down
         : true;
 
-    // 設好密碼之後不能回去重設（救援碼已經產生）；完成頁也不用回去
-    property <bool> can-back: root.page == 1 || root.page == 3;
+    // 完成頁不用回去；重設模式只有一頁
+    property <bool> can-back: !root.reset-mode && (root.page == 1 || root.page == 2);
 
     function go-next() {
         if (!root.can-continue) {
@@ -172,7 +169,7 @@ export component OnboardingWindow inherits Window {
         }
         if (root.page == 1) {
             root.submit-password(root.password);
-        } else if (root.page == 4) {
+        } else if (root.page == 3) {
             root.finish();
         } else {
             root.page += 1;
@@ -241,8 +238,8 @@ export component OnboardingWindow inherits Window {
                 width: root.page-width;
                 active: root.page == 1;
                 icon: 4;
-                heading: "設定主密碼";
-                body: "所有被鎖的視窗都用這組密碼解開，也可以改用 Windows Hello。";
+                heading: root.reset-mode ? "設定新的主密碼" : "設定主密碼";
+                body: root.reset-mode ? "之後所有被鎖的視窗都用新密碼解開，舊密碼不能再用。" : "所有被鎖的視窗都用這組密碼解開，也可以改用 Windows Hello。";
                 VerticalLayout {
                     padding-left: 40px;
                     padding-right: 40px;
@@ -273,69 +270,11 @@ export component OnboardingWindow inherits Window {
                 }
             }
 
-            // 3. 救援碼
+            // 3. 開機自動啟動
             Page {
                 x: root.page-width * 2;
                 width: root.page-width;
                 active: root.page == 2;
-                icon: 1;
-                heading: "抄下救援碼";
-                body: "忘記主密碼時，可以用救援碼重設。\n這組碼只會顯示這一次，用過一次就失效。\n請抄在紙上，或存在安全的地方。";
-                VerticalLayout {
-                    spacing: 12px;
-                    HorizontalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: code-text.preferred-width + 40px;
-                            height: 56px;
-                            border-radius: 12px;
-                            background: Theme.elevated;
-                            border-width: 1px;
-                            border-color: Theme.separator;
-                            code-text := Text {
-                                text: root.recovery-code;
-                                font-family: Theme.font-mono;
-                                font-size: 24px;
-                                font-weight: 600;
-                                letter-spacing: 1.5px;
-                                color: Theme.label;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                            // 複製到剪貼簿用的隱形輸入框（Slint 的剪貼簿只能透過 TextInput）
-                            clip-input := TextInput {
-                                visible: false;
-                                text: root.recovery-code;
-                                read-only: true;
-                            }
-                        }
-                    }
-                    HorizontalLayout {
-                        alignment: center;
-                        spacing: 16px;
-                        PushButton {
-                            text: root.copied ? "已複製" : "複製";
-                            min-w: 88px;
-                            clicked => {
-                                clip-input.select-all();
-                                clip-input.copy();
-                                clip-input.clear-selection();
-                                root.copied = true;
-                            }
-                        }
-                        CheckRow {
-                            text: "我已經抄好了";
-                            checked <=> root.written-down;
-                        }
-                    }
-                }
-            }
-
-            // 4. 開機自動啟動
-            Page {
-                x: root.page-width * 3;
-                width: root.page-width;
-                active: root.page == 3;
                 icon: 3;
                 heading: "開機時自動啟動";
                 body: "Haze 平常待在右下角的系統匣。\n開機就啟動，需要時按快捷鍵才一定有反應。\n預設是開著的，可以在這裡關掉，之後也能在設定裡改。";
@@ -351,11 +290,11 @@ export component OnboardingWindow inherits Window {
                 }
             }
 
-            // 5. 完成
+            // 4. 完成
             Page {
-                x: root.page-width * 4;
+                x: root.page-width * 3;
                 width: root.page-width;
-                active: root.page == 4;
+                active: root.page == 3;
                 icon: 2;
                 heading: "設定完成";
                 body: "隨時按下面的快捷鍵，就能鎖住目前的視窗。\n點右下角系統匣的 Haze 圖示，可以全部解鎖或打開設定。";
@@ -380,8 +319,8 @@ export component OnboardingWindow inherits Window {
         width: root.width;
         height: root.footer-height;
 
-        // 頁碼點點：目前這頁拉長成膠囊
-        HorizontalLayout {
+        // 頁碼點點：目前這頁拉長成膠囊（重設模式只有一頁，不畫）
+        if !root.reset-mode: HorizontalLayout {
             x: (parent.width - self.preferred-width) / 2;
             y: (parent.height - self.preferred-height) / 2;
             width: self.preferred-width;
@@ -410,7 +349,7 @@ export component OnboardingWindow inherits Window {
             width: self.min-width;
             min-w: 96px;
             kind: "primary";
-            text: root.page == 0 ? "開始設定" : root.page == 4 ? "開始使用" : "繼續";
+            text: root.reset-mode ? "儲存" : root.page == 0 ? "開始設定" : root.page == 3 ? "開始使用" : "繼續";
             enabled: root.can-continue;
             clicked => { root.go-next(); }
         }

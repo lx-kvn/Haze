@@ -141,18 +141,19 @@ fn open_settings(scheme: ColorScheme, reduce_motion: bool) {
 
 fn open_onboarding(scheme: ColorScheme, reduce_motion: bool, page: Option<i32>) {
     let ob = onboarding::run(
+        onboarding::OnboardingMode::FirstRun,
         scheme,
         reduce_motion,
         |pw| {
             println!("[onboarding] on_password（{} 個字元）", pw.chars().count());
             // 模擬 argon2 的時間
             std::thread::sleep(Duration::from_millis(250));
-            Ok("HZ7K-2MQP-9XWD-4TRB".to_string())
+            Ok(())
         },
         |r| println!("[onboarding] on_done {r:?}"),
     );
     if let Some(p) = page {
-        ob.preview_page(p, "HZ7K-2MQP-9XWD-4TRB");
+        ob.preview_page(p);
     }
     ONBOARDING.with(|o| *o.borrow_mut() = Some(ob));
 }

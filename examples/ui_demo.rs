@@ -238,6 +238,9 @@ fn take_standin(frosted: bool) -> Option<StandIn> {
 fn on_standin_action(frosted: bool, a: StandInAction) {
     let name = if frosted { "霧化" } else { "純色" };
     match a {
+        StandInAction::ForgotWithHello | StandInAction::ForgotWithAccount => {
+            status(&format!("{name}替身：忘記密碼（展示裡不做事）"));
+        }
         StandInAction::UnlockWithPassword(p) => {
             let mut card = None;
             with_standin(frosted, |s| {
@@ -311,11 +314,14 @@ fn open_unlock(purpose: UnlockPurpose) {
                         w.dismiss();
                     }
                 }
-                UnlockAction::Password(p) | UnlockAction::RecoveryCode(p) => {
+                UnlockAction::ForgotWithHello | UnlockAction::ForgotWithAccount => {
+                    status("解鎖視窗：忘記密碼（展示裡不做事）");
+                }
+                UnlockAction::Password(p) => {
                     let Some(card) = card else { return };
                     card.set_busy(true);
                     slint::Timer::single_shot(Duration::from_millis(500), move || {
-                        let ok = p == "haze" || p.replace('-', "").eq_ignore_ascii_case("ABCDEFGHJKLMNPQR");
+                        let ok = p == "haze";
                         if ok {
                             status("解鎖視窗：通過");
                             if let Some(w) = demo().unlock.borrow_mut().take() {

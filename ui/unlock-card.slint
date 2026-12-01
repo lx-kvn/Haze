@@ -154,7 +154,7 @@ component CardButton {
     }
 }
 
-// 文字按鈕（使用救援碼、取消）：按下立刻變淡
+// 文字按鈕（忘記密碼？、取消）：按下立刻變淡
 component LinkButton {
     in property <string> text;
     in property <color> color: Theme.accent;
@@ -189,7 +189,8 @@ export component UnlockCard inherits Rectangle {
     in property <string> heading;
     in property <string> message;
     in property <bool> hello-available;
-    in property <bool> recovery-available;
+    // 「忘記密碼？」入口（ADR-0011）。設好新密碼的流程由 app 接手
+    in property <bool> forgot-available: true;
     in property <bool> cancel-available;
     // true = 不畫卡片底板與陰影（放在獨立解鎖視窗裡，視窗本身就是底板）
     in property <bool> plain;
@@ -200,12 +201,19 @@ export component UnlockCard inherits Rectangle {
     // 錯誤等待的倒數（秒），由卡片自己每秒減一（ADR-0016）
     in-out property <int> wait-seconds;
     in-out property <string> error-text;
-    in-out property <bool> recovery-mode;
+    // 忘記密碼：輸入框換成「先確認是你本人」的兩個選項
+    in-out property <bool> forgot-mode;
 
     callback submit-password(string);
-    callback submit-recovery(string);
     callback hello();
+    // 忘記密碼時用 Windows Hello／Windows 帳號密碼確認本人
+    callback forgot-hello();
+    callback forgot-account();
     callback cancel();
+
+    property <string> shown-heading: root.forgot-mode ? "重設主密碼" : root.heading;
+    property <string> shown-message: root.forgot-mode ? "先確認是你本人，再設定新的主密碼。" : root.message;
+    property <bool> actions-enabled: root.interactive && !root.busy && !root.unlocked;
 
     public function focus-field() {
         if (root.input-enabled) {
@@ -235,12 +243,12 @@ export component UnlockCard inherits Rectangle {
         root.focus-field();
     }
 
-    out property <bool> input-enabled: root.interactive && root.wait-seconds <= 0 && !root.unlocked;
+    out property <bool> input-enabled: root.interactive && root.wait-seconds <= 0 && !root.unlocked && !root.forgot-mode;
 
     width: Theme.card-width;
     height: layout.preferred-height;
     accessible-role: groupbox;
-    accessible-label: root.heading;
+    accessible-label: root.shown-heading;
 
     // ── 晃動：sin 擺動 × 平方衰減，只在 shaking 時讀 animation-tick() ──
     property <bool> shaking;
@@ -335,7 +343,7 @@ export component UnlockCard inherits Rectangle {
         Rectangle { height: 14px; }
 
         Text {
-            text: root.heading;
+            text: root.shown-heading;
             font-size: Theme.font-title;
             font-weight: 600;
             letter-spacing: Theme.tracking-title;
@@ -344,10 +352,10 @@ export component UnlockCard inherits Rectangle {
             wrap: word-wrap;
         }
 
-        if root.message != "": VerticalLayout {
+        if root.shown-message != "": VerticalLayout {
             padding-top: 4px;
             Text {
-                text: root.message;
+                text: root.shown-message;
                 font-size: Theme.font-subhead;
                 color: Theme.secondary-label;
                 horizontal-alignment: center;
@@ -357,9 +365,11 @@ export component UnlockCard inherits Rectangle {
 
         Rectangle { height: 18px; }
 
-        // ── 輸入框 ──
+        // ── 輸入框（忘記密碼時換成下面的兩個選項） ──
+        // （不能用 if：外面的函式要拿得到 field，所以改成收起高度）
         Rectangle {
-            height: Theme.field-height;
+            height: root.forgot-mode ? 0px : Theme.field-height;
+            visible: !root.forgot-mode;
 
             field-box := Rectangle {
                 x: root.shake-x;
@@ -391,13 +401,12 @@ export component UnlockCard inherits Rectangle {
                     single-line: true;
                     font-size: Theme.font-body;
                     color: Theme.label;
-                    letter-spacing: root.recovery-mode ? 0.8px : 0px;
-                    input-type: root.recovery-mode ? InputType.text : InputType.password;
+                    input-type: InputType.password;
                     enabled: root.input-enabled;
                     read-only: root.busy;
                     selection-background-color: Theme.accent.with-alpha(0.35);
                     selection-foreground-color: Theme.label;
-                    accessible-label: root.recovery-mode ? "救援碼" : "主密碼";
+                    accessible-label: "主密碼";
                     accepted => {
                         root.submit();
                     }
@@ -412,7 +421,7 @@ export component UnlockCard inherits Rectangle {
                     height: parent.height;
                     vertical-alignment: center;
                     visible: field.text == "";
-                    text: root.recovery-mode ? "救援碼（XXXX-XXXX-XXXX-XXXX）" : "主密碼";
+                    text: "主密碼";
                     font-size: Theme.font-body;
                     color: Theme.tertiary-label;
                     overflow: elide;
@@ -476,24 +485,53 @@ export component UnlockCard inherits Rectangle {
             }
         }
 
-        if root.hello-available: CardButton {
+        if root.hello-available && !root.forgot-mode: CardButton {
             text: "使用 Windows Hello";
             hello-icon: true;
-            enabled: root.interactive && !root.busy && !root.unlocked;
+            enabled: root.actions-enabled;
             clicked => {
                 root.hello();
             }
         }
 
-        if root.recovery-available || root.cancel-available: HorizontalLayout {
+        // ── 忘記密碼：先確認本人（ADR-0011）。有 Hello 的電腦 Hello 排前面 ──
+        if root.forgot-mode: VerticalLayout {
+            spacing: 8px;
+            if root.hello-available: CardButton {
+                text: "用 Windows Hello 確認";
+                hello-icon: true;
+                enabled: root.actions-enabled;
+                clicked => {
+                    root.forgot-hello();
+                }
+            }
+            CardButton {
+                text: "用 Windows 帳號密碼確認";
+                enabled: root.actions-enabled;
+                clicked => {
+                    root.forgot-account();
+                }
+            }
+            Text {
+                text: "都不行的話：用工作管理員結束 Haze，鎖住的視窗會自動回來。";
+                font-size: Theme.font-caption;
+                letter-spacing: Theme.tracking-caption;
+                color: Theme.tertiary-label;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        if root.forgot-available || root.cancel-available: HorizontalLayout {
             padding-top: 10px;
             alignment: center;
             spacing: 20px;
-            if root.recovery-available: LinkButton {
-                text: root.recovery-mode ? "改用主密碼" : "使用救援碼";
-                enabled: root.interactive && !root.busy && !root.unlocked;
+            if root.forgot-available: LinkButton {
+                text: root.forgot-mode ? "返回" : "忘記密碼？";
+                color: root.forgot-mode ? Theme.secondary-label : Theme.accent;
+                enabled: root.actions-enabled;
                 clicked => {
-                    root.recovery-mode = !root.recovery-mode;
+                    root.forgot-mode = !root.forgot-mode;
                     field.text = "";
                     root.error-text = "";
                     root.focus-field();
@@ -502,7 +540,7 @@ export component UnlockCard inherits Rectangle {
             if root.cancel-available: LinkButton {
                 text: "取消";
                 color: Theme.secondary-label;
-                enabled: root.interactive && !root.busy && !root.unlocked;
+                enabled: root.actions-enabled;
                 clicked => {
                     root.cancel();
                 }
@@ -514,10 +552,6 @@ export component UnlockCard inherits Rectangle {
         if (field.text == "" || root.busy || !root.input-enabled) {
             return;
         }
-        if (root.recovery-mode) {
-            root.submit-recovery(field.text);
-        } else {
-            root.submit-password(field.text);
-        }
+        root.submit-password(field.text);
     }
 }

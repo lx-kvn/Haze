@@ -1,4 +1,5 @@
 //! 跟 Windows 系統打交道的部分。
+pub mod account;
 pub mod appinfo;
 pub mod audio;
 pub mod autostart;

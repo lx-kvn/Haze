@@ -71,6 +71,11 @@ impl Card {
     pub fn focus(&self) {
         with_card!(self, ui => ui.invoke_focus_field());
     }
+
+    /// 切換「忘記密碼？」畫面（ADR-0011）。重設完或取消時切回輸入密碼。
+    pub fn set_forgot_mode(&self, on: bool) {
+        with_card!(self, ui => ui.set_forgot_mode(on));
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,8 +89,10 @@ pub enum UnlockPurpose {
 pub enum UnlockAction {
     Password(String),
     Hello,
-    /// 只有 ResetPassword 用途才有「使用救援碼」入口
-    RecoveryCode(String),
+    /// 忘記密碼：用 Windows Hello 確認本人（ADR-0011）
+    ForgotWithHello,
+    /// 忘記密碼：用 Windows 帳號密碼確認本人（ADR-0011）
+    ForgotWithAccount,
     /// 按關閉鈕、Esc、Alt+F4、卡片上的「取消」
     Cancel,
 }
@@ -115,7 +122,7 @@ fn texts(purpose: UnlockPurpose, lock_count: Option<usize>) -> (&'static str, St
             },
         ),
         UnlockPurpose::ExitHaze => ("結束 Haze", "驗證身分後，會解開所有視窗並結束 Haze。".into()),
-        UnlockPurpose::ResetPassword => ("重設主密碼", "先輸入目前的主密碼；忘記的話可以用救援碼。".into()),
+        UnlockPurpose::ResetPassword => ("變更主密碼", "先輸入目前的主密碼，或用 Windows Hello 確認。".into()),
     }
 }
 
@@ -130,14 +137,15 @@ impl UnlockWindow {
         ui.set_heading(heading.into());
         ui.set_message(message.into());
         ui.set_hello_available(params.hello_available);
-        ui.set_recovery_available(params.purpose == UnlockPurpose::ResetPassword);
 
         let on_action = std::rc::Rc::new(on_action);
         {
             let f = on_action.clone();
             ui.on_submit_password(move |p| f(UnlockAction::Password(p.into())));
             let f = on_action.clone();
-            ui.on_submit_recovery(move |c| f(UnlockAction::RecoveryCode(c.into())));
+            ui.on_forgot_hello(move || f(UnlockAction::ForgotWithHello));
+            let f = on_action.clone();
+            ui.on_forgot_account(move || f(UnlockAction::ForgotWithAccount));
             let f = on_action.clone();
             ui.on_hello_clicked(move || f(UnlockAction::Hello));
             let f = on_action.clone();

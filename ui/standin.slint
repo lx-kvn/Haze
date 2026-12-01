@@ -26,6 +26,7 @@ export component StandInWindow inherits Window {
 
     // ── 卡片 ──
     in property <bool> hello-available;
+    in-out property <bool> forgot-mode;
     in property <bool> busy;
     in property <bool> unlocked;
     in-out property <int> wait-seconds;
@@ -39,6 +40,8 @@ export component StandInWindow inherits Window {
     callback close-clicked();
     callback submit-password(string);
     callback hello-clicked();
+    callback forgot-hello();
+    callback forgot-account();
     callback is-printable(string) -> bool;
 
     public function show-card(purpose: int) {
@@ -61,6 +64,7 @@ export component StandInWindow inherits Window {
         }
         root.card-shown = false;
         root.card-purpose = 0;
+        root.forgot-mode = false;
         card.clear();
         root.error-text = "";
         scope.focus();
@@ -191,6 +195,7 @@ export component StandInWindow inherits Window {
             heading: root.app-title;
             message: root.card-purpose == 1 ? "解鎖後會關閉這個視窗" : "輸入主密碼解鎖";
             hello-available: root.hello-available;
+            forgot-mode <=> root.forgot-mode;
             cancel-available: root.card-purpose == 1;
             busy: root.busy;
             unlocked: root.unlocked;
@@ -202,6 +207,12 @@ export component StandInWindow inherits Window {
             }
             hello => {
                 root.hello-clicked();
+            }
+            forgot-hello => {
+                root.forgot-hello();
+            }
+            forgot-account => {
+                root.forgot-account();
             }
             cancel => {
                 root.hide-card();
