@@ -7,7 +7,7 @@ publish = false
 build = "build.rs"
 
 [[bin]]
-name = "haze"
+name = "Haze"
 path = "src/main.rs"
 
 [dependencies]

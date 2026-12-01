@@ -10,11 +10,11 @@
 # 不然會把測試版 exe 寫進 HKCU\...\Run（2026-12-01 真的發生過）。
 param(
     [string]$DataDir = "D:\Github\Haze_專案\haze-test-data",
-    [string]$Exe = "D:\Github\Haze_專案\cargo-target-app\release\haze.exe",
+    [string]$Exe = "D:\Github\Haze_專案\cargo-target-app\release\Haze.exe",
     [switch]$Fresh
 )
 
-if (Get-Process haze -ErrorAction SilentlyContinue) {
+if (Get-Process Haze -ErrorAction SilentlyContinue) {
     "Haze 已經在跑了。先從系統匣結束它，或用工作管理員結束（鎖住的視窗下次開啟會自動還原）。"
     return
 }

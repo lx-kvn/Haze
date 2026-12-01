@@ -88,7 +88,7 @@ impl SystemHost {
     pub fn start(on_event: impl Fn(SystemEvent) + Send + 'static) -> Self {
         let (tx, rx) = std::sync::mpsc::channel::<isize>();
         let thread = std::thread::Builder::new()
-            .name("haze-system".into())
+            .name("Haze-System".into())
             .spawn(move || {
                 let hwnd = unsafe { create_window() };
                 let _ = tx.send(hwnd.map(|h| h.0 as isize).unwrap_or(0));
