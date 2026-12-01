@@ -25,8 +25,21 @@ fn main() {
             "min" => haze::model::ShowState::Minimized,
             _ => haze::model::ShowState::Normal,
         };
+        let t0 = std::time::Instant::now();
         stealth::restore(hwnd, &state, target, false);
-        std::thread::sleep(Duration::from_millis(400));
+        // 時間線：放回去之後每 20 ms 看一次位置，位置有變就印出來。
+        // 用來分辨「放的那一刻就錯」還是「放完之後被別的東西（例如 PowerToys）搬走」。
+        let mut last = None;
+        while t0.elapsed() < Duration::from_millis(1000) {
+            if let Some(p) = window_info::get_placement(hwnd) {
+                let cur = (p.x, p.y, p.width, p.height);
+                if last != Some(cur) {
+                    println!("  +{:>4} ms：({},{}) {}x{}", t0.elapsed().as_millis(), p.x, p.y, p.width, p.height);
+                    last = Some(cur);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
         let mid = window_info::get_placement(hwnd).expect("讀不到位置");
         // 再還原成一般狀態，看「還原後的大小」對不對
         let mut normal = before;
