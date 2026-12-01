@@ -1081,3 +1081,28 @@ thread_local! {
     static FADES: RefCell<Vec<(u64, slint::Timer)>> = const { RefCell::new(Vec::new()) };
     static FADE_ID: Cell<u64> = const { Cell::new(0) };
 }
+
+/// 把 Haze 的視窗放到最前面並給它焦點。
+///
+/// Windows 不讓程式隨便搶焦點：上鎖時真視窗被藏起來，焦點會先跑到別的程式，替身再要求放到最前面就會被擋，
+/// 變成工作列按鈕閃橘色（2026-12-01 實測）。做法是暫時把這條執行緒的輸入跟目前最前面那個程式接在一起，
+/// Windows 就把它們當成同一個，允許切換焦點，切完馬上拆開。
+pub fn force_foreground(h: Hwnd) {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow};
+    unsafe {
+        let hwnd = h.to_win();
+        let fg = GetForegroundWindow();
+        if fg == hwnd {
+            return;
+        }
+        let me = GetCurrentThreadId();
+        let fg_thread = if fg.is_invalid() { 0 } else { GetWindowThreadProcessId(fg, None) };
+        let attached = fg_thread != 0 && fg_thread != me && AttachThreadInput(me, fg_thread, true).as_bool();
+        let _ = BringWindowToTop(hwnd);
+        let _ = SetForegroundWindow(hwnd);
+        if attached {
+            let _ = AttachThreadInput(me, fg_thread, false);
+        }
+    }
+}

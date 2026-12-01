@@ -393,6 +393,8 @@ impl App {
             original_layered: hidden.original_layered,
         });
         self.stand_ins.insert(id, stand_in);
+        // 診斷（2026-12-01 實測有視窗解鎖後變小，還沒重現）：只記數字，不記標題
+        eprintln!("Haze：上鎖 {:?}：真視窗 {:?}", id, info.placement);
         self.save_registry();
         self.update_tray_tooltip();
     }
@@ -585,6 +587,7 @@ impl App {
         let Some(entry) = self.registry.remove(id) else { return };
         let stand_in = self.stand_ins.remove(&id);
         let placement = stand_in.as_ref().map(|s| s.placement()).unwrap_or(entry.placement);
+        eprintln!("Haze：解鎖 {:?}：清單裡 {:?}，替身最後 {:?}", id, entry.placement, placement);
 
         self.guard.unwatch(entry.target);
         let state = HiddenState {

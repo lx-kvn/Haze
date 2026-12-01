@@ -156,6 +156,8 @@ impl StandIn {
                         inner2.hwnd.set(Some(h));
                         apply_placement(h, inner2.initial);
                         inner2.guard_until.set(Some(Instant::now() + PLACEMENT_GUARD));
+                        // 真視窗剛被藏起來，焦點跑到別的程式了：要主動搶回來，不然只會在工作列閃
+                        chrome::force_foreground(h);
                     }
                     ChromeEvent::RestoredFromMinimize => ui.set_repaint_tick(!ui.get_repaint_tick()),
                     ChromeEvent::WindowState { maximized, .. } => {

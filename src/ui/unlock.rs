@@ -170,9 +170,11 @@ impl UnlockWindow {
         chrome::install_with_events(ui.window(), opts, move |ev| {
             let Some(ui) = weak.upgrade() else { return };
             match ev {
-                ChromeEvent::Ready(_) => {
+                ChromeEvent::Ready(hw) => {
                     let (w, h) = client_size(&ui);
                     chrome::center_client(ui.window(), w, h);
+                    // 快捷鍵叫出來的時候，焦點在別的程式上，要主動搶過來
+                    chrome::force_foreground(hw);
                     guard_until.set(Some(std::time::Instant::now() + Duration::from_millis(1000)));
                 }
                 ChromeEvent::MoveSizeSettled if guard_until.get().is_some_and(|t| std::time::Instant::now() < t) => {
@@ -224,6 +226,7 @@ impl UnlockWindow {
                 use windows::Win32::UI::WindowsAndMessaging::{SW_RESTORE, SetForegroundWindow, ShowWindow};
                 let _ = ShowWindow(h.to_win(), SW_RESTORE);
                 let _ = SetForegroundWindow(h.to_win());
+                super::chrome::force_foreground(h);
             }
         }
         self.ui.invoke_focus_field();
