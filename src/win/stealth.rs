@@ -22,9 +22,11 @@ use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetLayeredWindowAttributes, GetWindowLongPtrW, GetWindowRect, IsWindowVisible,
     LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, LWA_COLORKEY, PW_RENDERFULLCONTENT, PostMessageW, SW_HIDE,
-    SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, ShowWindow, WM_CLOSE, WS_EX_LAYERED,
+    SW_SHOWNA, SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, ShowWindow, ShowWindowAsync, WM_CLOSE,
+    WS_EX_LAYERED,
 };
 
+pub use crate::model::{HiddenState, PopupRecord};
 pub use guard::{GuardEvent, StealthGuard};
 
 use crate::model::{Hwnd, Placement, RgbaImage};
@@ -177,17 +179,6 @@ pub(crate) fn is_all_black(img: &RgbaImage) -> bool {
 
 // ───────────────────────── 藏起／還原 ─────────────────────────
 
-/// 上鎖前的延伸樣式與透明度，解鎖（或當機還原）時要放回去。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct HiddenState {
-    pub original_ex_style: u32,
-    pub original_layered: bool,
-    /// 原本就有 WS_EX_LAYERED 且是用透明度（LWA_ALPHA）時的值。
-    /// 原本就是 layered 但讀不到透明度（用 UpdateLayeredWindow 畫的）或有用顏色鍵時是 None，
-    /// 這種視窗 Haze 不改它的透明度，免得把它的繪圖方式弄壞，只靠藏起來 + 守衛。
-    pub original_alpha: Option<u8>,
-}
-
 fn ex_style(h: HWND) -> u32 {
     unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) as u32 }
 }
@@ -275,6 +266,21 @@ pub(crate) fn undo_transparent(h: HWND, state: &HiddenState) {
                 let _ = SetLayeredWindowAttributes(h, COLORREF(0), 255, LWA_ALPHA);
                 let _ = set_ex_style(h, ex & !WS_EX_LAYERED.0);
             }
+        }
+    }
+}
+
+/// 把守衛藏起來的一個對話框放回：還原透明度，曾經顯示過的再顯示回來。
+/// 守衛的 `unwatch` 和當機還原共用。視窗已經不在就什麼都不做。
+pub(crate) fn restore_popup(p: &PopupRecord) {
+    if !window_info::is_window_alive(p.hwnd) {
+        return;
+    }
+    let h = p.hwnd.to_win();
+    undo_transparent(h, &p.state);
+    if p.was_shown {
+        unsafe {
+            let _ = ShowWindowAsync(h, SW_SHOWNA);
         }
     }
 }

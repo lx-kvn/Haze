@@ -30,7 +30,8 @@ src/
     paths.rs       資料夾位置
     settings.rs    設定檔
     profile.rs     上鎖設定的兩層解析
-    registry.rs    鎖定清單（記憶體 + 存檔）
+    registry.rs    鎖定清單（只有記憶體；`LockEntry` 含主視窗 `HiddenState`、守衛藏起來的對話框）
+    lock_store.rs  鎖定清單的存檔格式（有版本號、欄位都有預設、讀得懂舊格式、壞檔改名 .bad，review C2）
     throttle.rs    錯誤等待
     credential.rs  主密碼
     blur.rs        模糊
@@ -95,11 +96,9 @@ pub struct LockEntry {
     pub exe_path: String,
     pub profile: LockProfile,
     pub placement: Placement,      // 替身最後的位置大小
-    pub original_ex_style: u32,
-    pub original_alpha: Option<u8>,// 原本有 WS_EX_LAYERED 時的透明度
-    pub original_layered: bool,
+    pub hidden: HiddenState,       // 上鎖前的延伸樣式與透明度（model.rs）
+    pub popups: Vec<PopupRecord>,  // 守衛藏起來的對話框（B1）
 }
-pub struct PersistedRegistry { pub entries: Vec<LockEntry>, pub mutes: Vec<MuteRecord> }
 pub struct LockRegistry { ... }
 impl LockRegistry {
     pub fn new() -> Self;
@@ -108,9 +107,7 @@ impl LockRegistry {
     pub fn remove(&mut self, id: LockId) -> Option<LockEntry>;
     pub fn get / get_mut(id) ; by_target(Hwnd) ; by_stand_in(Hwnd) ; iter() ; len()
     pub fn set_mutes(&mut self, mutes: Vec<MuteRecord>);
-    pub fn save(&self, path) -> io::Result<()>;       // 空的時候刪檔
-    pub fn load_persisted(path) -> Option<PersistedRegistry>;  // 給當機還原
-    pub fn clear_file(path);
+    // 存檔／讀檔／還原不在這裡：見 logic/lock_store.rs（`save(path, &registry)`、`load(path) -> LoadOutcome`）和 win/lock.rs
 }
 // 存檔內容只有上面這些，不存標題、不存截圖（ADR-0012）
 
@@ -293,8 +290,8 @@ impl Gate { attach / close_card / want_close / card_hidden, submit_password, req
 狀態機的主要流程：
 
 1. **上鎖**：快捷鍵 → `foreground_window` → 已經是替身就忽略 → `check_lockable`，不行就 `toast` → `resolve` 上鎖設定 → `capture` → 開始算模糊（霧化）→ `hide` → `guard.watch` → 開替身放在原位 → 靜音 → 寫進鎖定清單並存檔。
-2. **解鎖**：卡片送出密碼 → 交給 `gate`（`throttle.remaining` → `verify_password` → 失敗 `record_failure`（晃動或倒數））→ `Effect::Passed`：`guard.unwatch` → `restore`（用替身最後的位置）→ `audio.release` → 替身淡出 → 從清單移除並存檔。
+2. **解鎖**：卡片送出密碼 → 交給 `gate`（`throttle.remaining` → `verify_password` → 失敗 `record_failure`（晃動或倒數））→ `Effect::Passed`：`Locks::unlock`（`win/lock.rs`）→ **背景執行緒**依序 `guard.unwatch` → `put_back`（用替身最後的位置）→ `audio.release`，主執行緒不等；做完回主執行緒 `finish_unlock`：替身淡出、從清單移除並存檔。放回完成前替身一直在，紀錄也留在清單（當機仍可還原）。
 3. **全部解鎖 / 結束 Haze**：獨立解鎖視窗驗證一次 → 每個鎖跑解鎖流程 → 結束 Haze 再 `std::process::exit`。
-4. **真視窗自己消失**（`TargetDestroyed`）：關替身、放掉靜音、從清單移除。
-5. **當機還原**（啟動時）：`load_persisted` → 每個 entry 核對 pid + 啟動時間 + 執行檔 → `restore` → `audio::recover` → `clear_file`。不重新上鎖。
+4. **真視窗自己消失**（`TargetDestroyed`）：`Locks::on_guard` 從清單移除、`audio.release_nowait`，app 關替身、存檔。守衛藏起來的對話框有變時回報 `PopupsChanged`，記進清單存檔（B1）。
+5. **當機還原**（啟動時）：`lock::recover_after_crash` → `lock_store::load`（讀不懂的檔改名 `.bad`、讀得出來的部分照還原）→ 每個鎖核對 pid + 啟動時間 + 執行檔、對話框核對還活著且 pid 對得上 → `put_back`（解鎖共用的同一段）→ `audio::recover` → 清存檔。不重新上鎖。
 6. **深淺色變化**：所有替身、解鎖視窗即時換色。

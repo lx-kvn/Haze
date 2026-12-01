@@ -1,23 +1,14 @@
-//! 鎖定清單（ADR-0004、0012）
+//! 鎖定清單（ADR-0004、0012）：記憶體裡的那一份。
 //!
-//! 對外約定見 docs/architecture.md。
-//!
-//! 存檔內容只有還原需要的最少資訊，不存標題、不存截圖（ADR-0012）。
-//! `LockEntry` 裡本來就沒有這兩樣，所以整個 entry 直接序列化即可；
-//! 以後要在 entry 加標題或截圖，**必須**另外加 `#[serde(skip)]`。
+//! 存檔格式獨立定義在 `lock_store.rs`（有版本號、欄位都有預設），跟這裡的 `LockEntry` 分開，
+//! 這裡改欄位不會讓舊存檔讀不回來（B4）。存檔只放還原需要的最少資訊，不存標題、不存截圖（ADR-0012）。
 
-use std::io;
-use std::path::Path;
+use crate::model::{HiddenState, Hwnd, LockProfile, MuteRecord, Placement, PopupRecord};
 
-use serde::{Deserialize, Serialize};
-
-use super::paths;
-use crate::model::{Hwnd, LockProfile, MuteRecord, Placement};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct LockId(pub u64);
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LockEntry {
     pub id: LockId,
     pub target: Hwnd,
@@ -29,24 +20,10 @@ pub struct LockEntry {
     pub profile: LockProfile,
     /// 替身最後的位置大小
     pub placement: Placement,
-    pub original_ex_style: u32,
-    /// 原本有 WS_EX_LAYERED 時的透明度
-    pub original_alpha: Option<u8>,
-    pub original_layered: bool,
-}
-
-/// 存到硬碟上的鎖定清單，給當機還原用。
-#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct PersistedRegistry {
-    pub entries: Vec<LockEntry>,
-    #[serde(default)]
-    pub mutes: Vec<MuteRecord>,
-}
-
-impl PersistedRegistry {
-    fn is_empty(&self) -> bool {
-        self.entries.is_empty() && self.mutes.is_empty()
-    }
+    /// 上鎖前的延伸樣式與透明度，放回時用
+    pub hidden: HiddenState,
+    /// 守衛替這個視窗藏起來的對話框（B1），守衛每次有變化就更新
+    pub popups: Vec<PopupRecord>,
 }
 
 /// 記憶體裡的鎖定清單。數量很少（通常個位數），用 Vec 線性找就好，順序就是上鎖順序。
@@ -121,42 +98,12 @@ impl LockRegistry {
     pub fn mutes(&self) -> &[MuteRecord] {
         &self.mutes
     }
-
-    fn to_persisted(&self) -> PersistedRegistry {
-        PersistedRegistry { entries: self.entries.clone(), mutes: self.mutes.clone() }
-    }
-
-    /// 存檔。清單是空的（沒有鎖定、也沒有待恢復的靜音）時刪檔。
-    ///
-    /// 只有靜音紀錄、沒有鎖定時還是會存：代表聲音還沒恢復，當機重開時要靠它解除靜音。
-    pub fn save(&self, path: &Path) -> io::Result<()> {
-        let data = self.to_persisted();
-        if data.is_empty() {
-            return paths::remove_if_exists(path);
-        }
-        let bytes = serde_json::to_vec_pretty(&data).map_err(io::Error::other)?;
-        paths::write_atomic(path, &bytes)
-    }
-
-    /// 給當機還原：讀到有內容的清單才回傳 Some。
-    /// 檔案不存在、是空清單、或內容壞掉都回 None；壞掉的檔案呼叫端應該接著 `clear_file`。
-    pub fn load_persisted(path: &Path) -> Option<PersistedRegistry> {
-        let bytes = std::fs::read(path).ok()?;
-        let data: PersistedRegistry = serde_json::from_slice(&bytes).ok()?;
-        (!data.is_empty()).then_some(data)
-    }
-
-    /// 刪掉存檔（還原完、或檔案壞掉時用）。刪不掉也不回報：最壞情況是下次啟動再還原一次，
-    /// 而還原本身會核對程式 ID 和執行檔路徑，不會還原錯對象。
-    pub fn clear_file(path: &Path) {
-        let _ = paths::remove_if_exists(path);
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{AudioPolicy, MutedProcess, ShowState, TitleDisclosure, VeilStyle};
+    use crate::model::{AudioPolicy, ShowState, TitleDisclosure, VeilStyle};
 
     fn entry(reg: &mut LockRegistry, target: isize) -> LockEntry {
         LockEntry {
@@ -168,17 +115,8 @@ mod tests {
             exe_path: r"C:\Program Files\App\app.exe".into(),
             profile: LockProfile { veil: VeilStyle::Solid, audio: AudioPolicy::Mute, title: TitleDisclosure::Locked },
             placement: Placement { x: -10, y: 20, width: 800, height: 600, state: ShowState::Maximized },
-            original_ex_style: 0x0008_0100,
-            original_alpha: Some(200),
-            original_layered: true,
-        }
-    }
-
-    fn mute() -> MuteRecord {
-        MuteRecord {
-            root_pid: 4242,
-            exe_path: r"C:\Program Files\App\app.exe".into(),
-            muted: vec![MutedProcess { pid: 4243, exe_path: r"C:\x\renderer.exe".into(), originally_muted: false }],
+            hidden: HiddenState { original_ex_style: 0x0008_0100, original_layered: true, original_alpha: Some(200) },
+            popups: Vec::new(),
         }
     }
 
@@ -240,112 +178,5 @@ mod tests {
         r.insert(e.clone());
         assert_eq!(r.len(), 1);
         assert_eq!(r.get(e.id).unwrap().target, Hwnd(2));
-    }
-
-    #[test]
-    fn save_load_roundtrip() {
-        let dir = paths::test_dir("registry-roundtrip");
-        let p = dir.join("lock-registry.json");
-        let mut r = LockRegistry::new();
-        let e1 = entry(&mut r, 10);
-        let mut e2 = entry(&mut r, isize::MIN + 3);
-        e2.stand_in = None;
-        e2.original_alpha = None;
-        r.insert(e1.clone());
-        r.insert(e2.clone());
-        r.set_mutes(vec![mute()]);
-        r.save(&p).unwrap();
-
-        let loaded = LockRegistry::load_persisted(&p).unwrap();
-        assert_eq!(loaded.entries, vec![e1, e2]);
-        assert_eq!(loaded.mutes, vec![mute()]);
-    }
-
-    #[test]
-    fn saved_file_has_no_title_or_screenshot() {
-        let dir = paths::test_dir("registry-fields");
-        let p = dir.join("lock-registry.json");
-        let mut r = LockRegistry::new();
-        let e = entry(&mut r, 10);
-        r.insert(e);
-        r.save(&p).unwrap();
-        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
-        let mut keys: Vec<&str> = v["entries"][0].as_object().unwrap().keys().map(|k| k.as_str()).collect();
-        keys.sort_unstable();
-        // 只有還原需要的欄位；profile.title 是「標題顯示」設定值，不是視窗標題
-        assert_eq!(
-            keys,
-            [
-                "exe_path",
-                "id",
-                "original_alpha",
-                "original_ex_style",
-                "original_layered",
-                "pid",
-                "placement",
-                "process_start_time",
-                "profile",
-                "stand_in",
-                "target",
-            ]
-        );
-    }
-
-    #[test]
-    fn empty_registry_deletes_file() {
-        let dir = paths::test_dir("registry-empty");
-        let p = dir.join("lock-registry.json");
-        let mut r = LockRegistry::new();
-        let e = entry(&mut r, 10);
-        let id = e.id;
-        r.insert(e);
-        r.save(&p).unwrap();
-        assert!(p.exists());
-        r.remove(id);
-        r.save(&p).unwrap();
-        assert!(!p.exists());
-        // 檔案本來就不在也沒問題
-        r.save(&p).unwrap();
-    }
-
-    #[test]
-    fn mutes_only_still_saved() {
-        let dir = paths::test_dir("registry-mutes");
-        let p = dir.join("lock-registry.json");
-        let mut r = LockRegistry::new();
-        r.set_mutes(vec![mute()]);
-        r.save(&p).unwrap();
-        let loaded = LockRegistry::load_persisted(&p).unwrap();
-        assert!(loaded.entries.is_empty());
-        assert_eq!(loaded.mutes.len(), 1);
-        r.set_mutes(vec![]);
-        r.save(&p).unwrap();
-        assert!(!p.exists());
-    }
-
-    #[test]
-    fn load_missing_corrupt_or_empty_is_none() {
-        let dir = paths::test_dir("registry-bad");
-        let p = dir.join("lock-registry.json");
-        assert!(LockRegistry::load_persisted(&p).is_none());
-        for bad in [&b"{oops"[..], b"", b"null", b"{\"entries\": 5}", br#"{"entries": [{"id": 1}]}"#] {
-            std::fs::write(&p, bad).unwrap();
-            assert!(LockRegistry::load_persisted(&p).is_none());
-        }
-        std::fs::write(&p, br#"{"entries": [], "mutes": []}"#).unwrap();
-        assert!(LockRegistry::load_persisted(&p).is_none());
-        // 沒有 mutes 欄位也讀得進來
-        std::fs::write(&p, br#"{"entries": []}"#).unwrap();
-        assert!(LockRegistry::load_persisted(&p).is_none());
-    }
-
-    #[test]
-    fn clear_file_removes() {
-        let dir = paths::test_dir("registry-clear");
-        let p = dir.join("lock-registry.json");
-        std::fs::write(&p, b"x").unwrap();
-        LockRegistry::clear_file(&p);
-        assert!(!p.exists());
-        LockRegistry::clear_file(&p);
     }
 }
