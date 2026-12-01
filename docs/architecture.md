@@ -1,0 +1,274 @@
+# Haze 程式架構與模組約定
+
+- 更新日期：2026-12-01
+- 用詞見 `CONTEXT.md`，設計決策見 `docs/adr/`，技術做法參考 `experiments/`。
+
+這份是「各模組對外長什麼樣子」的約定。各模組可以自由決定內部怎麼寫、加私有函式和子模組，但**對外的型別和函式要照這裡**，整合時才接得起來。真的需要改約定，就在自己的模組裡改，並在回報裡講清楚改了什麼、為什麼。
+
+## 執行緒模型
+
+| 執行緒 | 做什麼 |
+|---|---|
+| 主執行緒（Slint 事件迴圈） | 所有 Slint 視窗、`app` 的狀態機。只有這裡能碰 Slint 物件 |
+| 隱身守衛執行緒（`win::stealth`） | 「視窗變成可見／被銷毀」的系統事件通知，收到就立刻藏回去，不經過主執行緒 |
+| 聲音執行緒（`win::audio`） | COM、聲音工作階段通知、備援掃描 |
+| 系統執行緒（`win::system`） | 隱藏的訊息視窗：全域快捷鍵、系統匣小圖示、深淺色／減少動態效果變化 |
+
+背景執行緒要通知主執行緒時，用 `slint::invoke_from_event_loop`，或呼叫約定裡收到的 `Send` 回呼（回呼內部由 `app` 轉到主執行緒）。
+
+## 目錄
+
+```
+src/
+  main.rs          進入點：單一執行個體、當機還原、啟動 app
+  model.rs         共用型別（Hwnd、LockProfile、Placement、RgbaImage…）
+  app.rs           狀態機：把下面所有模組接起來（最後整合時寫）
+  logic/           純邏輯，不呼叫 Windows（可以用 std::env 讀 APPDATA）。全部要有單元測試
+    paths.rs       資料夾位置
+    settings.rs    設定檔
+    profile.rs     上鎖設定的兩層解析
+    registry.rs    鎖定清單（記憶體 + 存檔）
+    throttle.rs    錯誤等待
+    credential.rs  主密碼、救援碼
+    blur.rs        模糊
+  win/
+    stealth.rs     拍畫面、藏起／還原真視窗、守衛
+    window_info.rs 視窗資訊、可不可以鎖
+    appinfo.rs     執行檔的程式名稱、圖示
+    audio.rs       程式層級靜音
+    hello.rs       Windows Hello
+    system.rs      快捷鍵、系統匣小圖示、深淺色通知
+    autostart.rs   開機自動啟動
+    instance.rs    單一執行個體
+  ui/
+    mod.rs         slint::include_modules!()
+    chrome.rs      自繪外框（ADR-0009）
+    standin.rs     替身視窗
+    unlock.rs      獨立解鎖視窗（全部解鎖、結束 Haze、重設密碼用）
+    toast.rs       小提示
+    tray_menu.rs   系統匣選單
+    settings.rs    設定頁
+    onboarding.rs  第一次啟動設定流程
+ui/                Slint 檔，app.slint 是入口，只負責 import/export
+```
+
+## logic（純邏輯）
+
+```rust
+// paths.rs
+pub fn data_dir() -> PathBuf;                 // %APPDATA%\Haze，不存在就建立
+pub fn settings_file() -> PathBuf;            // settings.json
+pub fn registry_file() -> PathBuf;            // lock-registry.json
+pub fn credential_file() -> PathBuf;          // credential.json
+pub fn throttle_file() -> PathBuf;            // throttle.json
+/// 所有存檔都用「寫暫存檔再改名」，避免寫到一半當掉弄壞檔案
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()>;
+
+// settings.rs
+pub struct Settings {
+    pub global: LockProfile,          // 全域預設
+    pub app_rules: Vec<AppRule>,      // 第二版才有 UI，資料結構先留
+    pub colors: VeilColors,
+    pub lock_hotkey: Hotkey,
+    pub unlock_all_hotkey: Hotkey,
+    pub autostart: bool,              // 預設 true（ADR-0013）
+    pub onboarding_done: bool,
+}
+pub struct AppRule { pub exe: String, pub veil: Option<VeilStyle>, pub audio: Option<AudioPolicy>, pub title: Option<TitleDisclosure> }
+impl Settings { pub fn load(path) -> Settings /* 讀不到用預設 */; pub fn save(&self, path) -> io::Result<()>; }
+
+// profile.rs
+pub fn resolve(settings: &Settings, exe_path: &str) -> LockProfile;  // 程式規則（比對執行檔名稱，不分大小寫）→ 全域預設
+
+// registry.rs —— 鎖定清單（ADR-0004、0012）
+pub struct LockId(pub u64);
+pub struct LockEntry {
+    pub id: LockId,
+    pub target: Hwnd,
+    pub stand_in: Option<Hwnd>,
+    pub pid: u32,
+    pub process_start_time: u64,   // 核對視窗代碼沒被重複使用
+    pub exe_path: String,
+    pub profile: LockProfile,
+    pub placement: Placement,      // 替身最後的位置大小
+    pub original_ex_style: u32,
+    pub original_alpha: Option<u8>,// 原本有 WS_EX_LAYERED 時的透明度
+    pub original_layered: bool,
+}
+pub struct PersistedRegistry { pub entries: Vec<LockEntry>, pub mutes: Vec<MuteRecord> }
+pub struct LockRegistry { ... }
+impl LockRegistry {
+    pub fn new() -> Self;
+    pub fn insert(&mut self, entry: LockEntry);       // id 由 next_id() 給
+    pub fn next_id(&mut self) -> LockId;
+    pub fn remove(&mut self, id: LockId) -> Option<LockEntry>;
+    pub fn get / get_mut(id) ; by_target(Hwnd) ; by_stand_in(Hwnd) ; iter() ; len()
+    pub fn set_mutes(&mut self, mutes: Vec<MuteRecord>);
+    pub fn save(&self, path) -> io::Result<()>;       // 空的時候刪檔
+    pub fn load_persisted(path) -> Option<PersistedRegistry>;  // 給當機還原
+    pub fn clear_file(path);
+}
+// 存檔內容只有上面這些，不存標題、不存截圖（ADR-0012）
+
+// throttle.rs —— ADR-0016
+pub struct Throttle { failures: u32, locked_until: Option<SystemTime> }
+impl Throttle {
+    pub fn load(path) -> Self; pub fn save(&self, path) -> io::Result<()>;
+    pub fn remaining(&self, now: SystemTime) -> Option<Duration>;   // 還要等多久，None = 可以試
+    pub fn record_failure(&mut self, now: SystemTime) -> FailureOutcome; // Shake（1～4 次）或 Wait(Duration)
+    pub fn record_success(&mut self);
+}
+// 第 5 次錯 → 30 秒；之後 1、2、4、8 分，最多 15 分鐘
+
+// credential.rs —— ADR-0003、0011
+pub struct CredentialStore { ... }   // 存 argon2 雜湊（主密碼、救援碼），不存原文
+impl CredentialStore {
+    pub fn load(path) -> Self; pub fn is_configured(&self) -> bool;
+    pub fn set_password(&mut self, path, password: &str) -> io::Result<String>; // 回傳新救援碼（XXXX-XXXX-XXXX-XXXX，避開 0/O/1/I）
+    pub fn verify_password(&self, password: &str) -> bool;
+    pub fn verify_recovery(&self, code: &str) -> bool;   // 不分大小寫、忽略連字號和空白
+}
+// 救援碼用過一次就作廢：重設密碼時呼叫 set_password，自然換一組新的
+
+// blur.rs —— ADR-0007、0017
+pub fn frost(src: &RgbaImage) -> RgbaImage;  // 只做模糊、不疊色。先縮小再做三次方框模糊，再放回原尺寸；
+                                              // 4K 畫面要在 150 ms 內完成（release）
+```
+
+## win
+
+```rust
+// window_info.rs
+pub struct WindowInfo { pub hwnd: Hwnd, pub pid: u32, pub process_start_time: u64, pub exe_path: String, pub title: String, pub class_name: String, pub placement: Placement }
+pub fn foreground_window() -> Option<Hwnd>;
+pub fn info(hwnd: Hwnd) -> Option<WindowInfo>;
+pub fn process_start_time(pid: u32) -> Option<u64>;
+pub fn is_window_alive(hwnd: Hwnd) -> bool;
+pub enum NotLockable { Desktop, Taskbar, StartMenu, SystemUi, Haze, Elevated, Invalid }
+pub fn check_lockable(hwnd: Hwnd) -> Result<WindowInfo, NotLockable>;  // ADR-0015；Haze = 自己程式的視窗
+pub fn get_placement(hwnd: Hwnd) -> Option<Placement>;
+pub fn set_placement(hwnd: Hwnd, p: Placement);
+
+// stealth.rs —— ADR-0002、0008
+pub fn capture(hwnd: Hwnd) -> Option<RgbaImage>;   // PrintWindow(PW_RENDERFULLCONTENT)，失敗退回螢幕截圖
+pub struct HiddenState { pub original_ex_style: u32, pub original_layered: bool, pub original_alpha: Option<u8> }
+pub fn hide(hwnd: Hwnd) -> windows::core::Result<HiddenState>;  // 先 WS_EX_LAYERED + 透明度 0，再藏
+pub fn restore(hwnd: Hwnd, state: &HiddenState, placement: Placement, activate: bool);
+pub fn request_close(hwnd: Hwnd);   // 解鎖後請真視窗自己關閉（PostMessage WM_CLOSE）
+pub enum GuardEvent { TargetDestroyed(Hwnd) }
+pub struct StealthGuard { ... }     // Send + Sync，可以從主執行緒呼叫
+impl StealthGuard {
+    pub fn start(on_event: impl Fn(GuardEvent) + Send + 'static) -> Self;
+    pub fn watch(&self, hwnd: Hwnd, pid: u32);   // 開始守：變可見就立刻藏回去；同程式擁有這個視窗的對話框出現也要藏（ADR-0002 最後一點）
+    pub fn unwatch(&self, hwnd: Hwnd);           // 解鎖前呼叫
+}
+
+// appinfo.rs —— ADR-0010
+pub fn display_name(exe_path: &str) -> String;     // 檔案描述 → 退回執行檔名稱
+pub fn icon(exe_path: &str, size: u32) -> Option<RgbaImage>;
+pub fn window_icon(hwnd: Hwnd, size: u32) -> Option<RgbaImage>;  // 原始標題模式用
+
+// audio.rs —— ADR-0005
+pub struct AudioGuard { ... }       // Send + Sync，內部有自己的執行緒
+impl AudioGuard {
+    pub fn start(on_change: impl Fn(Vec<MuteRecord>) + Send + 'static) -> Self; // 靜音狀態變了就回呼，讓 app 存檔
+    pub fn mute(&self, lock: LockId, root_pid: u32, exe_path: &str);  // 算次數；整個上鎖期間持續套用
+    pub fn release(&self, lock: LockId);                             // 該程式最後一個鎖解掉才恢復
+    pub fn release_all(&self);
+    pub fn snapshot(&self) -> Vec<MuteRecord>;
+}
+pub fn recover(records: &[MuteRecord]);   // 當機重開：只恢復 originally_muted == false 的，同步執行
+
+// hello.rs —— ADR-0003
+pub enum HelloAvailability { Available, NotConfigured, Unavailable }
+pub fn availability() -> HelloAvailability;  // 不會跳視窗；可能要幾十 ms，可以在背景呼叫
+pub enum HelloResult { Verified, Canceled /* 含失敗 */, Unavailable }
+pub fn request(owner: Hwnd, message: &str, done: impl FnOnce(HelloResult) + Send + 'static); // 一定要傳替身／解鎖視窗的代碼
+
+// system.rs
+pub enum SystemEvent { LockHotkey, UnlockAllHotkey, TrayClicked { x: i32, y: i32 }, SchemeChanged(ColorScheme), ReduceMotionChanged(bool) }
+pub struct HotkeyStatus { pub lock_ok: bool, pub unlock_all_ok: bool }
+pub struct SystemHost { ... }       // Send + Sync
+impl SystemHost {
+    pub fn start(on_event: impl Fn(SystemEvent) + Send + 'static) -> Self;
+    pub fn set_hotkeys(&self, lock: Hotkey, unlock_all: Hotkey) -> HotkeyStatus;  // 同步回報有沒有登記成功
+    pub fn try_hotkey(&self, hk: Hotkey) -> bool;   // 設定頁當場檢查用：登記成功就立刻放掉
+    pub fn set_tray_tooltip(&self, text: &str);
+    pub fn set_tray_warning(&self, warning: bool);  // 快捷鍵登記失敗時，小圖示顯示提示（ADR-0014）
+}
+pub fn current_scheme() -> ColorScheme;
+pub fn reduce_motion() -> bool;        // 系統「動畫效果」關掉時為 true
+pub fn tray_icon_rect() -> Option<(i32,i32,i32,i32)>;  // 給選單定位
+
+// autostart.rs —— ADR-0013，一般權限（HKCU Run）
+pub fn is_enabled() -> bool; pub fn set_enabled(on: bool) -> io::Result<()>;
+
+// instance.rs
+pub fn acquire() -> Option<InstanceGuard>;  // 已經有一個 Haze 在跑就回 None
+```
+
+## ui
+
+所有 Slint 視窗都用 `ui/theme.slint` 的 `Theme` 全域設定（顏色、字型、圓角、動畫時間），深淺色、減少動態效果由 Rust 設 `Theme.dark`、`Theme.reduce-motion`。
+
+```rust
+// chrome.rs —— ADR-0009，從實驗 04 移植
+pub struct ChromeOptions {
+    pub title_height: f32,      // 邏輯像素
+    pub buttons: ChromeButtons, // 右上角有哪些按鈕
+    pub resizable: bool,
+}
+pub enum ChromeButtons { MinMaxClose, Close, None }
+pub fn install(window: &slint::Window, opts: ChromeOptions, on_restore_from_minimize: impl Fn() + 'static);
+pub fn hwnd_of(window: &slint::Window) -> Option<Hwnd>;
+// 按鈕本身畫在 Slint 裡（ui/chrome.slint 的 WindowControls 元件），按下時 Rust 呼叫：
+pub fn minimize(window: &slint::Window); pub fn toggle_maximize(window: &slint::Window); pub fn request_close(window: &slint::Window);
+
+// standin.rs —— ADR-0002、0008、0009、0010、0016、0017
+pub struct StandInParams { pub title: String, pub icon: Option<RgbaImage>, pub frost: Option<RgbaImage> /* 霧化模式的模糊底圖 */, pub style: VeilStyle, pub colors: VeilColors, pub scheme: ColorScheme, pub reduce_motion: bool, pub placement: Placement, pub hello_available: bool }
+pub enum StandInAction { UnlockWithPassword(String), UnlockWithHello, CloseRequested /* 叉叉／Alt+F4：先跳解鎖卡片，通過後關真視窗 */, PlacementChanged(Placement) }
+pub struct StandIn { ... }
+impl StandIn {
+    pub fn create(params: StandInParams, on_action: impl Fn(StandInAction) + 'static) -> Self;
+    pub fn hwnd(&self) -> Option<Hwnd>;
+    pub fn placement(&self) -> Placement;
+    pub fn set_scheme(&self, scheme: ColorScheme, colors: VeilColors);
+    pub fn set_reduce_motion(&self, on: bool);
+    pub fn show_card(&self, purpose: CardPurpose);   // 點替身、按叉叉時
+    pub fn card(&self) -> CardState 操作: set_busy(bool), shake_and_clear(), set_wait(Option<Duration>) /* 倒數 */, set_error(text)
+    pub fn close(self);                               // 解鎖成功：替身淡出後關掉
+}
+pub enum CardPurpose { Unlock, UnlockAndClose }
+
+// unlock.rs —— 獨立解鎖視窗：全部解鎖、結束 Haze、重設主密碼前的驗證
+pub enum UnlockPurpose { UnlockAll, ExitHaze, ResetPassword }
+pub struct UnlockWindow; 介面同替身的解鎖卡片（密碼、Hello、錯誤晃動、倒數、救援碼入口）
+pub enum UnlockAction { Password(String), Hello, RecoveryCode(String), Cancel }
+
+// toast.rs —— ADR-0015
+pub fn show(text: &str, reduce_motion: bool);    // 螢幕右下角，一兩秒後淡出，不搶焦點
+
+// tray_menu.rs —— ADR-0013
+pub enum TrayAction { UnlockAll, Settings, Exit }
+pub fn show(at: (i32, i32), lock_count: usize, on_action: impl Fn(TrayAction) + 'static); // 點外面自動關
+
+// settings.rs
+pub struct SettingsWindow; pub fn open(current: &Settings, hooks: SettingsHooks) -> SettingsWindow;
+// SettingsHooks：on_save(Settings)、try_hotkey(Hotkey) -> bool、on_change_password()、on_autostart(bool)
+
+// onboarding.rs —— ADR-0003、0011、0013
+pub fn run(on_done: impl FnOnce(OnboardingResult) + 'static); // 設主密碼 → 顯示救援碼、確認抄好 → 告知開機自動啟動
+pub struct OnboardingResult { pub password: String, pub autostart: bool }
+// 救援碼是 credential 產生的，所以實際流程是：輸入密碼 → 回呼給 app 存 → app 回傳救援碼 → 顯示
+```
+
+## app（整合）
+
+狀態機的主要流程：
+
+1. **上鎖**：快捷鍵 → `foreground_window` → 已經是替身就忽略 → `check_lockable`，不行就 `toast` → `resolve` 上鎖設定 → `capture` → 開始算模糊（霧化）→ `hide` → `guard.watch` → 開替身放在原位 → 靜音 → 寫進鎖定清單並存檔。
+2. **解鎖**：卡片送出密碼 → `throttle.remaining` → `verify_password` → 失敗 `record_failure`（晃動或倒數）→ 成功：`guard.unwatch` → `restore`（用替身最後的位置）→ `audio.release` → 替身淡出 → 從清單移除並存檔。
+3. **全部解鎖 / 結束 Haze**：獨立解鎖視窗驗證一次 → 每個鎖跑解鎖流程 → 結束 Haze 再 `std::process::exit`。
+4. **真視窗自己消失**（`TargetDestroyed`）：關替身、放掉靜音、從清單移除。
+5. **當機還原**（啟動時）：`load_persisted` → 每個 entry 核對 pid + 啟動時間 + 執行檔 → `restore` → `audio::recover` → `clear_file`。不重新上鎖。
+6. **深淺色變化**：所有替身、解鎖視窗即時換色。

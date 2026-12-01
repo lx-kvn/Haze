@@ -1,0 +1,67 @@
+[package]
+name = "haze"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+publish = false
+build = "build.rs"
+
+[[bin]]
+name = "haze"
+path = "src/main.rs"
+
+[dependencies]
+# 只開需要的功能：winit 視窗 + CPU 繪圖（ADR-0007），再加上拿 HWND 用的 raw-window-handle-06。
+slint = { version = "1.18", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+    "raw-window-handle-06",
+] }
+raw-window-handle = "0.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+argon2 = "0.5"
+rand = "0.8"
+windows-core = "0.62"
+windows-future = "0.3"
+
+[dependencies.windows]
+version = "0.62"
+# 各模組需要更多功能時，直接在這個清單「加行」，不要重排既有的行（合併時比較不會衝突）。
+features = [
+    "Foundation",
+    "Security_Credentials_UI",
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[build-dependencies]
+slint-build = "1.18"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

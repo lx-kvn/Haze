@@ -1,0 +1,38 @@
+// 全部 Haze 視窗共用的設計數值。Rust 端設 Theme.dark、Theme.reduce-motion。
+// 顏色取自 Apple 的系統色（iOS／macOS），深淺兩組。改數值前先載入 apple-design skill。
+export global Theme {
+    in property <bool> dark: false;
+    in property <bool> reduce-motion: false;
+
+    // ── 顏色 ──
+    out property <color> background: dark ? #1C1C1E : #F2F2F7;
+    out property <color> elevated: dark ? #2C2C2E : #FFFFFF;
+    out property <color> label: dark ? #FFFFFF : #000000;
+    out property <color> secondary-label: dark ? #EBEBF599 : #3C3C4399;
+    out property <color> tertiary-label: dark ? #EBEBF54D : #3C3C434D;
+    out property <color> separator: dark ? #54545899 : #3C3C4349;
+    out property <color> fill: dark ? #7878805C : #78788033;
+    out property <color> accent: dark ? #0A84FF : #007AFF;
+    out property <color> destructive: dark ? #FF453A : #FF3B30;
+    // 半透明材質（卡片、選單、小提示）：Slint 沒有背景模糊，用高不透明度近似
+    out property <color> material: dark ? #2C2C2EE6 : #FFFFFFE0;
+    out property <color> material-border: dark ? #FFFFFF1F : #0000001A;
+    out property <color> shadow: dark ? #00000080 : #00000033;
+
+    // ── 字型 ──
+    out property <string> font-family: "Segoe UI Variable Text";
+    out property <length> font-title: 20px;
+    out property <length> font-headline: 15px;
+    out property <length> font-body: 14px;
+    out property <length> font-caption: 12px;
+
+    // ── 形狀 ──
+    out property <length> radius-card: 16px;
+    out property <length> radius-control: 8px;
+    out property <length> title-height: 44px;
+
+    // ── 動畫時間（減少動態效果時縮成單純淡入淡出用的短時間） ──
+    out property <duration> quick: reduce-motion ? 0ms : 120ms;
+    out property <duration> standard: reduce-motion ? 150ms : 300ms;
+    out property <duration> fade: 200ms;
+}

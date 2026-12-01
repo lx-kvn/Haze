@@ -1,0 +1,9 @@
+//! 跟 Windows 系統打交道的部分。
+pub mod appinfo;
+pub mod audio;
+pub mod autostart;
+pub mod hello;
+pub mod instance;
+pub mod stealth;
+pub mod system;
+pub mod window_info;
