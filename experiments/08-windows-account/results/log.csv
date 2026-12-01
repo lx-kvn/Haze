@@ -1,0 +1,7 @@
+label,parent,ret,dialog_ms,package,lsa,logon,credential_shape,verify_ms
+1-first,topmost,0,50727,0,"0xC000006D STATUS_LOGON_FAILURE（帳號或密碼錯） sub=0x0","0x8007052E 使用者名稱或密碼不正確。","網域\帳號",17
+2-other-email,topmost,0,13151,0,"0xC000006D STATUS_LOGON_FAILURE（帳號或密碼錯） sub=0x0","0x8007052E 使用者名稱或密碼不正確。","網域\帳號",3
+3-other-full-email,topmost,0,15098,0,"0xC000006D STATUS_LOGON_FAILURE（帳號或密碼錯） sub=0x0","0x8007052E 使用者名稱或密碼不正確。","MicrosoftAccount\…",2090
+4-other-msa-password,topmost,0,21983,0,"0x00000000 成功 sub=0x0","成功","MicrosoftAccount\…",41
+5-same-user-check,topmost,0,41954,0,"0x00000000 成功 sub=0x0","","",21
+6-cancel,topmost,1223,4024,0,"","","",0
