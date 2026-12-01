@@ -531,7 +531,7 @@ impl App {
                 let _ = self.throttle.save(&paths::throttle_file());
                 self.start_reset(owner);
             }
-            AccountResult::WrongCredentials => failed(self, "Windows 帳號或密碼不對。要打帳號的密碼，不是 PIN"),
+            AccountResult::WrongCredentials => failed(self, "PIN 或密碼不對"),
             AccountResult::NotCurrentUser => failed(self, "這不是目前登入 Windows 的帳號"),
             AccountResult::Canceled => card.focus(),
             AccountResult::Failed => card.set_error("叫不出 Windows 的驗證視窗，請再試一次"),

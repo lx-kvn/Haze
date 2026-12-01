@@ -23,7 +23,7 @@ use crate::model::Hwnd;
 pub enum AccountResult {
     /// 是目前登入的這個人，密碼也對
     Verified,
-    /// 帳號或密碼錯（包括把 PIN 打進密碼格）
+    /// PIN 或帳號密碼錯（包括把 PIN 打進「其他帳號」的密碼格）
     WrongCredentials,
     /// 驗證通過，但不是目前登入的使用者（例如同一台電腦的家人）
     NotCurrentUser,
@@ -44,8 +44,8 @@ fn wide(s: &str) -> Vec<u16> {
 
 fn prompt_and_verify(owner: Hwnd) -> AccountResult {
     let caption = wide("Haze");
-    // 實驗 08：用 PIN 登入的人會直接打 PIN，所以要明白寫出來
-    let message = wide("請輸入 Windows 帳號的密碼（不是 PIN）來確認是你本人。用微軟帳號登入的話，帳號請打完整的 email。");
+    // 實驗 08：驗證視窗裡選 PIN 也驗得過（第 7 輪），但把 PIN 打進「其他帳號」的密碼格驗不過（第 1～3 輪）
+    let message = wide("請用登入 Windows 的方式確認是你本人，PIN 或帳號密碼都可以。選「使用其他帳號」的話，帳號請打完整的 email，密碼要打帳號密碼。");
     let info = CREDUI_INFOW {
         cbSize: std::mem::size_of::<CREDUI_INFOW>() as u32,
         hwndParent: owner.to_win(),

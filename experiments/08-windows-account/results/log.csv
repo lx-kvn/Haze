@@ -5,3 +5,4 @@ label,parent,ret,dialog_ms,package,lsa,logon,credential_shape,verify_ms
 4-other-msa-password,topmost,0,21983,0,"0x00000000 成功 sub=0x0","成功","MicrosoftAccount\…",41
 5-same-user-check,topmost,0,41954,0,"0x00000000 成功 sub=0x0","","",21
 6-cancel,topmost,1223,4024,0,"","","",0
+7-current-user-pin-tile,topmost,0,5406,0,"0x00000000 成功 sub=0x0","","",67
