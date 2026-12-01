@@ -1526,6 +1526,7 @@ name = "haze"
 version = "0.1.0"
 dependencies = [
  "argon2",
+ "png",
  "rand",
  "raw-window-handle",
  "serde",
