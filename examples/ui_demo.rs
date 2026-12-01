@@ -287,6 +287,7 @@ fn on_standin_action(frosted: bool, a: StandInAction) {
         }
         StandInAction::CloseRequested => status(&format!("{name}替身：按了叉叉，卡片改成「解鎖後關閉」")),
         StandInAction::PlacementChanged(p) => status(&format!("{name}替身位置：{p:?}")),
+        StandInAction::CardHidden => status(&format!("{name}替身：卡片收起來了")),
     }
 }
 
