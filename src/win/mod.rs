@@ -5,6 +5,7 @@ pub mod audio;
 pub mod autostart;
 pub mod hello;
 pub mod instance;
+pub mod placement;
 pub mod stealth;
 pub mod system;
 pub mod window_info;
