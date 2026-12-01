@@ -6,24 +6,28 @@
 //! - 偵測：[`detect`] 把替身最後的矩形對照所在螢幕的工作區（實體像素），容差很寬，
 //!   因為視窗有看不見的縮放邊框。上半／下半不支援（Win+↑ 是最大化）。
 //! - 還原：[`restore`]，只在解鎖有要求啟用視窗時做；失敗只記到 stderr，不卡。
-//! - 已知副作用：Windows 貼齊後可能跳出「Snap Assist」（接著貼哪個視窗），是系統行為，不處理。
+//! - Snap Assist：Windows 貼齊後會在另一半鋪出「接著貼哪個視窗」的面板，並且搶走鍵盤焦點。
+//!   2026-12-02 實測它是 explorer.exe 的 `XamlExplorerHostIslandWindow`，約在按鍵後 300～400 ms 出現、
+//!   占滿另一半螢幕（出現前會先經過一個大小為 0 的 `ForegroundStaging`）；按一次 Esc 就收掉，焦點回到貼齊的視窗。
+//!   所以按完鍵後 [`dismiss_snap_assist`] 會等一下，**前景真的變成這種半屏的 explorer 視窗**才按 Esc；
+//!   沒跳出來就什麼都不按，免得 Esc 落到使用者的程式上。
 
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, SendInput,
-    VIRTUAL_KEY, VK_DOWN, VK_LEFT, VK_LWIN, VK_RIGHT, VK_UP,
+    VIRTUAL_KEY, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_LWIN, VK_RIGHT, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
+    BringWindowToTop, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId, SetForegroundWindow,
 };
 
 use super::placement::screen_rect;
-use super::window_info::{DpiScope, is_window_alive};
+use super::window_info::{self, DpiScope, is_window_alive};
 use crate::model::{Hwnd, Placement, ShowState};
 
 /// 看得出來的貼齊位置。
@@ -178,6 +182,74 @@ fn bring_to_front(h: Hwnd) -> bool {
     is_foreground(h)
 }
 
+/// Snap Assist 面板的視窗類別（explorer.exe 的 XAML 島）。
+const SNAP_ASSIST_CLASS: &str = "XamlExplorerHostIslandWindow";
+/// 貼齊鍵送出後最多等多久看面板會不會跳出來（實測約 300～400 ms 出現）。
+const SNAP_ASSIST_WAIT: Duration = Duration::from_millis(700);
+
+/// 是不是 Snap Assist 面板：explorer.exe 的 XAML 島、只占半個螢幕寬、幾乎整個高度。
+/// 同一個類別也用在占滿整個螢幕的視窗（例如開始功能表一類），那種寬度等於工作區寬，不算。
+pub(crate) fn looks_like_snap_assist(class: &str, exe_path: &str, rect: RECT, work: RECT) -> bool {
+    let is_explorer = exe_path.rsplit(['\\', '/']).next().is_some_and(|n| n.eq_ignore_ascii_case("explorer.exe"));
+    let (w, h) = (rect.right - rect.left, rect.bottom - rect.top);
+    let (ww, wh) = (work.right - work.left, work.bottom - work.top);
+    class == SNAP_ASSIST_CLASS && is_explorer && w * 10 < ww * 7 && h * 10 >= wh * 7
+}
+
+/// 目前的前景是不是 Snap Assist 面板。
+fn foreground_is_snap_assist() -> bool {
+    let _dpi = DpiScope::physical();
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.is_invalid() {
+            return false;
+        }
+        let class = window_info::class_name(fg);
+        if class != SNAP_ASSIST_CLASS {
+            return false;
+        }
+        let mut rect = RECT::default();
+        if GetWindowRect(fg, &mut rect).is_err() {
+            return false;
+        }
+        let Some(work) = work_area(&rect) else { return false };
+        let Some(info) = window_info::info(Hwnd(fg.0 as isize)) else { return false };
+        looks_like_snap_assist(&class, &info.exe_path, rect, work)
+    }
+}
+
+fn send_escape() -> bool {
+    let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_ESCAPE, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+    };
+    let inputs = [key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)];
+    unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) as usize == inputs.len() }
+}
+
+/// 貼齊鍵送出之後：等一下看 Snap Assist 面板會不會跳出來，跳出來（前景真的是它）就按一次 Esc 收掉，
+/// 再確認焦點回到真視窗；回不來就自己拉回去。沒跳出來（沒有其他視窗、或使用者關了這個功能）什麼都不按。
+fn dismiss_snap_assist(target: Hwnd) {
+    let deadline = Instant::now() + SNAP_ASSIST_WAIT;
+    while Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(40));
+        if !is_window_alive(target) {
+            return;
+        }
+        if foreground_is_snap_assist() {
+            if !send_escape() {
+                eprintln!("Haze：貼齊還原：Snap Assist 跳出來了，但 Esc 沒送出去");
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(150));
+            if !is_foreground(target) {
+                let _ = bring_to_front(target);
+            }
+            return;
+        }
+    }
+}
+
 /// 全部解鎖時好幾個視窗同時想貼齊：按鍵送給「目前的前景」，所以一次只能一個在做。
 static SNAP_LOCK: Mutex<()> = Mutex::new(());
 
@@ -199,6 +271,8 @@ pub fn restore(target: Hwnd, snap: Snap) {
             eprintln!("Haze：貼齊還原：按鍵只送出 {sent}/{} 個（{:?}）", inputs.len(), snap);
             return;
         }
+        // 每一組之後都要處理：四角要按兩組，第二組若落在剛跳出的面板上，就貼錯地方了
+        dismiss_snap_assist(target);
     }
 }
 
@@ -212,6 +286,30 @@ mod tests {
 
     // 實測的工作區：x 0..2560、y 30..1368（工作列在上方）
     const WORK: RECT = RECT { left: 0, top: 30, right: 2560, bottom: 1368 };
+
+    #[test]
+    fn snap_assist_panel_is_recognized() {
+        // 實測（縮放前的座標）：面板 (1024,24) 1024×1075，工作區 2048 寬；換算成這裡的 2560 工作區是一樣的比例
+        let work = r(0, 24, 2048, 1099);
+        let explorer = r"C:\Windows\explorer.exe";
+        assert!(looks_like_snap_assist(SNAP_ASSIST_CLASS, explorer, r(1024, 24, 2048, 1099), work));
+        assert!(looks_like_snap_assist(SNAP_ASSIST_CLASS, explorer, r(0, 24, 1024, 1099), work));
+        assert!(looks_like_snap_assist(SNAP_ASSIST_CLASS, explorer, r(1280, 30, 2560, 1368), WORK));
+    }
+
+    #[test]
+    fn snap_assist_lookalikes_are_not_recognized() {
+        let work = r(0, 24, 2048, 1099);
+        let explorer = r"C:\Windows\explorer.exe";
+        // 同類別但占滿整個螢幕（實測 (0,24) 2048×1075）
+        assert!(!looks_like_snap_assist(SNAP_ASSIST_CLASS, explorer, r(0, 24, 2048, 1099), work));
+        // 大小為 0 的過渡視窗 ForegroundStaging
+        assert!(!looks_like_snap_assist("ForegroundStaging", explorer, r(0, 0, 0, 0), work));
+        // 不是 explorer 的程式、同樣大小也不算
+        assert!(!looks_like_snap_assist(SNAP_ASSIST_CLASS, r"C:\Apps\x.exe", r(1024, 24, 2048, 1099), work));
+        // 半寬但很矮（例如通知）
+        assert!(!looks_like_snap_assist(SNAP_ASSIST_CLASS, explorer, r(1024, 24, 2048, 300), work));
+    }
 
     #[test]
     fn measured_left_half_example() {
