@@ -47,10 +47,10 @@ pub fn throttle_file() -> PathBuf {
 /// 暫存檔放在同一個資料夾（`<檔名>.tmp`），改名才會是同一個磁碟上的原子操作。
 /// Windows 上 `fs::rename` 用 MoveFileEx(MOVEFILE_REPLACE_EXISTING)，會直接取代舊檔。
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)?;
-        }
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
     }
     let tmp = tmp_path(path);
     let result = (|| {
