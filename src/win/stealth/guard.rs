@@ -66,7 +66,7 @@ impl StealthGuard {
         let (tx, rx) = mpsc::channel::<Cmd>();
         let (ready_tx, ready_rx) = mpsc::channel::<u32>();
         std::thread::Builder::new()
-            .name("haze-stealth-guard".into())
+            .name("Haze-StealthGuard".into())
             .spawn(move || guard_thread(rx, Box::new(on_event), ready_tx))
             .expect("無法建立隱身守衛執行緒");
         let tid = ready_rx.recv().unwrap_or(0);

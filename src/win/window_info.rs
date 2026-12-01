@@ -5,8 +5,7 @@
 //! 座標一律是螢幕實體像素：每個會碰到座標的函式都暫時把「這條執行緒」切成
 //! per-monitor DPI aware（V2），用完切回原本的設定，不管整個程式設成什麼都一樣。
 
-use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, RECT};
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect};
+use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND};
 use windows::Win32::Security::{
     GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_MANDATORY_LABEL, TOKEN_QUERY,
     TokenIntegrityLevel,
@@ -19,13 +18,11 @@ use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GA_ROOT, GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongPtrW,
-    GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
-    IsWindowVisible, SHOW_WINDOW_CMD, SW_HIDE, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWMINNOACTIVE,
-    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SetWindowPlacement, WINDOWPLACEMENT, WS_EX_TOOLWINDOW,
+    GA_ROOT, GW_OWNER, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowTextLengthW,
+    GetWindowTextW, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
 };
 
-use crate::model::{Hwnd, Placement, ShowState};
+use crate::model::{Hwnd, Placement};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowInfo {
@@ -170,124 +167,10 @@ fn window_title(h: HWND) -> String {
 }
 
 // ───────────────────────── 位置 ─────────────────────────
+// 讀寫位置的實作在 `placement.rs`（C3 合併）；這裡留舊名字給 stealth 等呼叫端。
 
-/// rcNormalPosition 用的是「工作區座標」（扣掉工作列之後的座標），除非是工具小視窗。
-/// 回傳 (dx, dy)：螢幕座標 = 工作區座標 + (dx, dy)。
-fn workspace_offset(h: HWND, rect: &RECT) -> (i32, i32) {
-    let ex = unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } as u32;
-    if ex & WS_EX_TOOLWINDOW.0 != 0 {
-        return (0, 0);
-    }
-    unsafe {
-        let mon = MonitorFromRect(rect, MONITOR_DEFAULTTONEAREST);
-        let mut mi = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        if !GetMonitorInfoW(mon, &mut mi).as_bool() {
-            return (0, 0);
-        }
-        (mi.rcWork.left - mi.rcMonitor.left, mi.rcWork.top - mi.rcMonitor.top)
-    }
-}
-
-/// 最大化／最小化時，rect 是「還原後」的位置；一般狀態用視窗目前實際的位置
-/// （貼齊半邊的視窗，rcNormalPosition 是貼齊前的位置，跟畫面上看到的不一樣）。
-pub fn get_placement(hwnd: Hwnd) -> Option<Placement> {
-    if !is_window_alive(hwnd) {
-        return None;
-    }
-    let _dpi = DpiScope::physical();
-    let h = hwnd.to_win();
-    let mut wp = WINDOWPLACEMENT {
-        length: size_of::<WINDOWPLACEMENT>() as u32,
-        ..Default::default()
-    };
-    unsafe { GetWindowPlacement(h, &mut wp).ok()? };
-    let state = state_from_show_cmd(wp.showCmd);
-    let rect = if state == ShowState::Normal {
-        let mut r = RECT::default();
-        unsafe { GetWindowRect(h, &mut r).ok()? };
-        r
-    } else {
-        let n = wp.rcNormalPosition;
-        let (dx, dy) = workspace_offset(h, &n);
-        RECT {
-            left: n.left + dx,
-            top: n.top + dy,
-            right: n.right + dx,
-            bottom: n.bottom + dy,
-        }
-    };
-    Some(Placement {
-        x: rect.left,
-        y: rect.top,
-        width: rect.right - rect.left,
-        height: rect.bottom - rect.top,
-        state,
-    })
-}
-
-fn state_from_show_cmd(cmd: u32) -> ShowState {
-    match SHOW_WINDOW_CMD(cmd as i32) {
-        SW_SHOWMAXIMIZED => ShowState::Maximized,
-        SW_SHOWMINIMIZED | SW_SHOWMINNOACTIVE => ShowState::Minimized,
-        c if c.0 == 6 /* SW_MINIMIZE */ || c.0 == 7 /* SW_SHOWMINNOACTIVE */ => ShowState::Minimized,
-        _ => ShowState::Normal,
-    }
-}
-
-/// 套用位置大小。視窗看得見時連最大化／最小化狀態一起套用（盡量不搶焦點，但最大化
-/// 這個動作 Windows 一定會順便啟用視窗）；視窗藏著時只改「還原後的位置」，維持藏著。
-pub fn set_placement(hwnd: Hwnd, p: Placement) {
-    if !is_window_alive(hwnd) {
-        return;
-    }
-    let visible = unsafe { IsWindowVisible(hwnd.to_win()).as_bool() };
-    let cmd = if visible { show_cmd_for(p.state, false) } else { SW_HIDE };
-    apply_placement(hwnd, p, cmd);
-}
-
-pub(crate) fn show_cmd_for(state: ShowState, activate: bool) -> SHOW_WINDOW_CMD {
-    match (state, activate) {
-        (ShowState::Normal, true) => SW_SHOWNORMAL,
-        (ShowState::Normal, false) => SW_SHOWNOACTIVATE,
-        (ShowState::Maximized, _) => SW_SHOWMAXIMIZED,
-        (ShowState::Minimized, true) => SW_SHOWMINIMIZED,
-        (ShowState::Minimized, false) => SW_SHOWMINNOACTIVE,
-    }
-}
-
-/// SetWindowPlacement：p 是螢幕座標，這裡換成工作區座標。
-pub(crate) fn apply_placement(hwnd: Hwnd, p: Placement, cmd: SHOW_WINDOW_CMD) {
-    let _dpi = DpiScope::physical();
-    let h = hwnd.to_win();
-    let screen = RECT {
-        left: p.x,
-        top: p.y,
-        right: p.x + p.width,
-        bottom: p.y + p.height,
-    };
-    let (dx, dy) = workspace_offset(h, &screen);
-    let mut wp = WINDOWPLACEMENT {
-        length: size_of::<WINDOWPLACEMENT>() as u32,
-        ..Default::default()
-    };
-    unsafe {
-        // 先讀原本的值，保留最小化／最大化時的位置等欄位
-        let _ = GetWindowPlacement(h, &mut wp);
-        wp.length = size_of::<WINDOWPLACEMENT>() as u32;
-        wp.flags = Default::default();
-        wp.showCmd = cmd.0 as u32;
-        wp.rcNormalPosition = RECT {
-            left: screen.left - dx,
-            top: screen.top - dy,
-            right: screen.right - dx,
-            bottom: screen.bottom - dy,
-        };
-        let _ = SetWindowPlacement(h, &wp);
-    }
-}
+pub use super::placement::{read as get_placement, set as set_placement};
+pub(crate) use super::placement::{apply as apply_placement, show_cmd_for};
 
 // ───────────────────────── 可不可以鎖 ─────────────────────────
 
@@ -471,15 +354,6 @@ mod tests {
         assert_eq!(exe_file_name(r"C:\Windows\explorer.exe"), "explorer.exe");
         assert_eq!(exe_file_name("explorer.exe"), "explorer.exe");
         assert_eq!(exe_file_name(""), "");
-    }
-
-    #[test]
-    fn show_state_mapping() {
-        assert_eq!(state_from_show_cmd(SW_SHOWMAXIMIZED.0 as u32), ShowState::Maximized);
-        assert_eq!(state_from_show_cmd(SW_SHOWMINIMIZED.0 as u32), ShowState::Minimized);
-        assert_eq!(state_from_show_cmd(SW_SHOWNORMAL.0 as u32), ShowState::Normal);
-        assert_eq!(show_cmd_for(ShowState::Normal, false), SW_SHOWNOACTIVATE);
-        assert_eq!(show_cmd_for(ShowState::Minimized, false), SW_SHOWMINNOACTIVE);
     }
 
     #[test]
