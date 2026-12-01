@@ -15,8 +15,8 @@ use slint::{ComponentHandle, Image, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer};
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowPlacement, IsIconic, IsZoomed, SW_SHOWMAXIMIZED, SW_SHOWMINNOACTIVE, SW_SHOWNORMAL,
-    SetWindowPlacement, WINDOWPLACEMENT,
+    GetWindowPlacement, IsIconic, IsZoomed, SW_MAXIMIZE, SW_SHOWMAXIMIZED, SW_SHOWMINNOACTIVE, SW_SHOWNORMAL,
+    SetWindowPlacement, ShowWindow, WINDOWPLACEMENT,
 };
 
 use super::StandInWindow as StandInUi;
@@ -154,7 +154,7 @@ impl StandIn {
                 match ev {
                     ChromeEvent::Ready(h) => {
                         inner2.hwnd.set(Some(h));
-                        apply_placement(h, inner2.initial);
+                        place(h, inner2.initial);
                         inner2.guard_until.set(Some(Instant::now() + PLACEMENT_GUARD));
                         // 真視窗剛被藏起來，焦點跑到別的程式了：要主動搶回來，不然只會在工作列閃
                         chrome::force_foreground(h);
@@ -278,7 +278,7 @@ fn report_placement(inner: &Inner, f: &Rc<dyn Fn(StandInAction)>) {
     let Some(p) = read_placement(h) else { return };
     if inner.guard_until.get().is_some_and(|t| Instant::now() < t) {
         if p != inner.initial {
-            apply_placement(h, inner.initial);
+            place(h, inner.initial);
         }
         return;
     }
@@ -374,6 +374,23 @@ fn read_placement(h: Hwnd) -> Option<Placement> {
         ShowState::Normal
     };
     Some(Placement { x: r.left + ox, y: r.top + oy, width: r.right - r.left, height: r.bottom - r.top, state })
+}
+
+/// 把替身放到上鎖時真視窗的位置。
+///
+/// 最大化的要分兩步：先放到「還原後」的位置，等一下再請 Windows 最大化。
+/// 一步到位（SetWindowPlacement 帶 SW_SHOWMAXIMIZED）時，Slint 隨後又調一次大小，
+/// 結果 Windows 以為是最大化、畫面卻停在還原後的位置，掛在螢幕右下外面
+/// （2026-12-01 鎖最大化的 Chrome 實測到）。
+fn place(h: Hwnd, p: Placement) {
+    if p.state != ShowState::Maximized {
+        apply_placement(h, p);
+        return;
+    }
+    apply_placement(h, Placement { state: ShowState::Normal, ..p });
+    slint::Timer::single_shot(std::time::Duration::from_millis(40), move || unsafe {
+        let _ = ShowWindow(h.to_win(), SW_MAXIMIZE);
+    });
 }
 
 fn apply_placement(h: Hwnd, p: Placement) {
