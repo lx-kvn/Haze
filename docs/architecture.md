@@ -30,10 +30,12 @@ src/
     paths.rs       資料夾位置
     settings.rs    設定檔
     profile.rs     上鎖設定的兩層解析
-    registry.rs    鎖定清單（記憶體 + 存檔）
+    registry.rs    鎖定清單（只有記憶體；`LockEntry` 含主視窗 `HiddenState`、守衛藏起來的對話框）
+    lock_store.rs  鎖定清單的存檔格式（有版本號、欄位都有預設、讀得懂舊格式、壞檔改名 .bad，review C2）
     throttle.rs    錯誤等待
     credential.rs  主密碼
     blur.rs        模糊
+  gate.rs        驗證關卡：密碼、Hello、帳號驗證、錯誤等待、忘記密碼→設新密碼（C1）
   win/
     stealth.rs     拍畫面、藏起／還原真視窗、守衛
     window_info.rs 視窗資訊、可不可以鎖
@@ -94,11 +96,9 @@ pub struct LockEntry {
     pub exe_path: String,
     pub profile: LockProfile,
     pub placement: Placement,      // 替身最後的位置大小
-    pub original_ex_style: u32,
-    pub original_alpha: Option<u8>,// 原本有 WS_EX_LAYERED 時的透明度
-    pub original_layered: bool,
+    pub hidden: HiddenState,       // 上鎖前的延伸樣式與透明度（model.rs）
+    pub popups: Vec<PopupRecord>,  // 守衛藏起來的對話框（B1）
 }
-pub struct PersistedRegistry { pub entries: Vec<LockEntry>, pub mutes: Vec<MuteRecord> }
 pub struct LockRegistry { ... }
 impl LockRegistry {
     pub fn new() -> Self;
@@ -107,9 +107,7 @@ impl LockRegistry {
     pub fn remove(&mut self, id: LockId) -> Option<LockEntry>;
     pub fn get / get_mut(id) ; by_target(Hwnd) ; by_stand_in(Hwnd) ; iter() ; len()
     pub fn set_mutes(&mut self, mutes: Vec<MuteRecord>);
-    pub fn save(&self, path) -> io::Result<()>;       // 空的時候刪檔
-    pub fn load_persisted(path) -> Option<PersistedRegistry>;  // 給當機還原
-    pub fn clear_file(path);
+    // 存檔／讀檔／還原不在這裡：見 logic/lock_store.rs（`save(path, &registry)`、`load(path) -> LoadOutcome`）和 win/lock.rs
 }
 // 存檔內容只有上面這些，不存標題、不存截圖（ADR-0012）
 
@@ -231,7 +229,7 @@ pub fn minimize(window: &slint::Window); pub fn toggle_maximize(window: &slint::
 
 // standin.rs —— ADR-0002、0008、0009、0010、0016、0017
 pub struct StandInParams { pub title: String, pub icon: Option<RgbaImage>, pub frost: Option<RgbaImage> /* 霧化模式的模糊底圖 */, pub style: VeilStyle, pub colors: VeilColors, pub scheme: ColorScheme, pub reduce_motion: bool, pub placement: Placement, pub hello_available: bool }
-pub enum StandInAction { UnlockWithPassword(String), UnlockWithHello, CloseRequested /* 叉叉／Alt+F4：先跳解鎖卡片，通過後關真視窗 */, PlacementChanged(Placement) }
+pub enum StandInAction { UnlockWithPassword(String), UnlockWithHello, ForgotWithHello, ForgotWithAccount, CardHidden, CloseRequested /* 叉叉／Alt+F4：先跳解鎖卡片，通過後關真視窗 */, PlacementChanged(Placement) }
 pub struct StandIn { ... }
 impl StandIn {
     pub fn create(params: StandInParams, on_action: impl Fn(StandInAction) + 'static) -> Self;
@@ -266,13 +264,34 @@ pub fn run(mode, ...); // 第一次：設主密碼 → 告知開機自動啟動�
 pub struct OnboardingResult { pub password: String, pub autostart: bool }
 ```
 
+## gate（驗證關卡，C1）
+
+「確認是你本人」的全部流程收在 `src/gate.rs`，app 不再自己管錯誤等待、Hello、帳號驗證、忘記密碼。
+
+```rust
+pub enum Purpose { Unlock(LockId), UnlockAndClose(LockId), UnlockAll, Exit, ChangePassword }
+pub enum CardId { StandIn(LockId), Window }
+pub enum Effect { None, Passed(Purpose), OpenReset { close_card }, ResetBusy, ResetSaved(Option<Purpose>) }
+pub trait CardView { set_busy, shake_and_clear, set_wait, set_error, focus, set_forgot_mode, set_hello_available, hwnd, alive } // 正式版 = ui::unlock::Card
+pub trait Adapter { now(), save_throttle(&Throttle), request_hello(req, hwnd, msg), request_account(req, hwnd) } // 正式版 = app.rs 的 RealAdapter
+impl Gate { attach / close_card / want_close / card_hidden, submit_password, request_hello, request_account,
+            hello_done(req, result), account_done(req, result), reset_finished(saved), set_hello_available }
+```
+
+- app 說「為了某件事、這張卡片」（`attach`），之後把卡片上的動作轉給關卡，只處理回報的 `Effect`。
+- **請求編號**：每次叫 Hello／帳號驗證都有 `RequestId`；結果回來時卡片已經換了（用途換了、視窗關了、替身解開了）就丟掉，不會去做別的用途（B3）。
+- **忘記密碼**：驗證通過後解鎖視窗／替身卡片留在原地（暫時不能操作），開重設視窗；設好就回頭完成原本那件事，中途關掉就回到卡片、用途還在（B7）。已經有重設視窗開著時回 `ResetBusy`，app 跳 toast 並叫出那個視窗（B8）。
+- **意圖由關卡記住**：叉叉 → `want_close`；Esc 收卡片 → `card_hidden`（閒置才放掉，重設中不放）。不再從畫面讀回來（B10）。
+- Hello 取消後焦點回密碼框；Hello 可用性變了用 `set_hello_available` 廣播給開著的卡片（B9）。
+- 錯誤次數存檔只有 `Gate::persist` 一處。測試用假 Adapter、假時鐘、假卡片（`gate.rs` 的 tests）。
+
 ## app（整合）
 
 狀態機的主要流程：
 
 1. **上鎖**：快捷鍵 → `foreground_window` → 已經是替身就忽略 → `check_lockable`，不行就 `toast` → `resolve` 上鎖設定 → `capture` → 開始算模糊（霧化）→ `hide` → `guard.watch` → 開替身放在原位 → 靜音 → 寫進鎖定清單並存檔。
-2. **解鎖**：卡片送出密碼 → `throttle.remaining` → `verify_password` → 失敗 `record_failure`（晃動或倒數）→ 成功：`guard.unwatch` → `restore`（用替身最後的位置）→ `audio.release` → 替身淡出 → 從清單移除並存檔。
+2. **解鎖**：卡片送出密碼 → 交給 `gate`（`throttle.remaining` → `verify_password` → 失敗 `record_failure`（晃動或倒數））→ `Effect::Passed`：`Locks::unlock`（`win/lock.rs`）→ **背景執行緒**依序 `guard.unwatch` → `put_back`（用替身最後的位置）→ `audio.release`，主執行緒不等；做完回主執行緒 `finish_unlock`：替身淡出、從清單移除並存檔。放回完成前替身一直在，紀錄也留在清單（當機仍可還原）。
 3. **全部解鎖 / 結束 Haze**：獨立解鎖視窗驗證一次 → 每個鎖跑解鎖流程 → 結束 Haze 再 `std::process::exit`。
-4. **真視窗自己消失**（`TargetDestroyed`）：關替身、放掉靜音、從清單移除。
-5. **當機還原**（啟動時）：`load_persisted` → 每個 entry 核對 pid + 啟動時間 + 執行檔 → `restore` → `audio::recover` → `clear_file`。不重新上鎖。
+4. **真視窗自己消失**（`TargetDestroyed`）：`Locks::on_guard` 從清單移除、`audio.release_nowait`，app 關替身、存檔。守衛藏起來的對話框有變時回報 `PopupsChanged`，記進清單存檔（B1）。
+5. **當機還原**（啟動時）：`lock::recover_after_crash` → `lock_store::load`（讀不懂的檔改名 `.bad`、讀得出來的部分照還原）→ 每個鎖核對 pid + 啟動時間 + 執行檔、對話框核對還活著且 pid 對得上 → `put_back`（解鎖共用的同一段）→ `audio::recover` → 清存檔。不重新上鎖。
 6. **深淺色變化**：所有替身、解鎖視窗即時換色。

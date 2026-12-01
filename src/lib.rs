@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod app;
+pub mod gate;
 pub mod logic;
 pub mod model;
 pub mod ui;

@@ -72,6 +72,26 @@ impl Card {
         with_card!(self, ui => ui.invoke_focus_field());
     }
 
+    /// Windows Hello 可用性變了（背景查好、或發現不能用）：顯示或藏起 Hello 按鈕
+    pub fn set_hello_available(&self, on: bool) {
+        with_card!(self, ui => ui.set_hello_available(on));
+    }
+
+    /// 卡片所在視窗的代碼（叫 Windows 驗證視窗時要掛在它底下）
+    pub fn hwnd(&self) -> Option<Hwnd> {
+        let mut out = None;
+        with_card!(self, ui => out = chrome::hwnd_of(ui.window()));
+        out
+    }
+
+    /// 卡片所在的視窗還沒被丟掉
+    pub fn alive(&self) -> bool {
+        match self {
+            Card::StandIn(w) => w.upgrade().is_some(),
+            Card::Unlock(w) => w.upgrade().is_some(),
+        }
+    }
+
     /// 切換「忘記密碼？」畫面（ADR-0011）。重設完或取消時切回輸入密碼。
     pub fn set_forgot_mode(&self, on: bool) {
         with_card!(self, ui => ui.set_forgot_mode(on));
