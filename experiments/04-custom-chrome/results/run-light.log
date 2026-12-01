@@ -1,0 +1,235 @@
+t=12 start opts=Opts { scheme: 1, backdrop: true, snap_layouts: true, extend_frame: false, direct_showwindow: false } system_dark=1
+t=15 subclass via=cbt ok=1 hwnd=0xB92224
+t=18 state reason=size rect=288,318,2208,1289 frame=296,318,2200,1281 client=1902x962 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=38 state reason=size rect=288,318,1431,1115 frame=296,318,1423,1107 client=1125x788 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=233 state reason=pos rect=708,321,1851,1118 frame=716,321,1843,1110 client=1125x788 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=334 state reason=pos rect=708,321,1851,1118 frame=716,321,1843,1110 client=1125x788 nc=9,0,9,9 max=0 min=0 dpi=120 active=0
+t=343 state reason=size rect=708,314,1851,1073 frame=716,314,1843,1065 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=0
+t=376 backdrop hwnd=0x7D2EF4 rect=0,0,2560,1440
+t=376 ready hwnd=0xB92224 pid=18324 via=cbt snap_layouts=1 backdrop=1 direct_showwindow=0 scheme=light title_h=44 btn=30 gap=6 pad_r=8 dpi=120 frame_thickness=9 work=0,30,2560,1358
+t=377 state reason=ready rect=708,314,1851,1073 frame=716,314,1843,1065 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=0
+t=467 backdrop moved to 780,345,3340,1785; put back
+t=508 hit=CLIENT x=1174 y=771
+t=809 state reason=pos rect=708,314,1851,1073 frame=716,314,1843,1065 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=1013 state reason=tick rect=708,314,1851,1073 frame=716,314,1843,1065 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=0
+t=1819 hit=CAPTION x=1167 y=342
+t=1822 hit=TOP x=1280 y=316
+t=1823 hit=TOPLEFT x=718 y=316
+t=1824 hit=TOPRIGHT x=1840 y=316
+t=1825 hit=LEFT x=713 y=690
+t=1825 hit=RIGHT x=1845 y=690
+t=1826 hit=BOTTOM x=1280 y=1067
+t=1827 hit=BOTTOMRIGHT x=1845 y=1067
+t=1829 hit=CLIENT x=1280 y=690
+t=1831 hit=MAXBUTTON x=1768 y=342
+t=1832 hit=CLIENT x=1813 y=342
+t=1840 hit=CAPTION x=1167 y=342
+t=2018 state reason=pos rect=714,318,1857,1077 frame=722,318,1849,1069 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2047 state reason=pos rect=721,322,1864,1081 frame=729,322,1856,1073 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2077 state reason=pos rect=727,325,1870,1084 frame=735,325,1862,1076 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2100 state reason=pos rect=733,329,1876,1088 frame=741,329,1868,1080 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2130 state reason=pos rect=739,333,1882,1092 frame=747,333,1874,1084 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2159 state reason=pos rect=745,336,1888,1095 frame=753,336,1880,1087 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2191 state reason=pos rect=752,340,1895,1099 frame=760,340,1887,1091 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2223 state reason=pos rect=758,344,1901,1103 frame=766,344,1893,1095 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2252 state reason=pos rect=764,348,1907,1107 frame=772,348,1899,1099 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2284 state reason=pos rect=771,352,1914,1111 frame=779,352,1906,1103 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2316 state reason=pos rect=777,355,1920,1114 frame=785,355,1912,1106 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2362 state reason=pos rect=783,359,1926,1118 frame=791,359,1918,1110 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2393 state reason=pos rect=789,363,1932,1122 frame=797,363,1924,1114 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2427 state reason=pos rect=795,366,1938,1125 frame=803,366,1930,1117 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2443 state reason=pos rect=802,370,1945,1129 frame=810,370,1937,1121 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2475 state reason=pos rect=808,374,1951,1133 frame=816,374,1943,1125 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2506 state reason=pos rect=814,378,1957,1137 frame=822,378,1949,1129 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2537 state reason=pos rect=821,382,1964,1141 frame=829,382,1956,1133 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2568 state reason=pos rect=827,385,1970,1144 frame=835,385,1962,1136 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2600 state reason=pos rect=833,389,1976,1148 frame=841,389,1968,1140 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2631 state reason=pos rect=839,393,1982,1152 frame=847,393,1974,1144 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2662 state reason=pos rect=845,396,1988,1155 frame=853,396,1980,1147 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2693 state reason=pos rect=852,400,1995,1159 frame=860,400,1987,1151 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2724 state reason=pos rect=858,404,2001,1163 frame=866,404,1993,1155 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=2885 state reason=tick rect=858,404,2001,1163 frame=866,404,1993,1155 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3438 state reason=pos rect=814,413,1957,1172 frame=822,413,1949,1164 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3470 state reason=pos rect=770,421,1913,1180 frame=778,421,1905,1172 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3498 state reason=pos rect=726,430,1869,1189 frame=734,430,1861,1181 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3528 state reason=pos rect=682,439,1825,1198 frame=690,439,1817,1190 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3560 state reason=pos rect=639,448,1782,1207 frame=647,448,1774,1199 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3592 state reason=pos rect=595,456,1738,1215 frame=603,456,1730,1207 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3621 state reason=pos rect=551,465,1694,1224 frame=559,465,1686,1216 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3652 state reason=pos rect=507,474,1650,1233 frame=515,474,1642,1225 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3684 state reason=pos rect=463,483,1606,1242 frame=471,483,1598,1234 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3715 state reason=pos rect=419,491,1562,1250 frame=427,491,1554,1242 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3746 state reason=pos rect=375,500,1518,1259 frame=383,500,1510,1251 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3778 state reason=pos rect=331,509,1474,1268 frame=339,509,1466,1260 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3804 state reason=pos rect=287,518,1430,1277 frame=295,518,1422,1269 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3834 state reason=pos rect=243,526,1386,1285 frame=251,526,1378,1277 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3858 state reason=pos rect=199,535,1342,1294 frame=207,535,1334,1286 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3890 state reason=pos rect=156,544,1299,1303 frame=164,544,1291,1295 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3921 state reason=pos rect=112,552,1255,1311 frame=120,552,1247,1303 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3952 state reason=pos rect=68,561,1211,1320 frame=76,561,1203,1312 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=3983 state reason=pos rect=24,570,1167,1329 frame=32,570,1159,1321 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4014 state reason=pos rect=-20,579,1123,1338 frame=-12,579,1115,1330 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4046 state reason=pos rect=-64,587,1079,1346 frame=-56,587,1071,1338 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4075 state reason=pos rect=-108,596,1035,1355 frame=-100,596,1027,1347 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4106 state reason=pos rect=-152,605,991,1364 frame=-144,605,983,1356 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4136 state reason=pos rect=-196,614,947,1373 frame=-188,614,939,1365 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4168 state reason=pos rect=-239,622,904,1381 frame=-231,622,896,1373 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4198 state reason=pos rect=-283,631,860,1390 frame=-275,631,852,1382 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4228 state reason=pos rect=-327,640,816,1399 frame=-319,640,808,1391 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4260 state reason=pos rect=-371,649,772,1408 frame=-363,649,764,1400 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4292 state reason=pos rect=-415,657,728,1416 frame=-407,657,720,1408 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4321 state reason=pos rect=-459,666,684,1425 frame=-451,666,676,1417 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4961 state reason=size rect=-8,30,1288,1366 frame=0,30,1280,1358 client=1278x1327 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=4965 hit=LEFT x=0 y=694
+t=4995 state reason=tick rect=-8,30,1288,1366 frame=0,30,1280,1358 client=1278x1327 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=5995 state reason=tick rect=-8,30,1288,1366 frame=0,30,1280,1358 client=1278x1327 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=6346 hit=CLIENT x=640 y=1308
+t=6566 hit=CAPTION x=512 y=58
+t=6741 state reason=pos rect=24,30,1320,1366 frame=32,30,1312,1358 client=1278x1327 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=6774 state reason=size rect=24,30,1167,789 frame=32,30,1159,781 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=6803 state reason=pos rect=56,47,1199,806 frame=64,47,1191,798 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=6834 state reason=pos rect=88,64,1231,823 frame=96,64,1223,815 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=6867 state reason=pos rect=120,81,1263,840 frame=128,81,1255,832 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=6895 state reason=pos rect=152,99,1295,858 frame=160,99,1287,850 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=6927 state reason=pos rect=184,116,1327,875 frame=192,116,1319,867 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=6943 state reason=pos rect=216,133,1359,892 frame=224,133,1351,884 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=6976 state reason=pos rect=248,151,1391,910 frame=256,151,1383,902 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7006 state reason=pos rect=280,168,1423,927 frame=288,168,1415,919 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7038 state reason=pos rect=312,185,1455,944 frame=320,185,1447,936 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7066 state reason=pos rect=344,203,1487,962 frame=352,203,1479,954 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7099 state reason=pos rect=376,220,1519,979 frame=384,220,1511,971 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7128 state reason=pos rect=408,237,1551,996 frame=416,237,1543,988 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7159 state reason=pos rect=440,254,1583,1013 frame=448,254,1575,1005 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7190 state reason=pos rect=472,272,1615,1031 frame=480,272,1607,1023 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7222 state reason=pos rect=504,289,1647,1048 frame=512,289,1639,1040 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7243 state reason=pos rect=536,306,1679,1065 frame=544,306,1671,1057 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7273 state reason=pos rect=568,324,1711,1083 frame=576,324,1703,1075 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7305 state reason=pos rect=600,341,1743,1100 frame=608,341,1735,1092 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7335 state reason=pos rect=632,358,1775,1117 frame=640,358,1767,1109 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7367 state reason=pos rect=664,375,1807,1134 frame=672,375,1799,1126 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7397 state reason=pos rect=696,393,1839,1152 frame=704,393,1831,1144 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7428 state reason=pos rect=728,410,1871,1169 frame=736,410,1863,1161 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7668 state reason=tick rect=728,410,1871,1169 frame=736,410,1863,1161 client=1125x750 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=7669 hit=CLIENT x=1280 y=473
+t=8024 hit=BOTTOMRIGHT x=1865 y=1163
+t=8179 state reason=size rect=728,410,1876,1172 frame=736,410,1868,1164 client=1130x753 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8209 state reason=size rect=728,410,1881,1176 frame=736,410,1873,1168 client=1135x757 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8243 state reason=size rect=728,410,1886,1179 frame=736,410,1878,1171 client=1140x760 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8274 state reason=size rect=728,410,1891,1182 frame=736,410,1883,1174 client=1145x763 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8305 state reason=size rect=728,410,1896,1186 frame=736,410,1888,1178 client=1150x767 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8335 state reason=size rect=728,410,1901,1189 frame=736,410,1893,1181 client=1155x770 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8368 state reason=size rect=728,410,1906,1192 frame=736,410,1898,1184 client=1160x773 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8397 state reason=size rect=728,410,1911,1196 frame=736,410,1903,1188 client=1165x777 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8435 state reason=size rect=728,410,1916,1199 frame=736,410,1908,1191 client=1170x780 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8466 state reason=size rect=728,410,1921,1202 frame=736,410,1913,1194 client=1175x783 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8497 state reason=size rect=728,410,1926,1206 frame=736,410,1918,1198 client=1180x787 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8527 state reason=size rect=728,410,1931,1209 frame=736,410,1923,1201 client=1185x790 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8559 state reason=size rect=728,410,1936,1212 frame=736,410,1928,1204 client=1190x793 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8590 state reason=size rect=728,410,1941,1216 frame=736,410,1933,1208 client=1195x797 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8620 state reason=size rect=728,410,1946,1219 frame=736,410,1938,1211 client=1200x800 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8651 state reason=size rect=728,410,1951,1222 frame=736,410,1943,1214 client=1205x803 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8682 state reason=size rect=728,410,1956,1226 frame=736,410,1948,1218 client=1210x807 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8713 state reason=size rect=728,410,1961,1229 frame=736,410,1953,1221 client=1215x810 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8745 state reason=size rect=728,410,1966,1232 frame=736,410,1958,1224 client=1220x813 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8775 state reason=size rect=728,410,1971,1236 frame=736,410,1963,1228 client=1225x817 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8810 state reason=size rect=728,410,1976,1239 frame=736,410,1968,1231 client=1230x820 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8841 state reason=size rect=728,410,1981,1242 frame=736,410,1973,1234 client=1235x823 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8874 state reason=size rect=728,410,1986,1246 frame=736,410,1978,1238 client=1240x827 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=8905 state reason=size rect=728,410,1991,1249 frame=736,410,1983,1241 client=1245x830 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9061 state reason=tick rect=728,410,1991,1249 frame=736,410,1983,1241 client=1245x830 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9414 hit=TOP x=1360 y=412
+t=9590 state reason=size rect=728,408,1991,1249 frame=736,408,1983,1241 client=1245x832 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9619 state reason=size rect=728,405,1991,1249 frame=736,405,1983,1241 client=1245x835 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9651 state reason=size rect=728,402,1991,1249 frame=736,402,1983,1241 client=1245x838 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9682 state reason=size rect=728,400,1991,1249 frame=736,400,1983,1241 client=1245x840 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9714 state reason=size rect=728,398,1991,1249 frame=736,398,1983,1241 client=1245x842 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9744 state reason=size rect=728,395,1991,1249 frame=736,395,1983,1241 client=1245x845 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9776 state reason=size rect=728,392,1991,1249 frame=736,392,1983,1241 client=1245x848 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9807 state reason=size rect=728,390,1991,1249 frame=736,390,1983,1241 client=1245x850 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9838 state reason=size rect=728,388,1991,1249 frame=736,388,1983,1241 client=1245x852 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9870 state reason=size rect=728,385,1991,1249 frame=736,385,1983,1241 client=1245x855 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9902 state reason=size rect=728,382,1991,1249 frame=736,382,1983,1241 client=1245x858 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9931 state reason=size rect=728,380,1991,1249 frame=736,380,1983,1241 client=1245x860 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=9964 state reason=size rect=728,378,1991,1249 frame=736,378,1983,1241 client=1245x862 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10012 state reason=size rect=728,372,1991,1249 frame=736,372,1983,1241 client=1245x868 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10044 state reason=size rect=728,370,1991,1249 frame=736,370,1983,1241 client=1245x870 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10075 state reason=size rect=728,368,1991,1249 frame=736,368,1983,1241 client=1245x872 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10109 state reason=size rect=728,365,1991,1249 frame=736,365,1983,1241 client=1245x875 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10139 state reason=size rect=728,362,1991,1249 frame=736,362,1983,1241 client=1245x878 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10194 state reason=size rect=728,358,1991,1249 frame=736,358,1983,1241 client=1245x882 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10226 state reason=size rect=728,355,1991,1249 frame=736,355,1983,1241 client=1245x885 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10257 state reason=size rect=728,352,1991,1249 frame=736,352,1983,1241 client=1245x888 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10287 state reason=size rect=728,350,1991,1249 frame=736,350,1983,1241 client=1245x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10443 state reason=tick rect=728,350,1991,1249 frame=736,350,1983,1241 client=1245x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=10804 hit=LEFT x=733 y=796
+t=10976 state reason=size rect=725,350,1991,1249 frame=733,350,1983,1241 client=1248x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11006 state reason=size rect=721,350,1991,1249 frame=729,350,1983,1241 client=1252x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11036 state reason=size rect=718,350,1991,1249 frame=726,350,1983,1241 client=1255x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11068 state reason=size rect=715,350,1991,1249 frame=723,350,1983,1241 client=1258x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11100 state reason=size rect=711,350,1991,1249 frame=719,350,1983,1241 client=1262x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11128 state reason=size rect=708,350,1991,1249 frame=716,350,1983,1241 client=1265x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11159 state reason=size rect=705,350,1991,1249 frame=713,350,1983,1241 client=1268x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11189 state reason=size rect=701,350,1991,1249 frame=709,350,1983,1241 client=1272x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11222 state reason=size rect=698,350,1991,1249 frame=706,350,1983,1241 client=1275x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11252 state reason=size rect=695,350,1991,1249 frame=703,350,1983,1241 client=1278x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11284 state reason=size rect=691,350,1991,1249 frame=699,350,1983,1241 client=1282x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11316 state reason=size rect=688,350,1991,1249 frame=696,350,1983,1241 client=1285x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11364 state reason=size rect=685,350,1991,1249 frame=693,350,1983,1241 client=1288x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11409 state reason=size rect=681,350,1991,1249 frame=689,350,1983,1241 client=1292x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11442 state reason=size rect=678,350,1991,1249 frame=686,350,1983,1241 client=1295x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11491 state reason=size rect=671,350,1991,1249 frame=679,350,1983,1241 client=1302x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11522 state reason=size rect=668,350,1991,1249 frame=676,350,1983,1241 client=1305x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11556 state reason=size rect=665,350,1991,1249 frame=673,350,1983,1241 client=1308x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11614 state reason=size rect=658,350,1991,1249 frame=666,350,1983,1241 client=1315x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11647 state reason=size rect=655,350,1991,1249 frame=663,350,1983,1241 client=1318x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11680 state reason=size rect=651,350,1991,1249 frame=659,350,1983,1241 client=1322x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11711 state reason=size rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=11869 state reason=tick rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=12226 hit=CLIENT x=1320 y=1191
+t=12436 hit=CAPTION x=1187 y=378
+t=12639 nccalc maximized top_inset=9 left_inset=9 metric=9
+t=12642 state reason=size rect=-9,21,2569,1367 frame=0,30,2560,1358 client=2560x1328 nc=9,9,9,9 max=1 min=0 dpi=120 active=1
+t=12719 hit=CLIENT x=1187 y=378
+t=12869 state reason=tick rect=-9,21,2569,1367 frame=0,30,2560,1358 client=2560x1328 nc=9,9,9,9 max=1 min=0 dpi=120 active=1
+t=13869 state reason=tick rect=-9,21,2569,1367 frame=0,30,2560,1358 client=2560x1328 nc=9,9,9,9 max=1 min=0 dpi=120 active=1
+t=14067 hit=CAPTION x=1024 y=58
+t=14282 state reason=size rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=14869 state reason=tick rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=15331 hit=CLIENT x=1863 y=378
+t=15505 action minimize via=slint
+t=15510 state reason=size rect=-32000,-32000,-31801,-31966 frame=-31992,-32000,-31809,-31966 client=0x0 nc=0,0,199,34 max=0 min=1 dpi=120 active=1
+t=15870 state reason=tick rect=-32000,-32000,-31801,-31966 frame=-31992,-32000,-31809,-31966 client=0x0 nc=0,0,199,34 max=0 min=1 dpi=120 active=0
+t=16106 repaint after-minimize
+t=16106 state reason=size rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=0
+t=16652 hit=MAXBUTTON x=1908 y=378
+t=16653 ncmax hover=1 pressed=0
+t=16748 ncmax hover=1 pressed=1
+t=16819 ncmax hover=1 pressed=0
+t=16819 action maximize-toggle via=ncbutton
+t=16820 nccalc maximized top_inset=9 left_inset=9 metric=9
+t=16822 state reason=size rect=-9,21,2569,1367 frame=0,30,2560,1358 client=2560x1328 nc=9,9,9,9 max=1 min=0 dpi=120 active=1
+t=16902 state reason=tick rect=-9,21,2569,1367 frame=0,30,2560,1358 client=2560x1328 nc=9,9,9,9 max=1 min=0 dpi=120 active=1
+t=16903 hit=CLIENT x=1908 y=378
+t=16904 ncmax hover=0 pressed=0
+t=17504 hit=MAXBUTTON x=2486 y=58
+t=17504 ncmax hover=1 pressed=0
+t=17610 ncmax hover=1 pressed=1
+t=17680 ncmax hover=1 pressed=0
+t=17680 action maximize-toggle via=ncbutton
+t=17683 state reason=size rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=17713 ncmax hover=0 pressed=0
+t=17902 state reason=tick rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=18179 hit=CLIENT x=1953 y=378
+t=18903 state reason=tick rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=19902 state reason=tick rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=20903 state reason=tick rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=21025 hit=MAXBUTTON x=1908 y=378
+t=21026 ncmax hover=1 pressed=0
+t=21343 ncmax hover=1 pressed=1
+t=21625 hit=CLIENT x=1908 y=418
+t=21626 ncmax hover=0 pressed=0
+t=21903 state reason=tick rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=1
+t=22819 action close via=slint
+t=22819 close-requested
+t=22858 state reason=pos rect=648,350,1991,1249 frame=656,350,1983,1241 client=1325x890 nc=9,0,9,9 max=0 min=0 dpi=120 active=0
+t=22860 exit
