@@ -42,6 +42,8 @@ export component StandInWindow inherits Window {
     callback hello-clicked();
     callback forgot-hello();
     callback forgot-account();
+    // 卡片被收起來了（Esc）。app 用來把「解鎖後關閉」的意圖放掉
+    callback card-hidden();
     callback is-printable(string) -> bool;
 
     public function show-card(purpose: int) {
@@ -68,6 +70,7 @@ export component StandInWindow inherits Window {
         card.clear();
         root.error-text = "";
         scope.focus();
+        root.card-hidden();
     }
 
     public function shake-and-clear() {

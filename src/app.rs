@@ -7,16 +7,18 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
 use crate::logic::credential::CredentialStore;
 use crate::logic::registry::{LockEntry, LockId, LockRegistry};
 use crate::logic::settings::Settings;
-use crate::logic::throttle::{FailureOutcome, Throttle};
+use crate::gate::{Adapter, CardId, CardView, Effect, Gate, Purpose, RequestId};
+use crate::logic::throttle::Throttle;
 use crate::logic::{blur, paths, profile};
 use crate::model::{AudioPolicy, ColorScheme, Hwnd, RgbaImage, TitleDisclosure, VeilStyle};
 use crate::ui::settings::{SettingsHooks, SettingsWindow};
-use crate::ui::standin::{CardPurpose, StandIn, StandInAction, StandInParams};
+use crate::ui::standin::{StandIn, StandInAction, StandInParams};
 use crate::ui::unlock::{Card, UnlockAction, UnlockParams, UnlockPurpose, UnlockWindow};
 use crate::ui::{onboarding, settings as settings_ui, toast, tray_menu};
 use crate::win::audio::{self, AudioGuard};
@@ -83,19 +85,18 @@ pub fn run() {
     // Windows Hello 可用性查一次要上百 ms，放背景
     std::thread::spawn(|| {
         let ok = matches!(hello::availability(), HelloAvailability::Available);
-        post(move |app| app.hello_available = ok);
+        post(move |app| app.set_hello_available(ok));
     });
 
     let app = App {
         settings,
         credentials,
-        throttle,
+        gate: Gate::new(RealAdapter, throttle),
         registry: LockRegistry::new(),
         stand_ins: HashMap::new(),
         unlock_window: None,
         settings_window: None,
         onboarding: None,
-        after_reset: None,
         host,
         guard,
         audio,
@@ -155,47 +156,74 @@ struct OpenUnlock {
     window: UnlockWindow,
 }
 
-/// 解鎖卡片在哪裡：某個替身上，或獨立解鎖視窗。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CardOwner {
-    StandIn(LockId),
-    UnlockWindow,
+/// 正式版的關卡 adapter：時鐘、存檔放硬碟、Hello／帳號驗證接 Windows。
+/// 結果從背景執行緒丟回主執行緒，帶著請求編號，關卡自己判斷還有沒有效（B3）。
+struct RealAdapter;
+
+impl Adapter for RealAdapter {
+    fn now(&self) -> SystemTime {
+        SystemTime::now()
+    }
+
+    fn save_throttle(&self, throttle: &Throttle) {
+        let _ = throttle.save(&paths::throttle_file());
+    }
+
+    fn request_hello(&self, req: RequestId, window: Hwnd, message: &str) {
+        hello::request(window, message, move |result| post(move |app| app.on_hello(req, result)));
+    }
+
+    fn request_account(&self, req: RequestId, window: Hwnd) {
+        account::request(window, move |result| post(move |app| app.on_account(req, result)));
+    }
 }
 
-/// Windows Hello 是拿來解鎖，還是「忘記密碼？」時確認本人。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum HelloIntent {
-    Unlock,
-    Forgot,
-}
-
-/// 重設主密碼的視窗開著時，設好之後要接著做什麼（ADR-0011）。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AfterReset {
-    /// 從替身的「忘記密碼？」進來：順便解開那個視窗
-    StandIn(LockId),
-    /// 從獨立解鎖視窗的「忘記密碼？」進來：接著做那個用途（全部解鎖、結束 Haze）
-    UnlockWindow(UnlockPurpose),
-    /// 設定頁的「變更主密碼…」：設好就沒事了
-    Nothing,
+impl CardView for Card {
+    fn set_busy(&self, busy: bool) {
+        Card::set_busy(self, busy)
+    }
+    fn shake_and_clear(&self) {
+        Card::shake_and_clear(self)
+    }
+    fn set_wait(&self, wait: Option<Duration>) {
+        Card::set_wait(self, wait)
+    }
+    fn set_error(&self, text: &str) {
+        Card::set_error(self, text)
+    }
+    fn focus(&self) {
+        Card::focus(self)
+    }
+    fn set_forgot_mode(&self, on: bool) {
+        Card::set_forgot_mode(self, on)
+    }
+    fn set_hello_available(&self, on: bool) {
+        Card::set_hello_available(self, on)
+    }
+    fn hwnd(&self) -> Option<Hwnd> {
+        Card::hwnd(self)
+    }
+    fn alive(&self) -> bool {
+        Card::alive(self)
+    }
 }
 
 struct App {
     settings: Settings,
     credentials: CredentialStore,
-    throttle: Throttle,
+    /// 驗證關卡：密碼、Hello、帳號驗證、錯誤等待、忘記密碼流程（src/gate.rs）
+    gate: Gate<RealAdapter>,
     registry: LockRegistry,
     stand_ins: HashMap<LockId, StandIn>,
     unlock_window: Option<OpenUnlock>,
     settings_window: Option<SettingsWindow>,
     onboarding: Option<onboarding::Onboarding>,
-    /// 開著的是重設密碼視窗時，設好之後要做的事
-    after_reset: Option<AfterReset>,
     host: Arc<SystemHost>,
     guard: StealthGuard,
     audio: AudioGuard,
     scheme: ColorScheme,
     reduce_motion: bool,
+    /// 關卡裡那份的鏡像，只給上鎖時建替身讀（見 set_hello_available）
     hello_available: bool,
 }
 
@@ -402,182 +430,122 @@ impl App {
     // ───────────────────────── 替身 ─────────────────────────
 
     fn on_stand_in(&mut self, id: LockId, action: StandInAction) {
-        match action {
+        let card = CardId::StandIn(id);
+        self.attach_stand_in(id);
+        let effect = match action {
             StandInAction::UnlockWithPassword(pw) => {
-                if self.check_password(CardOwner::StandIn(id), &pw) {
-                    let close = self.stand_ins.get(&id).and_then(|s| s.card_purpose()) == Some(CardPurpose::UnlockAndClose);
-                    self.unlock(id, close);
-                }
+                let credentials = &self.credentials;
+                self.gate.submit_password(card, &pw, |p| credentials.verify_password(p))
             }
-            StandInAction::UnlockWithHello => self.request_hello(CardOwner::StandIn(id), HelloIntent::Unlock),
-            StandInAction::ForgotWithHello => self.request_hello(CardOwner::StandIn(id), HelloIntent::Forgot),
-            StandInAction::ForgotWithAccount => self.request_account(CardOwner::StandIn(id)),
-            StandInAction::CloseRequested => {} // 卡片已經以「解鎖後關閉」浮出
+            StandInAction::UnlockWithHello => {
+                self.gate.request_hello(card, false);
+                Effect::None
+            }
+            StandInAction::ForgotWithHello => {
+                self.gate.request_hello(card, true);
+                Effect::None
+            }
+            StandInAction::ForgotWithAccount => {
+                self.gate.request_account(card);
+                Effect::None
+            }
+            // 卡片已經以「解鎖後關閉」浮出；意圖記在關卡
+            StandInAction::CloseRequested => {
+                self.gate.want_close(id);
+                Effect::None
+            }
+            StandInAction::CardHidden => {
+                self.gate.card_hidden(id);
+                Effect::None
+            }
             StandInAction::PlacementChanged(p) => {
                 if let Some(e) = self.registry.get_mut(id) {
                     e.placement = p;
                 }
                 self.save_registry();
+                Effect::None
             }
-        }
-    }
-
-    fn card_of(&self, owner: CardOwner) -> Option<Card> {
-        match owner {
-            CardOwner::StandIn(id) => self.stand_ins.get(&id).map(|s| s.card()),
-            CardOwner::UnlockWindow => self.unlock_window.as_ref().map(|u| u.window.card()),
-        }
-    }
-
-    /// 檢查主密碼（含錯誤等待，ADR-0016）。通過回 true；不通過時卡片已經做出反應。
-    fn check_password(&mut self, owner: CardOwner, password: &str) -> bool {
-        let ok = |c: &CredentialStore| c.verify_password(password);
-        self.check_secret(owner, ok)
-    }
-
-    fn check_secret(&mut self, owner: CardOwner, verify: impl FnOnce(&CredentialStore) -> bool) -> bool {
-        let Some(card) = self.card_of(owner) else { return false };
-        let now = SystemTime::now();
-        if let Some(wait) = self.throttle.remaining(now) {
-            card.set_wait(Some(wait));
-            return false;
-        }
-        if verify(&self.credentials) {
-            self.throttle.record_success();
-            let _ = self.throttle.save(&paths::throttle_file());
-            return true;
-        }
-        match self.throttle.record_failure(now) {
-            FailureOutcome::Shake => card.shake_and_clear(),
-            FailureOutcome::Wait(d) => {
-                card.shake_and_clear();
-                card.set_wait(Some(d));
-            }
-        }
-        let _ = self.throttle.save(&paths::throttle_file());
-        false
-    }
-
-    fn owner_hwnd(&self, owner: CardOwner) -> Option<Hwnd> {
-        match owner {
-            CardOwner::StandIn(id) => self.stand_ins.get(&id).and_then(|s| s.hwnd()),
-            CardOwner::UnlockWindow => self.unlock_window.as_ref().and_then(|u| u.window.hwnd()),
-        }
-    }
-
-    fn request_hello(&mut self, owner: CardOwner, intent: HelloIntent) {
-        let Some(card) = self.card_of(owner) else { return };
-        // 一定要傳視窗代碼，驗證視窗才會排在前面（ADR-0003）
-        let Some(hwnd) = self.owner_hwnd(owner) else { return };
-        card.set_busy(true);
-        let message = match intent {
-            HelloIntent::Unlock => "驗證身分以解鎖 Haze",
-            HelloIntent::Forgot => "確認是你本人，以重設 Haze 主密碼",
         };
-        hello::request(hwnd, message, move |result| post(move |app| app.on_hello(owner, intent, result)));
+        self.apply_gate(effect);
     }
 
-    fn on_hello(&mut self, owner: CardOwner, intent: HelloIntent, result: HelloResult) {
-        let Some(card) = self.card_of(owner) else { return };
-        card.set_busy(false);
-        match result {
-            HelloResult::Verified if intent == HelloIntent::Forgot => self.start_reset(owner),
-            HelloResult::Verified => match owner {
-                CardOwner::StandIn(id) => {
-                    let close = self.stand_ins.get(&id).and_then(|s| s.card_purpose()) == Some(CardPurpose::UnlockAndClose);
-                    self.unlock(id, close);
-                }
-                CardOwner::UnlockWindow => self.finish_unlock_window(),
-            },
-            // 失敗和取消一樣：回到卡片，可以再按一次或改打密碼（ADR-0003）
-            HelloResult::Canceled => {}
-            HelloResult::Unavailable => {
-                self.hello_available = false;
-                card.set_error("這台電腦目前不能用 Windows Hello，請改用主密碼");
-            }
-        }
-        // 等待期間 Hello 照常可用；Hello 通過後錯誤次數也歸零
-        if result == HelloResult::Verified {
-            self.throttle.record_success();
-            let _ = self.throttle.save(&paths::throttle_file());
-        }
-    }
-
-    // ───────────────────────── 忘記密碼（ADR-0011） ─────────────────────────
-
-    /// 用 Windows 帳號密碼確認本人。帳號密碼是猜得到的東西，所以錯誤等待期間不給試，打錯也算次數（ADR-0016）。
-    fn request_account(&mut self, owner: CardOwner) {
-        let Some(card) = self.card_of(owner) else { return };
-        if let Some(wait) = self.throttle.remaining(SystemTime::now()) {
-            card.set_wait(Some(wait));
+    /// 替身第一次用到卡片時向關卡登記（替身不在了就算了）
+    fn attach_stand_in(&mut self, id: LockId) {
+        let card = CardId::StandIn(id);
+        if self.gate.has_card(card) {
             return;
         }
-        let Some(hwnd) = self.owner_hwnd(owner) else { return };
-        card.set_busy(true);
-        account::request(hwnd, move |result| post(move |app| app.on_account(owner, result)));
-    }
-
-    fn on_account(&mut self, owner: CardOwner, result: AccountResult) {
-        let Some(card) = self.card_of(owner) else { return };
-        card.set_busy(false);
-        let failed = |app: &mut App, text: &str| {
-            card.set_error(text);
-            if let FailureOutcome::Wait(d) = app.throttle.record_failure(SystemTime::now()) {
-                card.set_wait(Some(d));
-            }
-            let _ = app.throttle.save(&paths::throttle_file());
-        };
-        match result {
-            AccountResult::Verified => {
-                self.throttle.record_success();
-                let _ = self.throttle.save(&paths::throttle_file());
-                self.start_reset(owner);
-            }
-            AccountResult::WrongCredentials => failed(self, "PIN 或密碼不對"),
-            AccountResult::NotCurrentUser => failed(self, "這不是目前登入 Windows 的帳號"),
-            AccountResult::Canceled => card.focus(),
-            AccountResult::Failed => card.set_error("叫不出 Windows 的驗證視窗，請再試一次"),
+        if let Some(s) = self.stand_ins.get(&id) {
+            self.gate.attach(card, Purpose::Unlock(id), Rc::new(s.card()));
         }
     }
 
-    /// 確認是本人了：卡片切回輸入密碼，打開「設定新的主密碼」。
-    fn start_reset(&mut self, owner: CardOwner) {
-        if let Some(card) = self.card_of(owner) {
-            card.set_forgot_mode(false);
-        }
-        let after = match owner {
-            CardOwner::StandIn(id) => AfterReset::StandIn(id),
-            CardOwner::UnlockWindow => match self.unlock_window.as_ref().map(|u| u.purpose) {
-                Some(UnlockPurpose::ResetPassword) | None => AfterReset::Nothing,
-                Some(p) => AfterReset::UnlockWindow(p),
-            },
-        };
-        // 從獨立解鎖視窗進來的：解鎖視窗先收起來，設好密碼再接著做
-        if owner == CardOwner::UnlockWindow {
-            if let Some(u) = self.unlock_window.take() {
-                u.window.close();
-            }
-        }
-        self.open_reset(after);
+    // ───────────────────────── 驗證關卡（ADR-0003、0011、0016） ─────────────────────────
+
+    /// 背景查好 Windows Hello 能不能用，或發現變成不能用：開著的卡片一起更新（B9）。
+    fn set_hello_available(&mut self, on: bool) {
+        self.hello_available = on;
+        self.gate.set_hello_available(on);
     }
 
-    fn finish_reset(&mut self, after: AfterReset) {
-        match after {
-            AfterReset::StandIn(id) => {
-                let close = self.stand_ins.get(&id).and_then(|s| s.card_purpose()) == Some(CardPurpose::UnlockAndClose);
-                self.unlock(id, close);
+    fn on_hello(&mut self, req: RequestId, result: HelloResult) {
+        let effect = self.gate.hello_done(req, result);
+        // 關卡發現不能用時已經更新卡片；鏡像也跟上
+        self.hello_available = self.gate.hello_available();
+        self.apply_gate(effect);
+    }
+
+    fn on_account(&mut self, req: RequestId, result: AccountResult) {
+        let effect = self.gate.account_done(req, result);
+        self.apply_gate(effect);
+    }
+
+    /// 執行關卡的回報。
+    fn apply_gate(&mut self, effect: Effect) {
+        match effect {
+            Effect::None => {}
+            Effect::Passed(purpose) => self.run_purpose(purpose),
+            Effect::OpenReset { close_card } => {
+                if close_card {
+                    self.finish_unlock_window();
+                }
+                self.open_reset();
             }
-            AfterReset::UnlockWindow(UnlockPurpose::UnlockAll) => self.unlock_all(),
-            AfterReset::UnlockWindow(UnlockPurpose::ExitHaze) => {
+            Effect::ResetBusy => {
+                // 已經有一個設定新密碼的視窗開著：說一聲並叫到前面，不要默默不做事（B8）
+                toast::show("已經有一個設定新主密碼的視窗開著了", self.reduce_motion);
+                if let Some(o) = &self.onboarding {
+                    o.window().show().ok();
+                }
+            }
+            Effect::ResetSaved(purpose) => {
+                if let Some(p) = purpose {
+                    self.run_purpose(p);
+                }
+                toast::show("主密碼已經更新", self.reduce_motion);
+            }
+        }
+    }
+
+    /// 驗證通過了，做原本要做的事。
+    fn run_purpose(&mut self, purpose: Purpose) {
+        match purpose {
+            Purpose::Unlock(id) | Purpose::UnlockAndClose(id) => {
+                self.gate.close_card(CardId::StandIn(id));
+                self.unlock(id, matches!(purpose, Purpose::UnlockAndClose(_)));
+            }
+            Purpose::UnlockAll => {
+                self.finish_unlock_window();
+                self.unlock_all();
+            }
+            Purpose::Exit => {
+                self.finish_unlock_window();
                 self.unlock_all();
                 self.quit();
             }
-            AfterReset::UnlockWindow(UnlockPurpose::ResetPassword) | AfterReset::Nothing => {}
+            // 設好新密碼之後，解鎖視窗功成身退
+            Purpose::ChangePassword => self.finish_unlock_window(),
         }
-        // 新密碼設好了，舊的錯誤次數不再算
-        self.throttle.record_success();
-        let _ = self.throttle.save(&paths::throttle_file());
-        toast::show("主密碼已經更新", self.reduce_motion);
     }
 
     // ───────────────────────── 解鎖 ─────────────────────────
@@ -636,10 +604,8 @@ impl App {
                 u.window.bring_to_front();
                 return;
             }
-            // 換用途：先收掉舊的
-            if let Some(old) = self.unlock_window.take() {
-                old.window.dismiss();
-            }
+            // 換用途：先收掉舊的（它還沒回來的驗證結果跟著作廢，B3）
+            self.dismiss_unlock_window();
         }
         if purpose == UnlockPurpose::UnlockAll && self.registry.is_empty() {
             toast::show("目前沒有鎖住的視窗", self.reduce_motion);
@@ -657,44 +623,62 @@ impl App {
             purpose,
             scheme: self.scheme,
             reduce_motion: self.reduce_motion,
-            hello_available: self.hello_available,
+            hello_available: self.gate.hello_available(),
             lock_count: (purpose != UnlockPurpose::ResetPassword).then_some(self.registry.len()),
         };
         match UnlockWindow::open(params, |action| with_app(move |app| app.on_unlock_window(action))) {
-            Ok(window) => self.unlock_window = Some(OpenUnlock { purpose, window }),
+            Ok(window) => {
+                let gate_purpose = match purpose {
+                    UnlockPurpose::UnlockAll => Purpose::UnlockAll,
+                    UnlockPurpose::ExitHaze => Purpose::Exit,
+                    UnlockPurpose::ResetPassword => Purpose::ChangePassword,
+                };
+                self.gate.attach(CardId::Window, gate_purpose, Rc::new(window.card()));
+                self.unlock_window = Some(OpenUnlock { purpose, window });
+            }
             Err(e) => eprintln!("Haze：解鎖視窗建立失敗：{e}"),
         }
     }
 
     fn on_unlock_window(&mut self, action: UnlockAction) {
-        match action {
+        let effect = match action {
             UnlockAction::Password(pw) => {
-                if self.check_password(CardOwner::UnlockWindow, &pw) {
-                    self.finish_unlock_window();
-                }
+                let credentials = &self.credentials;
+                self.gate.submit_password(CardId::Window, &pw, |p| credentials.verify_password(p))
             }
-            UnlockAction::Hello => self.request_hello(CardOwner::UnlockWindow, HelloIntent::Unlock),
-            UnlockAction::ForgotWithHello => self.request_hello(CardOwner::UnlockWindow, HelloIntent::Forgot),
-            UnlockAction::ForgotWithAccount => self.request_account(CardOwner::UnlockWindow),
+            UnlockAction::Hello => {
+                self.gate.request_hello(CardId::Window, false);
+                Effect::None
+            }
+            UnlockAction::ForgotWithHello => {
+                self.gate.request_hello(CardId::Window, true);
+                Effect::None
+            }
+            UnlockAction::ForgotWithAccount => {
+                self.gate.request_account(CardId::Window);
+                Effect::None
+            }
             UnlockAction::Cancel => {
-                if let Some(u) = self.unlock_window.take() {
-                    u.window.dismiss();
-                }
+                self.dismiss_unlock_window();
+                Effect::None
             }
+        };
+        self.apply_gate(effect);
+    }
+
+    /// 取消或換用途：直接關掉解鎖視窗
+    fn dismiss_unlock_window(&mut self) {
+        self.gate.close_card(CardId::Window);
+        if let Some(u) = self.unlock_window.take() {
+            u.window.dismiss();
         }
     }
 
+    /// 驗證通過、事情辦完：鎖頭打開再淡出
     fn finish_unlock_window(&mut self) {
-        let Some(u) = self.unlock_window.take() else { return };
-        u.window.close();
-        match u.purpose {
-            UnlockPurpose::UnlockAll => self.unlock_all(),
-            UnlockPurpose::ExitHaze => {
-                self.unlock_all();
-                self.quit();
-            }
-            // 驗證通過才能設新密碼（ADR-0011）
-            UnlockPurpose::ResetPassword => self.open_reset(AfterReset::Nothing),
+        self.gate.close_card(CardId::Window);
+        if let Some(u) = self.unlock_window.take() {
+            u.window.close();
         }
     }
 
@@ -721,11 +705,7 @@ impl App {
             on_save: Box::new(|s| with_app(move |app| app.on_settings_saved(s))),
             try_hotkey: Box::new(move |hk| host.try_hotkey(hk)),
             on_change_password: Box::new(|| with_app(|app| app.open_unlock_window(UnlockPurpose::ResetPassword))),
-            on_autostart: Box::new(|on| {
-                if let Err(e) = autostart::set_enabled(on) {
-                    eprintln!("Haze：設定開機自動啟動失敗：{e}");
-                }
-            }),
+            on_autostart: Box::new(|on| with_app(move |app| app.on_autostart(on))),
             on_closed: Box::new(|| with_app(|app| app.settings_window = None)),
         };
         let mut current = self.settings.clone();
@@ -735,11 +715,26 @@ impl App {
         self.settings_window = Some(w);
     }
 
+    /// 設定頁切換開機自動啟動。寫登錄檔失敗就把開關撥回實際狀態（B5）。
+    fn on_autostart(&mut self, on: bool) {
+        if let Err(e) = autostart::set_enabled(on) {
+            eprintln!("Haze：設定開機自動啟動失敗：{e}");
+            let actual = autostart::is_enabled();
+            self.settings.autostart = actual;
+            if let Some(w) = &self.settings_window {
+                w.set_autostart(actual);
+            }
+            toast::show("開機自動啟動設定失敗", self.reduce_motion);
+        }
+    }
+
     fn on_settings_saved(&mut self, new: Settings) {
         let hotkeys_changed =
             new.lock_hotkey != self.settings.lock_hotkey || new.unlock_all_hotkey != self.settings.unlock_all_hotkey;
         let colors_changed = new.colors != self.settings.colors;
         self.settings = new;
+        // 登錄檔才是開機自動啟動的實際狀態：寫入失敗的值不能存進設定（B5）
+        self.settings.autostart = autostart::is_enabled();
         if let Err(e) = self.settings.save(&paths::settings_file()) {
             eprintln!("Haze：設定存檔失敗：{e}");
         }
@@ -759,12 +754,14 @@ impl App {
         self.open_setup_window(onboarding::OnboardingMode::FirstRun);
     }
 
-    /// 打開「設定新的主密碼」（只有一頁）。設好之後做 `after`。
-    fn open_reset(&mut self, after: AfterReset) {
+    /// 打開「設定新的主密碼」（只有一頁）。設好或關掉之後由 [`Gate::reset_finished`] 決定接著做什麼。
+    fn open_reset(&mut self) {
         if self.onboarding.is_some() {
+            // 關卡已經擋掉重複的重設，走到這裡不該發生；保險起見把狀態還給關卡
+            let effect = self.gate.reset_finished(false);
+            self.apply_gate(effect);
             return;
         }
-        self.after_reset = Some(after);
         self.open_setup_window(onboarding::OnboardingMode::Reset);
     }
 
@@ -796,11 +793,10 @@ impl App {
         if let Some(o) = self.onboarding.take() {
             o.close();
         }
-        // 重設密碼：設好就接著做原本要做的事；中途關掉就什麼都不做，卡片還在原地
-        if let Some(after) = self.after_reset.take() {
-            if result.is_some() {
-                self.finish_reset(after);
-            }
+        // 重設密碼：設好就接著做原本要做的事；中途關掉就什麼都不做，卡片還在原地（B7）
+        if self.gate.is_resetting() {
+            let effect = self.gate.reset_finished(result.is_some());
+            self.apply_gate(effect);
             return;
         }
         if !self.credentials.is_configured() {
@@ -812,6 +808,7 @@ impl App {
             self.settings.autostart = r.autostart;
             if let Err(e) = autostart::set_enabled(r.autostart) {
                 eprintln!("Haze：設定開機自動啟動失敗：{e}");
+                self.settings.autostart = autostart::is_enabled();
             }
         }
         self.settings.onboarding_done = true;
