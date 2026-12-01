@@ -1,6 +1,542 @@
+// 設定頁：像 macOS 系統設定的分組清單。改動即時生效，沒有「套用」按鈕。
+// 視窗不用系統標題列（ADR-0009）：外框行為由 src/ui/chrome.rs 處理，這裡只畫標題和右上角按鈕。
+import { ScrollView, Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
+import { WindowControls } from "chrome.slint";
+import {
+    FormSectionTitle, FormFootnote, FormGroup, FormSeparator, FormRow,
+    Toggle, Segmented, PushButton, TextField, KeycapRow, LockGlyph
+} from "form-controls.slint";
 
-// 佔位：由負責的模組改寫。
+// 遮罩樣式的小預覽：點整塊就選它
+component VeilTile inherits Rectangle {
+    in property <bool> frosted;
+    in property <bool> selected;
+    in property <string> label;
+    in property <color> tint;
+    callback picked();
+
+    width: 132px;
+    height: 112px;
+    property <bool> down: ta.pressed && ta.has-hover;
+
+    thumb := Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 80px;
+        border-radius: 9px;
+        // 選中：外圈一道藍框（框畫在縮圖外面 3px）
+        Rectangle {
+            x: -3px;
+            y: -3px;
+            width: parent.width + 6px;
+            height: parent.height + 6px;
+            border-radius: 12px;
+            border-width: root.selected ? 2.5px : (ta.has-hover ? 1px : 0px);
+            border-color: root.selected ? Theme.accent : Theme.separator;
+            animate border-width { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        }
+        Rectangle {
+            border-radius: 9px;
+            clip: true;
+            background: root.frosted ? (Theme.dark ? #2A2F3D : #E4ECF7) : root.tint;
+            // 霧化：假的模糊底圖（幾團柔和色塊 + 模糊的文字列），上面再疊半透明色
+            if root.frosted: Rectangle {
+                Rectangle {
+                    x: -10px;
+                    y: -6px;
+                    width: 90px;
+                    height: 90px;
+                    background: @radial-gradient(circle, (Theme.dark ? #3E63C8 : #8FB8FF).with-alpha(0.7) 0%, (Theme.dark ? #3E63C8 : #8FB8FF).with-alpha(0) 70%);
+                }
+                Rectangle {
+                    x: 60px;
+                    y: 10px;
+                    width: 90px;
+                    height: 90px;
+                    background: @radial-gradient(circle, (Theme.dark ? #8A3D6E : #FFB3D1).with-alpha(0.7) 0%, (Theme.dark ? #8A3D6E : #FFB3D1).with-alpha(0) 70%);
+                }
+                for w[i] in [0.7, 0.5, 0.62] : Rectangle {
+                    x: 14px;
+                    y: 30px + i * 12px;
+                    width: (parent.width - 28px) * w;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.dark ? #FFFFFF30 : #00000026;
+                }
+                Rectangle { background: root.tint; }
+            }
+            LockGlyph {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                tint: Theme.dark ? #FFFFFFB0 : #0000008C;
+            }
+        }
+        // 按下：蓋一層薄薄的暗色，立刻出現
+        Rectangle {
+            border-radius: 9px;
+            background: root.down ? #0000001F : #00000000;
+            animate background { duration: root.down ? 60ms : 160ms; }
+        }
+    }
+    Text {
+        y: thumb.height + 10px;
+        width: parent.width;
+        horizontal-alignment: center;
+        text: root.label;
+        font-size: 13px;
+        font-weight: root.selected ? 600 : 400;
+        color: root.selected ? Theme.label : Theme.secondary-label;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.picked(); }
+    }
+}
+
+// 單選清單的一列：標題 + 一句說明，選中的那列右邊打勾
+component ChoiceRow inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> selected;
+    callback picked();
+
+    property <bool> down: ta.pressed && ta.has-hover;
+    min-height: Theme.row-height;
+    background: root.down ? Theme.fill : Theme.fill.with-alpha(0);
+    animate background { duration: root.down ? 60ms : 160ms; }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 14px;
+        padding-top: 9px;
+        padding-bottom: 9px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.title;
+                font-size: Theme.font-body;
+                color: Theme.label;
+            }
+            Text {
+                text: root.detail;
+                font-size: Theme.font-caption;
+                color: Theme.secondary-label;
+                wrap: word-wrap;
+                letter-spacing: 0.15px;
+            }
+        }
+        Rectangle {
+            width: 16px;
+            Path {
+                width: 14px;
+                height: 14px;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 14;
+                viewbox-height: 14;
+                commands: "M 2.5 7.4 L 5.6 10.4 L 11.6 3.6";
+                fill: transparent;
+                stroke: Theme.accent;
+                stroke-width: 2px;
+                opacity: root.selected ? 1 : 0;
+                animate opacity { duration: 140ms; }
+            }
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.picked(); }
+    }
+}
+
+// 一種遮罩顏色：色塊 + 十六進位色碼輸入框
+component ColorRow inherits FormRow {
+    in property <color> swatch;
+    in-out property <string> hex;
+    in property <bool> error;
+    callback edited(string);
+
+    Rectangle {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        clip: true;
+        border-width: 1px;
+        border-color: Theme.separator;
+        // 棋盤格：看得出半透明
+        Rectangle { x: 0; y: 0; width: 12px; height: 12px; background: #CCCCCC; }
+        Rectangle { x: 12px; y: 0; width: 12px; height: 12px; background: #FFFFFF; }
+        Rectangle { x: 0; y: 12px; width: 12px; height: 12px; background: #FFFFFF; }
+        Rectangle { x: 12px; y: 12px; width: 12px; height: 12px; background: #CCCCCC; }
+        Rectangle {
+            background: root.swatch;
+            animate background { duration: 150ms; }
+        }
+    }
+    TextField {
+        width: 110px;
+        mono: true;
+        text <=> root.hex;
+        error: root.error;
+        edited(t) => { root.edited(t); }
+    }
+}
+
+// 快捷鍵：點一下進入錄製狀態
+component HotkeyRow inherits VerticalLayout {
+    in property <string> title;
+    in property <[string]> keys;
+    in property <bool> recording;
+    in property <[string]> live-keys;
+    in property <string> error;
+    callback clicked();
+
+    FormRow {
+        title: root.title;
+        Rectangle {
+            property <bool> down: hk-ta.pressed && hk-ta.has-hover;
+            width: max(150px, keys-row.preferred-width + 20px, rec-text.preferred-width + 20px);
+            height: 32px;
+            border-radius: 8px;
+            background: root.recording ? Theme.accent.with-alpha(0.12) : (self.down ? Theme.fill : (hk-ta.has-hover ? Theme.fill.with-alpha(0.6) : Theme.fill.with-alpha(0)));
+            border-width: root.recording ? 2px : 1px;
+            border-color: root.recording ? Theme.accent : (root.error != "" ? Theme.destructive : Theme.separator);
+            animate background, border-color { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+            keys-row := KeycapRow {
+                x: (parent.width - self.preferred-width) / 2;
+                width: self.preferred-width;
+                height: self.preferred-height;
+                y: (parent.height - self.preferred-height) / 2;
+                visible: !root.recording || root.live-keys.length > 0;
+                keys: root.recording ? root.live-keys : root.keys;
+            }
+            rec-text := Text {
+                visible: root.recording && root.live-keys.length == 0;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                text: "請按下新的組合鍵";
+                font-size: 13px;
+                color: Theme.accent;
+            }
+            hk-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clicked(); }
+            }
+        }
+    }
+    if root.error != "": Text {
+        // 錯誤訊息放在原地，對齊標題左邊
+        x: 16px;
+        text: root.error;
+        wrap: word-wrap;
+        font-size: Theme.font-caption;
+        color: Theme.destructive;
+        letter-spacing: 0.15px;
+    }
+    if root.error != "": Rectangle { height: 10px; }
+}
+
 export component SettingsWindow inherits Window {
+    title: "Haze 設定";
+    preferred-width: 620px;
+    preferred-height: 720px;
+    min-width: 480px;
+    min-height: 420px;
+    default-font-family: Theme.font-family;
     background: Theme.background;
+
+    in property <bool> is-maximized;
+
+    // ── 上鎖 ──
+    in-out property <int> veil-style;     // 0 霧化、1 純色
+    in-out property <int> audio;          // 0 不處理、1 靜音
+    in-out property <int> title-mode;     // 0 程式名稱、1 原始標題、2 已鎖定
+
+    // ── 遮罩顏色 ──
+    in property <color> solid-light;
+    in property <color> frost-light;
+    in property <color> solid-dark;
+    in property <color> frost-dark;
+    in-out property <string> hex-solid-light;
+    in-out property <string> hex-frost-light;
+    in-out property <string> hex-solid-dark;
+    in-out property <string> hex-frost-dark;
+    in property <bool> err-solid-light;
+    in property <bool> err-frost-light;
+    in property <bool> err-solid-dark;
+    in property <bool> err-frost-dark;
+    in property <bool> colors-default: true;
+
+    // ── 快捷鍵 ──
+    in property <[string]> lock-keys;
+    in property <[string]> unlock-keys;
+    in property <int> recording;          // 0 沒有、1 上鎖、2 全部解鎖
+    in property <[string]> live-keys;     // 錄製中已經按住的修飾鍵
+    in property <string> lock-error;
+    in property <string> unlock-error;
+
+    // ── 一般 ──
+    in-out property <bool> autostart;
+
+    callback veil-picked(int);
+    callback audio-picked(int);
+    callback title-picked(int);
+    callback color-edited(int, string);   // 0 淺色純色、1 淺色霧化、2 深色純色、3 深色霧化
+    callback reset-colors();
+    callback record-clicked(int);         // 1 上鎖、2 全部解鎖
+    callback autostart-toggled(bool);
+    callback change-password();
+
+    callback minimize-clicked();
+    callback maximize-clicked();
+    callback close-clicked();
+
+    out property <length> title-height: 52px;
+    // 捲動位置（Rust 可以用來直接捲到某一段，例如快捷鍵登記失敗時）
+    in-out property <length> scroll-y <=> sv.content-y;
+
+    // 捲軸等內建元件跟著 Haze 的深淺色走，不是跟著系統
+    property <bool> dark-mode: Theme.dark;
+    init => { Palette.color-scheme = root.dark-mode ? ColorScheme.dark : ColorScheme.light; }
+    changed dark-mode => { Palette.color-scheme = root.dark-mode ? ColorScheme.dark : ColorScheme.light; }
+
+    // ── 內容 ──
+    sv := ScrollView {
+        x: 0;
+        y: root.title-height;
+        width: root.width;
+        height: root.height - root.title-height;
+        content-height: content.preferred-height;
+
+        content := VerticalLayout {
+            width: sv.visible-width;
+            padding-left: max(24px, (sv.visible-width - 560px) / 2);
+            padding-right: self.padding-left;
+            padding-top: 4px;
+            padding-bottom: 32px;
+            spacing: 8px;
+
+            // ── 上鎖 ──
+            FormSectionTitle { text: "上鎖"; }
+            FormGroup {
+                // 遮罩樣式：兩張預覽，點了就選
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 14px;
+                    Text {
+                        text: "遮罩樣式";
+                        font-size: Theme.font-body;
+                        color: Theme.label;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 28px;
+                        VeilTile {
+                            frosted: true;
+                            label: "霧化";
+                            selected: root.veil-style == 0;
+                            tint: Theme.dark ? root.frost-dark : root.frost-light;
+                            picked => { root.veil-style = 0; root.veil-picked(0); }
+                        }
+                        VeilTile {
+                            frosted: false;
+                            label: "純色";
+                            selected: root.veil-style == 1;
+                            tint: Theme.dark ? root.solid-dark : root.solid-light;
+                            picked => { root.veil-style = 1; root.veil-picked(1); }
+                        }
+                    }
+                    FormFootnote {
+                        horizontal-alignment: center;
+                        text: root.veil-style == 0
+                            ? "把上鎖那一刻的畫面糊掉，再蓋一層半透明色。看得出輪廓，看不出內容。"
+                            : "整塊換成不透明的純色，什麼都看不到。";
+                    }
+                }
+                FormSeparator { }
+                FormRow {
+                    title: "聲音";
+                    Segmented {
+                        items: ["不處理", "靜音"];
+                        segment-width: 72px;
+                        selected <=> root.audio;
+                        picked(i) => { root.audio-picked(i); }
+                    }
+                }
+                Rectangle {
+                    height: audio-note.preferred-height + 12px;
+                    audio-note := FormFootnote {
+                        x: 16px;
+                        y: 0;
+                        width: parent.width - 32px;
+                        text: "選「靜音」時，安靜的是整個程式，不是只有那個視窗。例如鎖住一個 Chrome 視窗，所有 Chrome 視窗都會沒有聲音，等最後一個被鎖的 Chrome 視窗解鎖後才恢復。";
+                    }
+                }
+            }
+
+            Rectangle { height: 4px; }
+            FormSectionTitle { text: "標題顯示"; }
+            FormGroup {
+                ChoiceRow {
+                    title: "程式名稱";
+                    detail: "只顯示程式名稱和圖示，例如「Google Chrome」，看不出你在做什麼。";
+                    selected: root.title-mode == 0;
+                    picked => { root.title-mode = 0; root.title-picked(0); }
+                }
+                FormSeparator { }
+                ChoiceRow {
+                    title: "原始標題";
+                    detail: "顯示上鎖那一刻的視窗標題，之後不會更新。標題常常就有機密，例如信件主旨。";
+                    selected: root.title-mode == 1;
+                    picked => { root.title-mode = 1; root.title-picked(1); }
+                }
+                FormSeparator { }
+                ChoiceRow {
+                    title: "已鎖定";
+                    detail: "一律顯示「已鎖定」，連在用哪個程式都不透露。";
+                    selected: root.title-mode == 2;
+                    picked => { root.title-mode = 2; root.title-picked(2); }
+                }
+            }
+            FormFootnote { text: "標題會出現在替身視窗、工作列和 Alt+Tab。"; }
+
+            Rectangle { height: 4px; }
+            FormSectionTitle { text: "遮罩顏色"; }
+            FormGroup {
+                ColorRow {
+                    title: "淺色模式・純色";
+                    swatch: root.solid-light;
+                    hex <=> root.hex-solid-light;
+                    error: root.err-solid-light;
+                    edited(t) => { root.color-edited(0, t); }
+                }
+                FormSeparator { }
+                ColorRow {
+                    title: "淺色模式・霧化疊色";
+                    swatch: root.frost-light;
+                    hex <=> root.hex-frost-light;
+                    error: root.err-frost-light;
+                    edited(t) => { root.color-edited(1, t); }
+                }
+                FormSeparator { }
+                ColorRow {
+                    title: "深色模式・純色";
+                    swatch: root.solid-dark;
+                    hex <=> root.hex-solid-dark;
+                    error: root.err-solid-dark;
+                    edited(t) => { root.color-edited(2, t); }
+                }
+                FormSeparator { }
+                ColorRow {
+                    title: "深色模式・霧化疊色";
+                    swatch: root.frost-dark;
+                    hex <=> root.hex-frost-dark;
+                    error: root.err-frost-dark;
+                    edited(t) => { root.color-edited(3, t); }
+                }
+                FormSeparator { }
+                HorizontalLayout {
+                    padding: 8px;
+                    padding-right: 10px;
+                    alignment: end;
+                    PushButton {
+                        text: "回復預設顏色";
+                        kind: "plain";
+                        enabled: !root.colors-default;
+                        clicked => { root.reset-colors(); }
+                    }
+                }
+            }
+            FormFootnote {
+                text: "遮罩會跟著 Windows 的淺色、深色模式換色。色碼格式是 #RRGGBB；霧化疊色多兩碼透明度，例如 #FFFFFF8C（00 全透明、FF 不透明）。";
+            }
+
+            Rectangle { height: 4px; }
+            FormSectionTitle { text: "快捷鍵"; }
+            FormGroup {
+                HotkeyRow {
+                    title: "上鎖目前的視窗";
+                    keys: root.lock-keys;
+                    recording: root.recording == 1;
+                    live-keys: root.live-keys;
+                    error: root.lock-error;
+                    clicked => { root.record-clicked(1); }
+                }
+                FormSeparator { }
+                HotkeyRow {
+                    title: "全部解鎖";
+                    keys: root.unlock-keys;
+                    recording: root.recording == 2;
+                    live-keys: root.live-keys;
+                    error: root.unlock-error;
+                    clicked => { root.record-clicked(2); }
+                }
+            }
+            FormFootnote { text: "點一下再按新的組合鍵，按 Esc 取消。要搭配 Ctrl、Alt 或 Win 其中一個。"; }
+
+            Rectangle { height: 4px; }
+            FormSectionTitle { text: "一般"; }
+            FormGroup {
+                FormRow {
+                    title: "開機時自動啟動";
+                    detail: "Haze 平常待在右下角的系統匣，需要時按快捷鍵就能上鎖。";
+                    Toggle {
+                        checked <=> root.autostart;
+                        toggled(on) => { root.autostart-toggled(on); }
+                    }
+                }
+                FormSeparator { }
+                FormRow {
+                    title: "主密碼";
+                    detail: "變更前要先驗證身分。";
+                    PushButton {
+                        text: "變更主密碼…";
+                        clicked => { root.change-password(); }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── 標題區：不畫成獨立的一條（ADR-0009），內容捲上來時才浮出一條細線 ──
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.title-height;
+        background: Theme.background;
+
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.separator;
+            opacity: sv.content-y < 0 ? 0.6 : 0;
+            animate opacity { duration: 160ms; }
+        }
+        Text {
+            x: max(24px, (root.width - 560px) / 2);
+            y: (parent.height - self.height) / 2;
+            text: "設定";
+            font-size: Theme.font-title;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            color: Theme.label;
+        }
+        controls := WindowControls {
+            x: root.width - self.preferred-width - 8px;
+            y: (parent.height - self.preferred-height) / 2;
+            width: self.preferred-width;
+            height: self.preferred-height;
+            maximized: root.is-maximized;
+            show-min-max: true;
+            minimize => { root.minimize-clicked(); }
+            toggle-maximize => { root.maximize-clicked(); }
+            close => { root.close-clicked(); }
+        }
+    }
 }
