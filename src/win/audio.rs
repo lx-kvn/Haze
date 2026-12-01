@@ -88,6 +88,12 @@ impl AudioGuard {
         let _ = wait.recv_timeout(SYNC_TIMEOUT);
     }
 
+    /// 同 [`release`]，但不等恢復完成。給主執行緒用（例如真視窗自己不見了）：不能卡住畫面。
+    pub fn release_nowait(&self, lock: LockKey) {
+        let (done, _wait) = mpsc::channel();
+        self.send(Msg::Release { lock, done });
+    }
+
     /// 放掉全部的鎖（全部解鎖、結束 Haze）。會等恢復完成（最多約 3 秒）。
     pub fn release_all(&self) {
         let (done, wait) = mpsc::channel();

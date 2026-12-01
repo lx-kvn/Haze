@@ -22,20 +22,23 @@ use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWi
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND,
     EnumWindows, GA_ROOT, GW_OWNER, GetAncestor, GetMessageW, GetWindow, IsWindow, IsWindowVisible, MSG, PM_NOREMOVE,
-    PeekMessageW, PostThreadMessageW, SW_HIDE, SW_SHOWNA, SetTimer, ShowWindowAsync, TranslateMessage,
+    PeekMessageW, PostThreadMessageW, SW_HIDE, SetTimer, ShowWindowAsync, TranslateMessage,
     WINEVENT_OUTOFCONTEXT, WM_APP, WM_QUIT, WM_TIMER, WM_USER,
 };
 use windows::core::BOOL;
 
-use super::{HiddenState, ensure_transparent, make_transparent, undo_transparent};
-use crate::model::Hwnd;
+use super::{HiddenState, ensure_transparent, make_transparent, restore_popup};
+use crate::model::{Hwnd, PopupRecord};
 use crate::win::window_info::{class_name, window_pid};
 
 /// 守衛回報給 app 的事件。回呼在守衛執行緒上執行，app 要自己轉到主執行緒。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuardEvent {
     /// 被守的真視窗被銷毀了（程式自己關掉或結束）。守衛已經自動停止守它。
     TargetDestroyed(Hwnd),
+    /// 守衛替這個視窗藏起來的對話框清單變了（完整清單）。app 要把它寫進鎖定清單的存檔，
+    /// 當機重開才能一起還原（B1）。
+    PopupsChanged { target: Hwnd, popups: Vec<PopupRecord> },
 }
 
 const WM_GUARD_CMD: u32 = WM_APP + 0x48;
@@ -156,6 +159,20 @@ fn emit(ev: GuardEvent) {
             f(ev);
         }
     });
+}
+
+fn to_record(p: &Popup) -> PopupRecord {
+    PopupRecord { hwnd: Hwnd(p.hwnd), state: p.state, was_shown: p.was_shown }
+}
+
+/// 把這個被守視窗目前的對話框清單回報給 app。不能在借著 STATE 的時候呼叫。
+fn emit_popups(target: isize) {
+    let popups = STATE.with(|s| {
+        s.borrow().watched.iter().find(|w| w.hwnd == target).map(|w| w.popups.iter().map(to_record).collect::<Vec<_>>())
+    });
+    if let Some(popups) = popups {
+        emit(GuardEvent::PopupsChanged { target: Hwnd(target), popups });
+    }
 }
 
 fn guard_thread(rx: Receiver<Cmd>, on_event: Box<dyn Fn(GuardEvent) + Send>, ready: Sender<u32>) {
@@ -287,16 +304,7 @@ fn unwatch(target: isize) {
         }
     }
     for p in w.popups {
-        let h = hwnd_of(p.hwnd);
-        if unsafe { !IsWindow(Some(h)).as_bool() } {
-            continue;
-        }
-        undo_transparent(h, &p.state);
-        if p.was_shown {
-            unsafe {
-                let _ = ShowWindowAsync(h, SW_SHOWNA);
-            }
-        }
+        restore_popup(&to_record(&p));
     }
 }
 
@@ -325,20 +333,26 @@ fn hide_new_popup(h: HWND, visible: bool) {
         }
     }
     let Some(owner) = watched_owner(h) else { return };
-    STATE.with(|s| {
+    let changed = STATE.with(|s| {
         let mut s = s.borrow_mut();
         if let Some(w) = s.watched.iter_mut().find(|w| w.hwnd == owner) {
             if let Some(p) = w.popups.iter_mut().find(|p| p.hwnd == h.0 as isize) {
+                let before = p.was_shown;
                 p.was_shown |= visible;
-            } else {
-                w.popups.push(Popup {
-                    hwnd: h.0 as isize,
-                    state,
-                    was_shown: visible,
-                });
+                return p.was_shown != before;
             }
+            w.popups.push(Popup {
+                hwnd: h.0 as isize,
+                state,
+                was_shown: visible,
+            });
+            return true;
         }
+        false
     });
+    if changed {
+        emit_popups(owner);
+    }
 }
 
 /// 這些類別不是對話框，不去碰：提示框、選單、輸入法視窗。
@@ -399,9 +413,10 @@ fn owned_visible_popups(pid: u32, target: isize) -> Vec<HWND> {
 enum Action {
     None,
     RehideTarget(HWND),
-    RehidePopup(HWND, HiddenState),
+    RehidePopup(HWND, HiddenState, isize, bool),
     NewPopup(HWND, bool),
     TargetDestroyed(isize),
+    PopupGone(isize),
 }
 
 /// WINEVENT_OUTOFCONTEXT：在守衛執行緒的訊息迴圈裡被呼叫。
@@ -437,7 +452,11 @@ unsafe extern "system" fn win_event(
                 return Action::TargetDestroyed(key);
             }
             for w in s.watched.iter_mut() {
+                let before = w.popups.len();
                 w.popups.retain(|p| p.hwnd != key);
+                if w.popups.len() != before {
+                    return Action::PopupGone(w.hwnd);
+                }
             }
             return Action::None;
         }
@@ -453,8 +472,9 @@ unsafe extern "system" fn win_event(
                 if event == EVENT_OBJECT_CREATE {
                     return Action::None;
                 }
+                let first = !p.was_shown;
                 p.was_shown = true;
-                return Action::RehidePopup(hwnd, p.state);
+                return Action::RehidePopup(hwnd, p.state, w.hwnd, first);
             }
         }
         Action::NewPopup(hwnd, event != EVENT_OBJECT_CREATE)
@@ -467,11 +487,15 @@ unsafe extern "system" fn win_event(
                 rehide(h, None);
             }
         }
-        Action::RehidePopup(h, state) => {
+        Action::RehidePopup(h, state, owner, first_shown) => {
             if unsafe { IsWindowVisible(h).as_bool() } {
                 rehide(h, Some(&state));
             }
+            if first_shown {
+                emit_popups(owner);
+            }
         }
+        Action::PopupGone(owner) => emit_popups(owner),
         Action::NewPopup(h, from_show) => {
             if !is_top_level(h) || is_ignored_popup_class(&class_name(h)) || watched_owner(h).is_none() {
                 return;
@@ -511,6 +535,7 @@ fn sweep() {
                         w.popups.retain(|x| x.hwnd != p);
                     }
                 });
+                emit_popups(target);
             } else if unsafe { IsWindowVisible(ph).as_bool() } {
                 rehide(ph, Some(&state));
             }

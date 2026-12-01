@@ -7,21 +7,22 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::logic::credential::CredentialStore;
-use crate::logic::registry::{LockEntry, LockId, LockRegistry};
+use crate::logic::registry::LockId;
 use crate::logic::settings::Settings;
 use crate::logic::throttle::{FailureOutcome, Throttle};
 use crate::logic::{blur, paths, profile};
-use crate::model::{AudioPolicy, ColorScheme, Hwnd, RgbaImage, TitleDisclosure, VeilStyle};
+use crate::model::{ColorScheme, Hwnd, RgbaImage, TitleDisclosure, VeilStyle};
 use crate::ui::settings::{SettingsHooks, SettingsWindow};
 use crate::ui::standin::{CardPurpose, StandIn, StandInAction, StandInParams};
 use crate::ui::unlock::{Card, UnlockAction, UnlockParams, UnlockPurpose, UnlockWindow};
 use crate::ui::{onboarding, settings as settings_ui, toast, tray_menu};
-use crate::win::audio::{self, AudioGuard};
+use crate::win::audio::AudioGuard;
 use crate::win::hello::{self, HelloAvailability, HelloResult};
-use crate::win::stealth::{self, GuardEvent, HiddenState, StealthGuard};
+use crate::win::lock::{self, GuardOutcome, LockError, Locks};
+use crate::win::stealth::{self, GuardEvent, StealthGuard};
 use crate::win::system::{self, SystemEvent, SystemHost};
 use crate::win::window_info::{self, NotLockable};
 use crate::win::account::{self, AccountResult};
@@ -62,7 +63,7 @@ pub fn run() {
         let _ = windows::Win32::UI::Input::Ime::ImmDisableIME(windows::Win32::System::Threading::GetCurrentThreadId());
     }
 
-    recover_after_crash();
+    lock::recover_after_crash(&paths::registry_file());
 
     let settings = Settings::load(&paths::settings_file());
     let credentials = CredentialStore::load(&paths::credential_file());
@@ -72,13 +73,13 @@ pub fn run() {
     toast::set_scheme(scheme);
 
     let host = Arc::new(SystemHost::start(|ev| post(move |app| app.on_system(ev))));
-    let guard = StealthGuard::start(|ev| post(move |app| app.on_guard(ev)));
-    let audio = AudioGuard::start(|mutes| {
+    let guard = Arc::new(StealthGuard::start(|ev| post(move |app| app.on_guard(ev))));
+    let audio = Arc::new(AudioGuard::start(|mutes| {
         post(move |app| {
             app.registry.set_mutes(mutes);
             app.save_registry();
         })
-    });
+    }));
 
     // Windows Hello 可用性查一次要上百 ms，放背景
     std::thread::spawn(|| {
@@ -90,15 +91,13 @@ pub fn run() {
         settings,
         credentials,
         throttle,
-        registry: LockRegistry::new(),
+        registry: Locks::new(guard, audio, paths::registry_file()),
         stand_ins: HashMap::new(),
         unlock_window: None,
         settings_window: None,
         onboarding: None,
         after_reset: None,
         host,
-        guard,
-        audio,
         scheme,
         reduce_motion,
         hello_available: false,
@@ -114,39 +113,6 @@ pub fn run() {
 
     // 收尾：先丟掉 App（AudioGuard drop 時會恢復聲音、SystemHost drop 時拿掉小圖示）
     APP.with(|cell| cell.borrow_mut().take());
-}
-
-/// 當機或被強制關掉後重開：只還原、不重新上鎖（ADR-0012）。
-fn recover_after_crash() {
-    let path = paths::registry_file();
-    let Some(persisted) = LockRegistry::load_persisted(&path) else {
-        LockRegistry::clear_file(&path);
-        return;
-    };
-    for e in &persisted.entries {
-        if !same_window(e) {
-            continue;
-        }
-        let state = HiddenState {
-            original_ex_style: e.original_ex_style,
-            original_layered: e.original_layered,
-            original_alpha: e.original_alpha,
-        };
-        stealth::restore(e.target, &state, e.placement, false);
-    }
-    audio::recover(&persisted.mutes);
-    LockRegistry::clear_file(&path);
-}
-
-/// 視窗代碼還屬於上鎖時那個程式（pid + 啟動時間 + 執行檔都對得上）。
-fn same_window(e: &LockEntry) -> bool {
-    if !window_info::is_window_alive(e.target) {
-        return false;
-    }
-    let Some(info) = window_info::info(e.target) else { return false };
-    info.pid == e.pid
-        && info.process_start_time == e.process_start_time
-        && info.exe_path.eq_ignore_ascii_case(&e.exe_path)
 }
 
 /// 獨立解鎖視窗和它的用途。
@@ -184,7 +150,9 @@ struct App {
     settings: Settings,
     credentials: CredentialStore,
     throttle: Throttle,
-    registry: LockRegistry,
+    /// 鎖定清單＋守衛＋聲音：一次上鎖的一生都在 `win::lock`（review C2）。
+    /// 欄位名沿用 `registry`，讓 C1 動的區段（`self.registry.len()` 等）不用跟著改。
+    registry: Locks,
     stand_ins: HashMap<LockId, StandIn>,
     unlock_window: Option<OpenUnlock>,
     settings_window: Option<SettingsWindow>,
@@ -192,8 +160,6 @@ struct App {
     /// 開著的是重設密碼視窗時，設好之後要做的事
     after_reset: Option<AfterReset>,
     host: Arc<SystemHost>,
-    guard: StealthGuard,
-    audio: AudioGuard,
     scheme: ColorScheme,
     reduce_motion: bool,
     hello_available: bool,
@@ -336,67 +302,46 @@ impl App {
             None
         };
 
-        let hidden = match stealth::hide(info.hwnd) {
-            Ok(h) => h,
-            Err(_) => {
-                toast::show("這個視窗鎖不起來", self.reduce_motion);
-                return;
-            }
-        };
-        self.guard.watch(info.hwnd, info.pid);
-
-        let (title, icon) = match profile.title {
-            TitleDisclosure::AppName => (appinfo::display_name(&info.exe_path), appinfo::icon(&info.exe_path, 32)),
-            TitleDisclosure::OriginalTitle => (info.title.clone(), appinfo::window_icon(info.hwnd, 32)),
-            TitleDisclosure::Locked => ("已鎖定".to_string(), Some(system::tray_icon_image(32, false))),
-        };
-
-        let id = self.registry.next_id();
-        let params = StandInParams {
-            title,
-            icon,
-            frost,
-            style: profile.veil,
-            colors: self.settings.colors,
-            scheme: self.scheme,
-            reduce_motion: self.reduce_motion,
-            placement: info.placement,
-            hello_available: self.hello_available,
-        };
-        let stand_in = match StandIn::create(params, move |action| with_app(move |app| app.on_stand_in(id, action))) {
-            Ok(s) => s,
-            Err(e) => {
-                // 替身開不起來就馬上把真視窗放回去，不能讓它一直藏著
-                eprintln!("Haze：替身建立失敗：{e}");
-                self.guard.unwatch(info.hwnd);
-                stealth::restore(info.hwnd, &hidden, info.placement, true);
-                toast::show("這個視窗鎖不起來", self.reduce_motion);
-                return;
-            }
-        };
-
-        if profile.audio == AudioPolicy::Mute {
-            self.audio.mute(id, info.pid, &info.exe_path);
-        }
-
-        self.registry.insert(LockEntry {
-            id,
-            target: info.hwnd,
-            stand_in: stand_in.hwnd(),
-            pid: info.pid,
-            process_start_time: info.process_start_time,
-            exe_path: info.exe_path.clone(),
-            profile,
-            placement: info.placement,
-            original_ex_style: hidden.original_ex_style,
-            original_alpha: hidden.original_alpha,
-            original_layered: hidden.original_layered,
+        // 藏起 → 守 → 開替身 → 靜音 → 記進清單，整串在 win::lock；替身是 Slint 視窗，只能在這裡建
+        let mut created: Option<StandIn> = None;
+        let result: Result<LockId, LockError<String>> = self.registry.lock(&info, profile, |id| {
+            let (title, icon) = match profile.title {
+                TitleDisclosure::AppName => (appinfo::display_name(&info.exe_path), appinfo::icon(&info.exe_path, 32)),
+                TitleDisclosure::OriginalTitle => (info.title.clone(), appinfo::window_icon(info.hwnd, 32)),
+                TitleDisclosure::Locked => ("已鎖定".to_string(), Some(system::tray_icon_image(32, false))),
+            };
+            let params = StandInParams {
+                title,
+                icon,
+                frost,
+                style: profile.veil,
+                colors: self.settings.colors,
+                scheme: self.scheme,
+                reduce_motion: self.reduce_motion,
+                placement: info.placement,
+                hello_available: self.hello_available,
+            };
+            let stand_in = StandIn::create(params, move |action| with_app(move |app| app.on_stand_in(id, action)))
+                .map_err(|e| e.to_string())?;
+            let hwnd = stand_in.hwnd();
+            created = Some(stand_in);
+            Ok(hwnd)
         });
-        self.stand_ins.insert(id, stand_in);
-        // 診斷（2026-12-01 實測有視窗解鎖後變小，還沒重現）：只記數字，不記標題
-        eprintln!("Haze：上鎖 {:?}：真視窗 {:?}", id, info.placement);
-        self.save_registry();
-        self.update_tray_tooltip();
+        match result {
+            Ok(id) => {
+                if let Some(s) = created {
+                    self.stand_ins.insert(id, s);
+                }
+                self.save_registry();
+                self.update_tray_tooltip();
+            }
+            Err(LockError::CannotHide) => toast::show("這個視窗鎖不起來", self.reduce_motion),
+            Err(LockError::StandIn(e)) => {
+                // 真視窗已經放回去了
+                eprintln!("Haze：替身建立失敗：{e}");
+                toast::show("這個視窗鎖不起來", self.reduce_motion);
+            }
+        }
     }
 
     // ───────────────────────── 替身 ─────────────────────────
@@ -583,24 +528,22 @@ impl App {
     // ───────────────────────── 解鎖 ─────────────────────────
 
     /// 解開一個鎖：放回真視窗（用替身最後的位置大小）→ 恢復聲音 → 替身淡出。
+    /// 等守衛、等聲音都在背景做（`win::lock`），不卡主執行緒；做完回到 [`App::finish_unlock`]。
+    /// 替身在放回完成前一直留著，內容沒有露出的空檔。
     fn unlock(&mut self, id: LockId, close_target: bool) {
-        let Some(entry) = self.registry.remove(id) else { return };
-        let stand_in = self.stand_ins.remove(&id);
-        let placement = stand_in.as_ref().map(|s| s.placement()).unwrap_or(entry.placement);
-        eprintln!("Haze：解鎖 {:?}：清單裡 {:?}，替身最後 {:?}", id, entry.placement, placement);
+        let placement = self.stand_ins.get(&id).map(|s| s.placement());
+        let Some(placement) = placement.or_else(|| self.registry.get(id).map(|e| e.placement)) else { return };
+        self.registry.unlock(id, placement, !close_target, move || {
+            post(move |app| app.finish_unlock(id, close_target))
+        });
+    }
 
-        self.guard.unwatch(entry.target);
-        let state = HiddenState {
-            original_ex_style: entry.original_ex_style,
-            original_layered: entry.original_layered,
-            original_alpha: entry.original_alpha,
-        };
-        stealth::restore(entry.target, &state, placement, !close_target);
-        self.audio.release(id);
-        if let Some(s) = stand_in {
+    fn finish_unlock(&mut self, id: LockId, close_target: bool) {
+        let entry = self.registry.finish_unlock(id);
+        if let Some(s) = self.stand_ins.remove(&id) {
             s.close();
         }
-        if close_target {
+        if let (true, Some(entry)) = (close_target, entry) {
             // 解鎖之後再請真視窗自己關，「要不要儲存？」才會正常出現（ADR-0008）
             stealth::request_close(entry.target);
         }
@@ -615,17 +558,20 @@ impl App {
         }
     }
 
-    /// 真視窗自己不見了（程式關掉或當掉）：替身跟著關、放掉靜音、從清單移除（ADR-0008）。
+    /// 守衛回報：真視窗自己不見了（程式關掉或當掉）→ 替身跟著關、放掉靜音、從清單移除（ADR-0008）；
+    /// 守衛藏起來的對話框有變 → 記進清單存檔（B1）。
     fn on_guard(&mut self, ev: GuardEvent) {
-        let GuardEvent::TargetDestroyed(hwnd) = ev;
-        let Some(id) = self.registry.by_target(hwnd).map(|e| e.id) else { return };
-        self.registry.remove(id);
-        self.audio.release(id);
-        if let Some(s) = self.stand_ins.remove(&id) {
-            s.close();
+        match self.registry.on_guard(ev) {
+            GuardOutcome::Ignored => {}
+            GuardOutcome::PopupsUpdated => self.save_registry(),
+            GuardOutcome::TargetGone(id) => {
+                if let Some(s) = self.stand_ins.remove(&id) {
+                    s.close();
+                }
+                self.save_registry();
+                self.update_tray_tooltip();
+            }
         }
-        self.save_registry();
-        self.update_tray_tooltip();
     }
 
     // ───────────────────────── 獨立解鎖視窗 ─────────────────────────
@@ -700,9 +646,16 @@ impl App {
 
     fn quit(&mut self) {
         tray_menu::close();
-        self.audio.release_all();
-        self.registry.set_mutes(Vec::new());
-        LockRegistry::clear_file(&paths::registry_file());
+        self.quit_when_unlocked(Instant::now() + Duration::from_secs(10));
+    }
+
+    /// 背景還在放回視窗時先等它們做完，再恢復聲音、清存檔、結束。等太久（`deadline`）就不等了。
+    fn quit_when_unlocked(&mut self, deadline: Instant) {
+        if self.registry.unlocking_count() > 0 && Instant::now() < deadline {
+            slint::Timer::single_shot(Duration::from_millis(50), move || with_app(move |app| app.quit_when_unlocked(deadline)));
+            return;
+        }
+        self.registry.shutdown();
         // 等淡出動畫播完再結束事件迴圈
         slint::Timer::single_shot(Duration::from_millis(400), || {
             let _ = slint::quit_event_loop();
@@ -824,14 +777,11 @@ impl App {
         // 補上替身的視窗代碼（替身在事件迴圈下一輪才真的建立）
         let ids: Vec<LockId> = self.registry.iter().map(|e| e.id).collect();
         for id in ids {
-            let h = self.stand_ins.get(&id).and_then(|s| s.hwnd());
-            if let Some(e) = self.registry.get_mut(id) {
-                if h.is_some() {
-                    e.stand_in = h;
-                }
+            if let Some(h) = self.stand_ins.get(&id).and_then(|s| s.hwnd()) {
+                self.registry.set_stand_in(id, h);
             }
         }
-        if let Err(e) = self.registry.save(&paths::registry_file()) {
+        if let Err(e) = self.registry.save() {
             eprintln!("Haze：鎖定清單存檔失敗：{e}");
         }
     }

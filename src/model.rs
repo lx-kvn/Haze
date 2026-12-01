@@ -155,3 +155,24 @@ pub struct MutedProcess {
     pub exe_path: String,
     pub originally_muted: bool,
 }
+
+/// 上鎖前的延伸樣式與透明度，解鎖（或當機還原）時要放回去（ADR-0002、0012）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct HiddenState {
+    pub original_ex_style: u32,
+    pub original_layered: bool,
+    /// 原本就有 WS_EX_LAYERED 且是用透明度（LWA_ALPHA）時的值。
+    /// 原本就是 layered 但讀不到透明度（用 UpdateLayeredWindow 畫的）或有用顏色鍵時是 None，
+    /// 這種視窗 Haze 不改它的透明度，免得把它的繪圖方式弄壞，只靠藏起來 + 守衛。
+    pub original_alpha: Option<u8>,
+}
+
+/// 守衛替被鎖視窗藏起來的對話框（ADR-0002 最後一點）。要進存檔，當機重開時才能一起還原（B1）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PopupRecord {
+    pub hwnd: Hwnd,
+    pub state: HiddenState,
+    /// 守衛是在它「看得見」的時候藏起來的，放回時要顯示回來。
+    /// 只是建立時先設透明、還沒顯示過的（例如提示框）就只還原透明度。
+    pub was_shown: bool,
+}
