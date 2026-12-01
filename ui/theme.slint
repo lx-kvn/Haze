@@ -37,9 +37,6 @@ export global Theme {
     out property <duration> fade: 200ms;
 
     // ── 周邊畫面（系統匣選單、設定頁、第一次設定）加的數值 ──
-    // 按下主要按鈕時的底色、主要按鈕上的字
-    out property <color> accent-pressed: dark ? #0A6FD6 : #0062CC;
-    out property <color> on-accent: #FFFFFF;
     // 分組清單（像 macOS 系統設定）的卡片圓角、列高
     out property <length> radius-group: 10px;
     out property <length> row-height: 44px;
@@ -47,6 +44,36 @@ export global Theme {
     out property <length> font-large-title: 26px;
     // 救援碼這類要一個字一個字抄的內容用等寬字
     out property <string> font-mono: "Cascadia Mono";
-    // 臨界阻尼彈簧的近似曲線用的時間（Slint 沒有彈簧，用 cubic-bezier(0.22, 1, 0.36, 1) 近似）
-    out property <duration> spring: reduce-motion ? 0ms : 420ms;
+    // （accent-pressed、on-accent、spring 在下面核心畫面那段，兩邊共用）
+
+    // ── 以下由 ui/chrome、standin、unlock、toast 加入（只加不改） ──
+    // 自繪外框（ADR-0009）：WindowControls 的幾何。src/ui/chrome.rs 的 hit test 用同一組數字，改了要一起改。
+    // 放法：WindowControls { x: parent.width - self.width - Theme.chrome-inset; y: (Theme.title-height - Theme.chrome-button-size) / 2; }
+    out property <length> chrome-button-size: 30px;
+    out property <length> chrome-button-gap: 6px;
+    out property <length> chrome-inset: 8px;
+    out property <length> chrome-icon-size: 10px;
+    out property <color> chrome-hover: dark ? #FFFFFF1F : #0000000F;
+    out property <color> chrome-pressed: dark ? #FFFFFF38 : #00000024;
+    out property <color> chrome-close-pressed: dark ? #D9382F : #D42F26;
+
+    // 解鎖卡片、輸入框
+    out property <length> card-width: 320px;
+    out property <length> field-height: 36px;
+    out property <color> field-fill: dark ? #7676803D : #7676801F;
+    out property <color> focus-ring: dark ? #0A84FF80 : #007AFF59;
+    out property <color> error-ring: dark ? #FF453A99 : #FF3B3080;
+    out property <color> on-accent: #FFFFFF;
+    out property <color> accent-pressed: dark ? #0A6FD6 : #0062CC;
+    // 卡片浮出時壓暗遮罩（Dim to focus）
+    out property <color> scrim: dark ? #00000052 : #0000001A;
+    out property <length> font-subhead: 13px;
+    // 字距跟字級走：大字收緊、小字放鬆（apple-design §15）
+    out property <length> tracking-title: -0.3px;
+    out property <length> tracking-caption: 0.2px;
+
+    // 按下／放開的回饋，和近似「臨界阻尼彈簧」的時間（曲線用 cubic-bezier(0.22, 1, 0.36, 1)）
+    out property <duration> press: reduce-motion ? 0ms : 90ms;
+    out property <duration> release: reduce-motion ? 120ms : 220ms;
+    out property <duration> spring: reduce-motion ? 150ms : 420ms;
 }

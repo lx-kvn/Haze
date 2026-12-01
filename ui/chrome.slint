@@ -1,11 +1,144 @@
 import { Theme } from "theme.slint";
 
-// 自繪外框右上角的按鈕（ADR-0009）。介面（屬性、回呼）是約定，其他畫面會直接用，不要改名。
-// 外觀由 ui/chrome 負責的模組改寫。
+// 自繪外框右上角的按鈕（ADR-0009），外觀照實驗 04 被認可的樣子。
+//
+// - 按下（pointer-down）就有回饋：底色加深、縮到 0.93；放開才觸發；按下後拖出按鈕，高亮立刻消失，放開不觸發。
+// - 曲線 cubic-bezier(0.22, 1, 0.36, 1)：近似不彈跳的臨界阻尼彈簧。Slint 的屬性動畫從畫面上的值重新出發，可以中途打斷。
+// - CPU 繪圖不支援 transform-scale，「縮小」是直接改底板與圖示的寬高、保持置中。
+component ChromeButton {
+    in property <bool> danger;
+    in property <bool> window-active: true;
+    // Snap Layouts：最大化鈕的滑鼠事件走非客戶區（HTMAXBUTTON），由 Rust 把狀態塞進來。
+    in property <bool> ext-hover;
+    in property <bool> ext-pressed;
+    in property <string> icon;
+    in property <string> accessible-name;
+    callback clicked();
+
+    out property <bool> hovered: ta.has-hover || root.ext-hover;
+    out property <bool> down: (ta.pressed && ta.has-hover) || root.ext-pressed;
+
+    property <color> hover-bg: root.danger ? Theme.destructive : Theme.chrome-hover;
+    // 閒置色 = 滑過色的透明版，從透明漸變到紅色時中間才不會發灰。
+    property <color> idle-bg: root.hover-bg.with-alpha(0);
+    property <color> down-bg: root.danger ? Theme.chrome-close-pressed : Theme.chrome-pressed;
+    property <color> fg: (root.danger && (root.hovered || root.down)) ? #FFFFFF : Theme.label;
+
+    property <float> s: root.down ? 0.93 : 1.0;
+    animate s {
+        duration: root.down ? Theme.press : Theme.release;
+        easing: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    width: Theme.chrome-button-size;
+    height: Theme.chrome-button-size;
+    accessible-role: button;
+    accessible-label: root.accessible-name;
+    accessible-action-default => { root.clicked(); }
+
+    Rectangle {
+        width: root.width * root.s;
+        height: root.height * root.s;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: Theme.radius-control * root.s;
+        background: root.down ? root.down-bg : (root.hovered ? root.hover-bg : root.idle-bg);
+        animate background {
+            duration: root.down ? 60ms : 160ms;
+            easing: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+    }
+
+    Path {
+        width: Theme.chrome-icon-size * root.s;
+        height: Theme.chrome-icon-size * root.s;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        commands: root.icon;
+        fill: transparent;
+        stroke: root.fg;
+        stroke-width: 1.1px;
+        opacity: (root.window-active || root.hovered) ? 0.9 : 0.4;
+        animate stroke {
+            duration: 160ms;
+            easing: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        animate opacity {
+            duration: 200ms;
+            easing: ease-out;
+        }
+    }
+
+    ta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// 介面（屬性、回呼）是約定，其他畫面會直接用，不要改名。
+//
+// 放法（hit test 在 src/ui/chrome.rs，用 Theme 裡同一組數字算按鈕位置）：
+//     WindowControls {
+//         x: parent.width - self.width - Theme.chrome-inset;
+//         y: (Theme.title-height - Theme.chrome-button-size) / 2;
+//     }
+// window-active、max-hover、max-pressed 是後加的選用屬性：用 chrome::install_with_events 時，
+// Rust 會收到視窗啟用狀態和 Snap Layouts 最大化鈕的滑過／按下，接到這裡就有回饋。
 export component WindowControls inherits HorizontalLayout {
     in property <bool> maximized: false;
     in property <bool> show-min-max: true;   // false = 只有關閉鈕
+    in property <bool> window-active: true;
+    in property <bool> max-hover: false;
+    in property <bool> max-pressed: false;
     callback minimize();
     callback toggle-maximize();
     callback close();
+
+    // 沒放在版面裡時預設會撐滿父元素，這裡固定成按鈕本身的寬高
+    width: self.preferred-width;
+    height: Theme.chrome-button-size;
+    spacing: Theme.chrome-button-gap;
+    alignment: end;
+
+    if root.show-min-max: ChromeButton {
+        window-active: root.window-active;
+        accessible-name: "最小化";
+        icon: "M 1 5.5 L 9 5.5";
+        clicked => {
+            root.minimize();
+        }
+    }
+    if root.show-min-max: ChromeButton {
+        window-active: root.window-active;
+        ext-hover: root.max-hover;
+        ext-pressed: root.max-pressed;
+        accessible-name: root.maximized ? "還原" : "最大化";
+        icon: root.maximized
+            // 還原：前面一個方塊 + 後面露出的一角
+            ? "M 2.6 3 L 6.4 3 Q 7.5 3 7.5 4.1 L 7.5 7.9 Q 7.5 9 6.4 9 L 2.6 9 Q 1.5 9 1.5 7.9 L 1.5 4.1 Q 1.5 3 2.6 3 Z M 3.5 1 L 7.4 1 Q 9 1 9 2.6 L 9 6.5"
+            // 最大化：圓角方塊
+            : "M 2.8 1.5 L 7.2 1.5 Q 8.5 1.5 8.5 2.8 L 8.5 7.2 Q 8.5 8.5 7.2 8.5 L 2.8 8.5 Q 1.5 8.5 1.5 7.2 L 1.5 2.8 Q 1.5 1.5 2.8 1.5 Z";
+        clicked => {
+            root.toggle-maximize();
+        }
+    }
+    ChromeButton {
+        danger: true;
+        window-active: root.window-active;
+        accessible-name: "關閉";
+        icon: "M 1.8 1.8 L 8.2 8.2 M 8.2 1.8 L 1.8 8.2";
+        clicked => {
+            root.close();
+        }
+    }
+}
+
+// 最小化再叫回來（或視窗剛變成分層視窗）時，Windows 會丟掉視窗畫面，但 Slint 的 CPU 繪圖只重畫有變動的區塊。
+// 放一個蓋滿全視窗的 FullRepaint，Rust 切換 tick 就會逼整個畫面重畫一次（實驗 04 發現 2）。
+export component FullRepaint inherits Rectangle {
+    in property <bool> tick;
+    background: root.tick ? #00000001 : #00000000;
 }

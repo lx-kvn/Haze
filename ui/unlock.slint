@@ -1,6 +1,113 @@
 import { Theme } from "theme.slint";
+import { WindowControls, FullRepaint } from "chrome.slint";
+import { UnlockCard } from "unlock-card.slint";
 
-// 佔位：由負責的模組改寫。
+// 獨立解鎖視窗：全部解鎖、結束 Haze、重設主密碼前的驗證。
+// 置中、置頂、不能縮放；標題文字說明這次驗證是要做什麼。右上只有關閉鈕（等於取消），Esc 也是取消。
 export component UnlockWindow inherits Window {
-    background: Theme.background;
+    in property <string> heading;
+    in property <string> message;
+    in property <bool> hello-available;
+    in property <bool> recovery-available;
+    in property <bool> window-active: true;
+    in property <bool> repaint-tick;
+    in property <bool> busy;
+    in property <bool> unlocked;
+    in-out property <int> wait-seconds;
+    in-out property <string> error-text;
+
+    // 視窗要的 client 大小（Rust 用 chrome::center_client 擺）
+    out property <length> want-width: layout.preferred-width;
+    out property <length> want-height: layout.preferred-height;
+
+    callback submit-password(string);
+    callback submit-recovery(string);
+    callback hello-clicked();
+    callback cancel-clicked();
+
+    public function shake-and-clear() {
+        card.shake-and-clear();
+    }
+    public function focus-field() {
+        card.focus-field();
+    }
+
+    title: root.heading;
+    always-on-top: true;
+    default-font-family: Theme.font-family;
+    background: Theme.elevated;
+    preferred-height: layout.preferred-height;
+
+    FocusScope {
+        init => {
+            card.focus-field();
+        }
+        key-pressed(e) => {
+            if (e.text == Key.Escape && !root.busy && !root.unlocked) {
+                root.cancel-clicked();
+                return accept;
+            }
+            return reject;
+        }
+
+        FullRepaint {
+            tick: root.repaint-tick;
+        }
+
+        layout := VerticalLayout {
+            padding-top: Theme.title-height - 8px;
+            padding-left: 30px;
+            padding-right: 30px;
+            padding-bottom: 28px;
+
+            card := UnlockCard {
+                plain: true;
+                heading: root.heading;
+                message: root.message;
+                hello-available: root.hello-available;
+                recovery-available: root.recovery-available;
+                cancel-available: true;
+                busy: root.busy;
+                unlocked: root.unlocked;
+                wait-seconds <=> root.wait-seconds;
+                error-text <=> root.error-text;
+                submit-password(p) => {
+                    root.submit-password(p);
+                }
+                submit-recovery(c) => {
+                    root.submit-recovery(c);
+                }
+                hello => {
+                    root.hello-clicked();
+                }
+                cancel => {
+                    root.cancel-clicked();
+                }
+            }
+        }
+
+        Text {
+            x: 16px;
+            y: (Theme.title-height - self.height) / 2;
+            text: "Haze";
+            font-size: Theme.font-subhead;
+            font-weight: 600;
+            letter-spacing: 0.1px;
+            color: Theme.secondary-label;
+            opacity: root.window-active ? 1 : 0.6;
+            animate opacity { duration: 200ms; easing: ease-out; }
+        }
+
+        WindowControls {
+            x: root.width - self.width - Theme.chrome-inset;
+            y: (Theme.title-height - Theme.chrome-button-size) / 2;
+            show-min-max: false;
+            window-active: root.window-active;
+            close => {
+                if (!root.busy && !root.unlocked) {
+                    root.cancel-clicked();
+                }
+            }
+        }
+    }
 }

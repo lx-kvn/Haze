@@ -12,7 +12,6 @@
 //!   截成 BMP 存到資料夾，然後結束。只拍展示自己的視窗，不會拍到使用者的桌面。
 #![allow(dead_code)] // Slint 產生的其他視窗、model.rs 裡這裡用不到的型別
 
-use haze::ui::*;
 
 use haze::model;
 use haze::ui::onboarding;
