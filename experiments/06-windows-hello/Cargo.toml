@@ -1,0 +1,32 @@
+[package]
+name = "haze-exp06"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+publish = false
+
+[dependencies]
+# 只開需要的功能：winit 視窗 + CPU 繪圖（winit-software），再加上拿 HWND 用的 raw-window-handle-06。
+slint = { version = "1.18", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+    "raw-window-handle-06",
+] }
+raw-window-handle = "0.6"
+windows-future = "0.3"
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Security_Credentials_UI",
+    "Win32_Foundation",
+    "Win32_System_WinRT",
+    "Win32_System_SystemInformation",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

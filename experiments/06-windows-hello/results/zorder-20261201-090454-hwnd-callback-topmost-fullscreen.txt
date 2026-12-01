@@ -1,0 +1,40 @@
+== 按下後約 1.5 秒 ==
+替身 hwnd=0x2A00FBA 範圍=(0,0)-(2560,1440) topmost=True  前景視窗=0x1E42DF2
+z-order 由上到下（只列可見、沒被 cloak 的頂層視窗，到替身為止）：
+  #0   0x00010466 ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=True  owner=0x0 (0,0)-(16,16)
+  #1   0x00010468 ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=True  owner=0x0 (2544,0)-(2560,16)
+  #2   0x0001046A ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=True  owner=0x0 (0,1424)-(16,1440)
+  #3   0x0001046C ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=True  owner=0x0 (2544,1424)-(2560,1440)
+  #4   0x02A00FBA haze-exp06               class=Window Class                         topmost=True  重疊替身=True  owner=0x0 (0,0)-(2560,1440) 標題="記事本（已被 Haze 鎖定）— 實驗 06"  <== 替身
+結論：在替身上面沒找到 Hello 驗證視窗（可能在替身下面、在安全桌面上、或還沒出現）
+  替身下面也沒有。
+按下後多出來的頂層視窗（由上到下；z = 在全部頂層視窗裡的位置，替身的位置另列）：
+  z=13   0x01E42DF2 CredentialUIBroker       class=Credential Dialog Xaml Host              visible=True  cloaked=True  topmost=True  (995,417)-(1565,1024) 標題="Windows 安全性"
+  z=20   0x00C527CA CredentialUIBroker       class=GDI+ Hook Window Class                   visible=False cloaked=False topmost=False (0,0)-(1,1) 標題="GDI+ Window (CredentialUIBroker.exe)"
+  z=21   0x01D80F64 haze-exp06               class=GDI+ Hook Window Class                   visible=False cloaked=False topmost=False (0,0)-(1,1)
+  z=25   0x0A000174 Dock_64                  class=MyDockIconsCwnd                          visible=False cloaked=False topmost=False (0,56)-(2560,1384)
+  z=611  0x027B23D8 CredentialUIBroker       class=AsusIME.DummyUIMessageForwarder          visible=False cloaked=False topmost=True  (8,0)-(162,39) 標題=""
+  z=612  0x00712F5A CredentialUIBroker       class=MSCTFIME UI                              visible=False cloaked=False topmost=True  (0,0)-(0,0) 標題="MSCTFIME UI"
+  z=613  0x00982F80 CredentialUIBroker       class=IME                                      visible=False cloaked=False topmost=True  (0,0)-(0,0) 標題="Default IME"
+  z=618  0x01422278 CredentialUIBroker       class=IME                                      visible=False cloaked=False topmost=False (0,0)-(0,0) 標題="Default IME"
+  z=619  0x00342FA6 haze-exp06               class=IME                                      visible=False cloaked=False topmost=False (0,0)-(0,0)
+  z=622  0x000D303E Dock_64                  class=IME                                      visible=False cloaked=False topmost=False (0,0)-(0,0)
+  替身 z=14
+== 按下後約 4 秒 ==
+替身 hwnd=0x2A00FBA 範圍=(0,0)-(2560,1440) topmost=True  前景視窗=0x2A00FBA
+z-order 由上到下（只列可見、沒被 cloak 的頂層視窗，到替身為止）：
+  #0   0x00010466 ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=True  owner=0x0 (0,0)-(16,16)
+  #1   0x00010468 ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=True  owner=0x0 (2544,0)-(2560,16)
+  #2   0x0001046A ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=True  owner=0x0 (0,1424)-(16,1440)
+  #3   0x0001046C ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=True  owner=0x0 (2544,1424)-(2560,1440)
+  #4   0x02A00FBA haze-exp06               class=Window Class                         topmost=True  重疊替身=True  owner=0x0 (0,0)-(2560,1440) 標題="記事本（已被 Haze 鎖定）— 實驗 06"  <== 替身
+結論：在替身上面沒找到 Hello 驗證視窗（可能在替身下面、在安全桌面上、或還沒出現）
+  替身下面也沒有。
+按下後多出來的頂層視窗（由上到下；z = 在全部頂層視窗裡的位置，替身的位置另列）：
+  z=19   0x00822F74 pwsh                     class=GDI+ Hook Window Class                   visible=False cloaked=False topmost=False (0,0)-(1,1)
+  z=20   0x01D80F64 haze-exp06               class=GDI+ Hook Window Class                   visible=False cloaked=False topmost=False (0,0)-(1,1)
+  z=609  0x007A0FA0 haze-exp06               class=AsusIME.DummyUIMessageForwarder          visible=False cloaked=False topmost=True  (8,0)-(162,39)
+  z=610  0x00133014 haze-exp06               class=AsusIME.DummyUIMessageForwarder          visible=False cloaked=False topmost=True  (8,0)-(162,39)
+  z=615  0x01BB28A0 pwsh                     class=IME                                      visible=False cloaked=False topmost=False (0,0)-(0,0)
+  z=616  0x00342FA6 haze-exp06               class=IME                                      visible=False cloaked=False topmost=False (0,0)-(0,0)
+  替身 z=13

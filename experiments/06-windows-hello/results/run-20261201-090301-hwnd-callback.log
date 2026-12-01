@@ -1,0 +1,5 @@
+替身視窗：hwnd=0x2C2F02 pid=52712 topmost=false
+可用性：這台電腦可以用 Windows Hello（Available）
+自動按下：hwnd-callback
+[2026-12-01 09:03:05.068] 按下：mode=hwnd-callback hwnd=Some("0x2C2F02")
+[2026-12-01 09:03:09.087] 結果：mode=hwnd-callback availability=Available result=Verified verify_ms=3973 total_ms=4016 ui_max_gap_ms=62 完成回呼執行緒=ThreadId(5) 

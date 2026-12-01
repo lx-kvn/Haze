@@ -1,0 +1,5 @@
+可用性：這台電腦可以用 Windows Hello（Available）
+替身視窗：hwnd=0x69718E6 pid=52228 topmost=false
+自動按下：hwnd-callback
+[2026-12-01 09:04:12.894] 按下：mode=hwnd-callback hwnd=Some("0x69718E6")
+[2026-12-01 09:04:19.908] 結果：mode=hwnd-callback availability=Available result=Canceled verify_ms=6973 total_ms=7014 ui_max_gap_ms=80 完成回呼執行緒=ThreadId(5) 

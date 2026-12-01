@@ -1,0 +1,5 @@
+可用性：這台電腦可以用 Windows Hello（Available）
+替身視窗：hwnd=0xD300A pid=26016 topmost=true
+自動按下：hwnd-callback
+[2026-12-01 09:04:42.038] 按下：mode=hwnd-callback hwnd=Some("0xD300A")
+[2026-12-01 09:04:50.931] 結果：mode=hwnd-callback availability=Available result=Verified verify_ms=8850 total_ms=8894 ui_max_gap_ms=131 完成回呼執行緒=ThreadId(5) 

@@ -1,0 +1,8 @@
+pressed_at,mode,topmost,availability,result,verify_ms,total_ms,ui_max_gap_ms,error
+2026-12-01 09:03:05.068,hwnd-callback,false,Available,Verified,3973,4016,62,""
+2026-12-01 09:03:50.141,hwnd-callback,false,Available,Canceled,3094,3132,53,""
+2026-12-01 09:04:12.894,hwnd-callback,false,Available,Canceled,6973,7014,80,""
+2026-12-01 09:04:42.038,hwnd-callback,true,Available,Verified,8850,8894,131,""
+2026-12-01 09:04:58.637,hwnd-callback,true,Available,Verified,3092,3135,68,""
+2026-12-01 09:05:10.024,hwnd-thread,false,Available,Verified,3297,3348,59,""
+2026-12-01 09:05:21.521,nohwnd,false,Available,Verified,7866,7905,66,""

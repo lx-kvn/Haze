@@ -1,0 +1,5 @@
+可用性：這台電腦可以用 Windows Hello（Available）
+替身視窗：hwnd=0x1BE28A0 pid=34124 topmost=false
+自動按下：nohwnd
+[2026-12-01 09:05:21.521] 按下：mode=nohwnd hwnd=Some("0x1BE28A0")
+[2026-12-01 09:05:29.426] 結果：mode=nohwnd availability=Available result=Verified verify_ms=7866 total_ms=7905 ui_max_gap_ms=66 完成回呼執行緒=ThreadId(5) 

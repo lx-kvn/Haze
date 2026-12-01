@@ -1,0 +1,5 @@
+可用性：這台電腦可以用 Windows Hello（Available）
+替身視窗：hwnd=0xF52EE8 pid=12804 topmost=false
+自動按下：hwnd-callback
+[2026-12-01 09:03:50.141] 按下：mode=hwnd-callback hwnd=Some("0xF52EE8")
+[2026-12-01 09:03:53.272] 結果：mode=hwnd-callback availability=Available result=Canceled verify_ms=3094 total_ms=3132 ui_max_gap_ms=53 完成回呼執行緒=ThreadId(5) 

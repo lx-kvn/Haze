@@ -1,0 +1,45 @@
+== 按下後約 1.5 秒 ==
+替身 hwnd=0xD300A 範圍=(654,290)-(1906,1142) topmost=True  前景視窗=0x303D2
+z-order 由上到下（只列可見、沒被 cloak 的頂層視窗，到替身為止）：
+  #0   0x00010466 ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=False owner=0x0 (0,0)-(16,16)
+  #1   0x00010468 ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=False owner=0x0 (2544,0)-(2560,16)
+  #2   0x0001046A ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=False owner=0x0 (0,1424)-(16,1440)
+  #3   0x0001046C ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=False owner=0x0 (2544,1424)-(2560,1440)
+  #4   0x065921B8 Dock_64                  class=MyDockIconsCwnd                      topmost=True  重疊替身=False owner=0x103B6 (432,1310)-(491,1369)
+  #5   0x000D300A haze-exp06               class=Window Class                         topmost=True  重疊替身=True  owner=0x0 (654,290)-(1906,1142) 標題="記事本（已被 Haze 鎖定）— 實驗 06"  <== 替身
+結論：在替身上面沒找到 Hello 驗證視窗（可能在替身下面、在安全桌面上、或還沒出現）
+  替身下面也沒有。
+按下後多出來的頂層視窗（由上到下；z = 在全部頂層視窗裡的位置，替身的位置另列）：
+  z=11   0x065921B8 Dock_64                  class=MyDockIconsCwnd                          visible=True  cloaked=False topmost=True  (432,1305)-(491,1364)
+  z=14   0x00892FC0 CredentialUIBroker       class=Credential Dialog Xaml Host              visible=True  cloaked=True  topmost=True  (0,56)-(2560,1384) 標題="Windows 安全性"
+  z=25   0x014D24F8 CredentialUIBroker       class=GDI+ Hook Window Class                   visible=False cloaked=False topmost=False (0,0)-(1,1) 標題="GDI+ Window (CredentialUIBroker.exe)"
+  z=610  0x04EB23D4 CredentialUIBroker       class=AsusIME.DummyUIMessageForwarder          visible=False cloaked=True  topmost=True  (8,0)-(162,39) 標題=""
+  z=612  0x00A12F62 CredentialUIBroker       class=MSCTFIME UI                              visible=False cloaked=True  topmost=True  (0,0)-(0,0) 標題="MSCTFIME UI"
+  z=613  0x008F2FDC CredentialUIBroker       class=IME                                      visible=False cloaked=True  topmost=True  (0,0)-(0,0) 標題="Default IME"
+  z=618  0x0691216E claude                   class=AsusIME.DummyUIMessageForwarder          visible=False cloaked=False topmost=False (8,0)-(162,39)
+  z=619  0x03232A96 claude                   class=AsusIME.DummyUIMessageForwarder          visible=False cloaked=False topmost=False (8,0)-(162,39)
+  z=622  0x00203010 CredentialUIBroker       class=IME                                      visible=False cloaked=False topmost=False (0,0)-(0,0) 標題="Default IME"
+  替身 z=15
+== 按下後約 4 秒 ==
+替身 hwnd=0xD300A 範圍=(654,290)-(1906,1142) topmost=True  前景視窗=0x11101C
+z-order 由上到下（只列可見、沒被 cloak 的頂層視窗，到替身為止）：
+  #0   0x00010466 ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=False owner=0x0 (0,0)-(16,16)
+  #1   0x00010468 ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=False owner=0x0 (2544,0)-(2560,16)
+  #2   0x0001046A ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=False owner=0x0 (0,1424)-(16,1440)
+  #3   0x0001046C ScreenRound              class=MyScreenRoundHwnd                    topmost=True  重疊替身=False owner=0x0 (2544,1424)-(2560,1440)
+  #4   0x0011101C explorer                 class=XamlExplorerHostIslandWindow         topmost=True  重疊替身=True  owner=0x0 (0,30)-(2560,1358)
+  #5   0x000C3048 Dock_64                  class=MyDockIconsCwnd                      topmost=True  重疊替身=False owner=0x103B6 (443,1353)-(504,1414)
+  #6   0x00892FC0 CredentialUIBroker       class=Credential Dialog Xaml Host          topmost=True  重疊替身=True  owner=0xD300A (995,417)-(1565,1024) 標題="Windows 安全性"  <== Hello 候選
+  #7   0x000D300A haze-exp06               class=Window Class                         topmost=True  重疊替身=True  owner=0x0 (654,290)-(1906,1142) 標題="記事本（已被 Haze 鎖定）— 實驗 06"  <== 替身
+結論：Hello 驗證視窗 0x892FC0（CredentialUIBroker, Credential Dialog Xaml Host）在 z-order 第 6 位，排在替身之上
+按下後多出來的頂層視窗（由上到下；z = 在全部頂層視窗裡的位置，替身的位置另列）：
+  z=13   0x000C3048 Dock_64                  class=MyDockIconsCwnd                          visible=True  cloaked=False topmost=True  (443,1352)-(504,1413)
+  z=14   0x00892FC0 CredentialUIBroker       class=Credential Dialog Xaml Host              visible=True  cloaked=False topmost=True  (995,417)-(1565,1024) 標題="Windows 安全性"
+  z=25   0x00AF2F38 pwsh                     class=GDI+ Hook Window Class                   visible=False cloaked=False topmost=False (0,0)-(1,1)
+  z=26   0x014D24F8 CredentialUIBroker       class=GDI+ Hook Window Class                   visible=False cloaked=False topmost=False (0,0)-(1,1) 標題="GDI+ Window (CredentialUIBroker.exe)"
+  z=612  0x04EB23D4 CredentialUIBroker       class=AsusIME.DummyUIMessageForwarder          visible=False cloaked=False topmost=True  (8,0)-(162,39) 標題=""
+  z=613  0x00A12F62 CredentialUIBroker       class=MSCTFIME UI                              visible=False cloaked=False topmost=True  (0,0)-(0,0) 標題="MSCTFIME UI"
+  z=614  0x008F2FDC CredentialUIBroker       class=IME                                      visible=False cloaked=False topmost=True  (0,0)-(0,0) 標題="Default IME"
+  z=621  0x028F2EA8 pwsh                     class=IME                                      visible=False cloaked=False topmost=False (0,0)-(0,0)
+  z=622  0x00203010 CredentialUIBroker       class=IME                                      visible=False cloaked=False topmost=False (0,0)-(0,0) 標題="Default IME"
+  替身 z=15

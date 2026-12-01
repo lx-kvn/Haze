@@ -1,0 +1,5 @@
+可用性：這台電腦可以用 Windows Hello（Available）
+替身視窗：hwnd=0x102FE4 pid=54412 topmost=false
+自動按下：hwnd-thread
+[2026-12-01 09:05:10.024] 按下：mode=hwnd-thread hwnd=Some("0x102FE4")
+[2026-12-01 09:05:13.372] 結果：mode=hwnd-thread availability=Available result=Verified verify_ms=3297 total_ms=3348 ui_max_gap_ms=59 完成回呼執行緒=ThreadId(4) 
