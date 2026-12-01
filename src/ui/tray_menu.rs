@@ -55,11 +55,14 @@ struct Current {
     /// 視窗代碼；winit 真的建立視窗之前是 0
     hwnd: Cell<isize>,
     closing: Cell<bool>,
+    /// 第幾個選單：淡入淡出動畫只動自己那一個（快速關掉又打開時不會互相干擾）
+    id: u64,
 }
 
 thread_local! {
     static CURRENT: RefCell<Option<Current>> = const { RefCell::new(None) };
     static ON_ACTION: RefCell<Option<Box<dyn Fn(TrayAction)>>> = const { RefCell::new(None) };
+    static NEXT_ID: Cell<u64> = const { Cell::new(1) };
 }
 
 /// 在 `at`（螢幕實體像素，通常是點系統匣小圖示的位置）附近打開選單。
@@ -110,7 +113,7 @@ pub fn show(
     }
     let weak = ui.as_weak();
     CURRENT.with(|c| {
-        *c.borrow_mut() = Some(Current { ui, hwnd: Cell::new(0), closing: Cell::new(false) });
+        *c.borrow_mut() = Some(Current { ui, hwnd: Cell::new(0), closing: Cell::new(false), id: NEXT_ID.replace(NEXT_ID.get() + 1) });
     });
     win::when_visible(weak, move |hwnd| {
         drop(create_hook);
@@ -202,15 +205,22 @@ fn close_now() {
 fn animate_alpha(start: Instant, total: Duration, fade_in: bool, done: impl FnOnce() + 'static) {
     let timer = slint::Timer::default();
     let done = RefCell::new(Some(done));
+    let me = CURRENT.with(|c| c.borrow().as_ref().map(|cur| cur.id));
     let tick = move || -> bool {
         let t = (start.elapsed().as_secs_f32() / total.as_secs_f32().max(0.001)).min(1.0);
         // 淡入用 ease-out（一開始快、尾巴慢），淡出用 ease-in
         let k = if fade_in { 1.0 - (1.0 - t).powi(3) } else { 1.0 - t * t };
-        let hwnd = CURRENT.with(|c| c.borrow().as_ref().map(|cur| cur.hwnd.get()));
+        let hwnd = CURRENT.with(|c| {
+            c.borrow().as_ref().filter(|cur| Some(cur.id) == me).map(|cur| cur.hwnd.get())
+        });
+        if hwnd.is_none() {
+            // 選單已經被關掉或換成新的一個：這段動畫作廢，也不做收尾
+            return false;
+        }
         if let Some(h) = hwnd.filter(|&h| h != 0) {
             win::set_alpha(windows::Win32::Foundation::HWND(h as *mut _), (k * 255.0).round() as u8);
         }
-        if t >= 1.0 || hwnd.is_none() {
+        if t >= 1.0 {
             if let Some(d) = done.borrow_mut().take() {
                 d();
             }
