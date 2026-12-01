@@ -1,0 +1,12 @@
+label,mode,target_exe,target_pids,sessions_handled,pre_peak,lock_peak_speaker,lock_peak_target_session,leak_ms_approx,post_peak,unmute_to_sound_ms,restore_ok,others_changed,master_changed
+A-same-process,notify,haze-exp07-tone.exe,2,1,0.0500,0.0500,0.0500,90,0.0500,0,true,0,false
+B-parent-child,notify,haze-exp07-tone.exe,3,1,0.0500,0.0500,0.0500,100,0.0500,0,true,0,false
+C-volume-0.4,notify,haze-exp07-tone.exe,3,1,0.0500,0.0200,0.0500,90,0.0200,0,true,0,false
+D-already-muted,notify,haze-exp07-tone.exe,3,1,0.0500,0.0000,0.0500,0,0.0000,-,true,0,false
+E-late-same-notify,notify,haze-exp07-tone.exe,2,1,0.0000,0.0500,0.0500,80,0.0500,0,true,0,false
+E-late-same-scan,scan,haze-exp07-tone.exe,2,1,0.0000,0.0500,0.0500,270,0.0500,0,true,0,false
+F-late-child-notify,notify,haze-exp07-tone.exe,3,1,0.0000,0.0500,0.0500,90,0.0500,0,true,0,false
+F-late-child-scan,scan,haze-exp07-tone.exe,3,1,0.0000,0.0500,0.0500,250,0.0500,0,true,0,false
+G-child-respawn-per-session,notify+per-session,haze-exp07-tone.exe,3,3,0.0500,0.0500,0.0500,100,0.0000,-,false,0,false
+G-child-respawn-per-program,notify,haze-exp07-tone.exe,3,3,0.0500,0.0500,0.0500,90,0.0500,0,true,0,false
+H-brave,notify,brave.exe,36,1,1.0000,1.0000,1.0000,90,1.0000,0,true,0,false

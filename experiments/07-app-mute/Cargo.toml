@@ -1,0 +1,37 @@
+[package]
+name = "haze-exp07"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+publish = false
+
+# 兩個執行檔：
+# - haze-exp07：靜音工具（給視窗代碼 → 找出出聲的程式 → 靜音 → 解鎖還原）
+# - haze-exp07-tone：會出聲的測試程式（同程式出聲／父開窗子出聲／延後出聲）
+[[bin]]
+name = "haze-exp07"
+path = "src/mute.rs"
+
+[[bin]]
+name = "haze-exp07-tone"
+path = "src/tone.rs"
+
+[dependencies]
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = 3
+strip = true

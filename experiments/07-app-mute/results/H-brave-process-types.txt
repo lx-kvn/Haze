@@ -1,0 +1,10 @@
+# 實測當下 Brave 的程式種類（2026-12-01，只記種類和數量，不含視窗標題或網址）
+ 19  renderer
+  2  utility / brave_rewards.mojom.RewardsEngineFactory
+  1  utility / audio.mojom.AudioService
+  1  utility / video_capture.mojom.VideoCaptureService
+  1  utility / storage.mojom.StorageService
+  1  crashpad-handler
+  1  browser 主程式（擁有視窗）
+  1  utility / network.mojom.NetworkService
+  1  gpu-process
