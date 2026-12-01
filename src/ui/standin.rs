@@ -49,6 +49,8 @@ pub enum StandInAction {
     ForgotWithAccount,
     /// 叉叉／Alt+F4：卡片已經以「解鎖後關閉」浮出。送出密碼時用 [`StandIn::card_purpose`] 判斷要不要關真視窗。
     CloseRequested,
+    /// 卡片被收起來了（Esc）
+    CardHidden,
     PlacementChanged(Placement),
 }
 
@@ -112,6 +114,8 @@ impl StandIn {
             ui.on_forgot_hello(move || f(StandInAction::ForgotWithHello));
             let f = on_action.clone();
             ui.on_forgot_account(move || f(StandInAction::ForgotWithAccount));
+            let f = on_action.clone();
+            ui.on_card_hidden(move || f(StandInAction::CardHidden));
             ui.on_is_printable(|t| is_printable(&t));
 
             let weak = ui.as_weak();
