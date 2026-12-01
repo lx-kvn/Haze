@@ -57,6 +57,10 @@ features = [
     "Win32_UI_WindowsAndMessaging",
 ]
 
+[dev-dependencies]
+# examples/stealth_demo.rs 存截圖用
+png = "0.18"
+
 [build-dependencies]
 slint-build = "1.18"
 
