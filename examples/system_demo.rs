@@ -8,16 +8,11 @@
 //! - 不會寫開機自動啟動的登錄。
 #![allow(dead_code)]
 
-#[path = "../src/model.rs"]
-mod model;
-#[path = "../src/win/appinfo.rs"]
-mod appinfo;
-#[path = "../src/win/hello.rs"]
-mod hello;
-#[path = "../src/win/instance.rs"]
-mod instance;
-#[path = "../src/win/system.rs"]
-mod system;
+use haze::model;
+use haze::win::appinfo;
+use haze::win::hello;
+use haze::win::instance;
+use haze::win::system;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

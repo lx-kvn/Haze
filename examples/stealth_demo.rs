@@ -10,15 +10,9 @@
 //!   主角色不見了就自己關掉，不會留下藏起來的視窗。
 #![allow(dead_code)]
 
-#[path = "../src/model.rs"]
-mod model;
-#[path = "../src/win/stealth.rs"]
-mod stealth;
-#[path = "../src/win/window_info.rs"]
-mod window_info;
-mod win {
-    pub(crate) use super::window_info;
-}
+use haze::model;
+use haze::win::stealth;
+use haze::win::window_info;
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};

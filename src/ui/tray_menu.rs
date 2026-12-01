@@ -256,7 +256,8 @@ thread_local! {
 }
 
 /// 周邊畫面共用的 Win32 小工具。
-pub(crate) mod win {
+#[doc(hidden)]
+pub mod win {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
@@ -276,7 +277,7 @@ pub(crate) mod win {
     };
 
     /// Slint 視窗底下的系統視窗代碼（視窗顯示之後才拿得到）。
-    pub(crate) fn hwnd_of(window: &slint::Window) -> Option<HWND> {
+    pub fn hwnd_of(window: &slint::Window) -> Option<HWND> {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         let handle = window.window_handle();
         let raw = handle.window_handle().ok()?.as_raw();
@@ -287,7 +288,7 @@ pub(crate) mod win {
     }
 
     /// winit 在下一輪事件迴圈才真的建立視窗：`show()` 之後輪詢到拿得到視窗代碼再呼叫 `f`（最多等約 2 秒）。
-    pub(crate) fn when_ready<C: slint::ComponentHandle + 'static>(
+    pub fn when_ready<C: slint::ComponentHandle + 'static>(
         weak: slint::Weak<C>,
         f: impl FnOnce(HWND) + 'static,
     ) {
@@ -295,7 +296,7 @@ pub(crate) mod win {
     }
 
     /// 跟 `when_ready` 一樣，但要等到 winit 把視窗真的顯示出來（之後 winit 就不會再重寫視窗樣式）。
-    pub(crate) fn when_visible<C: slint::ComponentHandle + 'static>(
+    pub fn when_visible<C: slint::ComponentHandle + 'static>(
         weak: slint::Weak<C>,
         f: impl FnOnce(HWND) + 'static,
     ) {
@@ -325,13 +326,13 @@ pub(crate) mod win {
 
     /// 在這個執行緒上，標題等於 `title` 的頂層視窗一建立就標成工具視窗（不在工作列）。
     /// 回傳值丟掉時拆掉掛勾。winit 之後改視窗狀態會重寫樣式，所以拿到代碼後還要再設一次（`make_popup`）。
-    pub(crate) fn hook_tool_window(title: &'static str) -> CreateHook {
+    pub fn hook_tool_window(title: &'static str) -> CreateHook {
         HOOK_TITLE.with(|t| *t.borrow_mut() = Some(title.encode_utf16().collect()));
         let hook = unsafe { SetWindowsHookExW(WH_CBT, Some(cbt_proc), None, GetCurrentThreadId()) };
         CreateHook(hook.ok())
     }
 
-    pub(crate) struct CreateHook(Option<HHOOK>);
+    pub struct CreateHook(Option<HHOOK>);
 
     impl Drop for CreateHook {
         fn drop(&mut self) {
@@ -369,13 +370,13 @@ pub(crate) mod win {
     }
 
     /// 某一點所在螢幕的工作區（扣掉工作列）與縮放比例。
-    pub(crate) struct WorkArea {
+    pub struct WorkArea {
         /// 左、上、右、下（實體像素）
         pub work: (i32, i32, i32, i32),
         pub scale: f32,
     }
 
-    pub(crate) fn work_area_at(pt: (i32, i32)) -> WorkArea {
+    pub fn work_area_at(pt: (i32, i32)) -> WorkArea {
         unsafe {
             let mon = MonitorFromPoint(POINT { x: pt.0, y: pt.1 }, MONITOR_DEFAULTTONEAREST);
             let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
@@ -387,7 +388,7 @@ pub(crate) mod win {
         }
     }
 
-    pub(crate) fn cursor_pos() -> (i32, i32) {
+    pub fn cursor_pos() -> (i32, i32) {
         let mut p = POINT::default();
         unsafe {
             let _ = GetCursorPos(&mut p);
@@ -396,7 +397,7 @@ pub(crate) mod win {
     }
 
     /// 視窗顯示前先把它放在滑鼠所在螢幕的工作區正中間（邏輯尺寸 × 縮放比例；外框厚度忽略不計）。
-    pub(crate) fn center_before_show(window: &slint::Window, logical_w: f32, logical_h: f32) {
+    pub fn center_before_show(window: &slint::Window, logical_w: f32, logical_h: f32) {
         let area = work_area_at(cursor_pos());
         let (l, t, r, b) = area.work;
         let w = (logical_w * area.scale).round() as i32;
@@ -408,7 +409,7 @@ pub(crate) mod win {
 
     /// 選單視窗：不在工作列、分層（透明度從 0 開始）、置頂、圓角，搬到 (x, y) 並取得焦點。
     /// winit 只要改視窗狀態就會整個重寫延伸樣式，所以要在 `show()` 之後才設。
-    pub(crate) fn make_popup(hwnd: HWND, x: i32, y: i32) {
+    pub fn make_popup(hwnd: HWND, x: i32, y: i32) {
         unsafe {
             // 先藏起來再改樣式，工作列才會重新判斷（不在工作列）
             let _ = ShowWindow(hwnd, SW_HIDE);
@@ -443,7 +444,7 @@ pub(crate) mod win {
         }
     }
 
-    pub(crate) fn set_alpha(hwnd: HWND, alpha: u8) {
+    pub fn set_alpha(hwnd: HWND, alpha: u8) {
         unsafe {
             let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
         }
@@ -455,14 +456,14 @@ pub(crate) mod win {
     const SUBCLASS_ID: usize = 0x4841_5A45; // "HAZE"
 
     /// 視窗失去焦點（使用者點了別的地方）時呼叫 `f`。
-    pub(crate) fn watch_deactivate(hwnd: HWND, f: impl Fn() + 'static) {
+    pub fn watch_deactivate(hwnd: HWND, f: impl Fn() + 'static) {
         DEACTIVATE.with(|m| m.borrow_mut().insert(hwnd.0 as isize, Box::new(f)));
         unsafe {
             let _ = SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0);
         }
     }
 
-    pub(crate) fn unwatch_deactivate(hwnd: HWND) {
+    pub fn unwatch_deactivate(hwnd: HWND) {
         DEACTIVATE.with(|m| m.borrow_mut().remove(&(hwnd.0 as isize)));
         unsafe {
             let _ = RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);

@@ -41,7 +41,7 @@ use windows::core::{GUID, Interface, PCWSTR, PWSTR, implement};
 use crate::model::{MuteRecord, MutedProcess};
 
 /// 鎖的識別。整合時換成 `crate::logic::registry::LockId`（Copy + Eq + Hash，可以直接替換）。
-pub type LockKey = u64;
+pub type LockKey = crate::logic::registry::LockId;
 
 /// Haze 自己改靜音時帶的「事件來源」代碼，別的程式（例如音量混音器）收到通知時看得出是 Haze 改的。
 const HAZE_CTX: GUID = GUID::from_u128(0x4a7e_0005_0000_4c0c_8a5e_00000000a0d1);
@@ -454,17 +454,17 @@ impl Engine {
                 }
                 if let Some(true) = self.locks.add(lock, root_pid) {
                     let start = process_start_time(root_pid);
-                    trace(|| format!("mute: 鎖 {lock} → 根程式 pid={root_pid}（第一個鎖）"));
+                    trace(|| format!("mute: 鎖 {lock:?} → 根程式 pid={root_pid}（第一個鎖）"));
                     self.roots.insert(root_pid, Root { start, exe_path });
                     self.activate();
                     self.scan("上鎖當下");
                 } else {
-                    trace(|| format!("mute: 鎖 {lock} → 根程式 pid={root_pid}（次數 {}）", self.locks.count(root_pid)));
+                    trace(|| format!("mute: 鎖 {lock:?} → 根程式 pid={root_pid}（次數 {}）", self.locks.count(root_pid)));
                 }
             }
             Msg::Release { lock, done } => {
                 if let Some((root, last)) = self.locks.remove(lock) {
-                    trace(|| format!("release: 鎖 {lock}（根程式 pid={root}，最後一個={last}）"));
+                    trace(|| format!("release: 鎖 {lock:?}（根程式 pid={root}，最後一個={last}）"));
                     if last {
                         self.release_root(root);
                     }
@@ -834,6 +834,7 @@ fn trace(msg: impl FnOnce() -> String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::registry::LockId;
 
     /// (pid, 父 pid, 啟動時間)
     fn tree(rows: &[(u32, u32, Option<u64>)]) -> (HashMap<u32, u32>, HashMap<u32, Option<u64>>) {
@@ -893,15 +894,15 @@ mod tests {
     #[test]
     fn lock_counts() {
         let mut c = LockCounts::default();
-        assert_eq!(c.add(1, 100), Some(true));
-        assert_eq!(c.add(2, 100), Some(false));
-        assert_eq!(c.add(2, 100), None, "同一個鎖重複加不算");
-        assert_eq!(c.add(3, 200), Some(true));
-        assert_eq!(c.remove(1), Some((100, false)), "還有鎖 2");
-        assert_eq!(c.remove(1), None);
-        assert_eq!(c.remove(2), Some((100, true)), "最後一個");
+        assert_eq!(c.add(LockId(1), 100), Some(true));
+        assert_eq!(c.add(LockId(2), 100), Some(false));
+        assert_eq!(c.add(LockId(2), 100), None, "同一個鎖重複加不算");
+        assert_eq!(c.add(LockId(3), 200), Some(true));
+        assert_eq!(c.remove(LockId(1)), Some((100, false)), "還有鎖 2");
+        assert_eq!(c.remove(LockId(1)), None);
+        assert_eq!(c.remove(LockId(2)), Some((100, true)), "最後一個");
         assert_eq!(c.count(100), 0);
-        assert_eq!(c.remove(3), Some((200, true)));
+        assert_eq!(c.remove(LockId(3)), Some((200, true)));
         assert!(c.locks().is_empty());
     }
 

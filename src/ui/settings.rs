@@ -17,51 +17,10 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use super::tray_menu::win;
 use super::{SettingsWindow as SettingsUi, Theme};
 use crate::model::{
-    AudioPolicy, ColorScheme, Hotkey, LockProfile, Rgba, TitleDisclosure, VeilColors, VeilStyle,
+    AudioPolicy, ColorScheme, Hotkey, Rgba, TitleDisclosure, VeilColors, VeilStyle,
 };
 
-// ───────────────────────── 暫代的設定型別 ─────────────────────────
-//
-// 整合：真的 `Settings` 由 src/logic/settings.rs 提供。整合時把下面兩個暫代結構和 `type Settings`
-// 刪掉，改成 `use crate::logic::settings::{AppRule, Settings};`，其他程式碼不用動。
-// 欄位跟 docs/architecture.md 的 `Settings` 一模一樣。
-
-/// 暫代 `crate::logic::settings::Settings`。
-#[derive(Clone, Debug, PartialEq)]
-pub struct SettingsDraft {
-    pub global: LockProfile,
-    pub app_rules: Vec<AppRuleDraft>,
-    pub colors: VeilColors,
-    pub lock_hotkey: Hotkey,
-    pub unlock_all_hotkey: Hotkey,
-    pub autostart: bool,
-    pub onboarding_done: bool,
-}
-
-/// 暫代 `crate::logic::settings::AppRule`。
-#[derive(Clone, Debug, PartialEq)]
-pub struct AppRuleDraft {
-    pub exe: String,
-    pub veil: Option<VeilStyle>,
-    pub audio: Option<AudioPolicy>,
-    pub title: Option<TitleDisclosure>,
-}
-
-impl Default for SettingsDraft {
-    fn default() -> Self {
-        SettingsDraft {
-            global: LockProfile::default(),
-            app_rules: Vec::new(),
-            colors: VeilColors::default(),
-            lock_hotkey: Hotkey::DEFAULT_LOCK,
-            unlock_all_hotkey: Hotkey::DEFAULT_UNLOCK_ALL,
-            autostart: true,
-            onboarding_done: false,
-        }
-    }
-}
-
-type Settings = SettingsDraft;
+pub use crate::logic::settings::{AppRule, Settings};
 
 // ───────────────────────── 對外介面 ─────────────────────────
 
@@ -825,7 +784,7 @@ mod tests {
 
     #[test]
     fn draft_defaults_match_adr() {
-        let s = SettingsDraft::default();
+        let s = Settings::default();
         assert!(s.autostart);
         assert_eq!(s.lock_hotkey, Hotkey::DEFAULT_LOCK);
         assert_eq!(s.global.veil, VeilStyle::Frosted);

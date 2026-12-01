@@ -12,16 +12,12 @@
 //!   截成 BMP 存到資料夾，然後結束。只拍展示自己的視窗，不會拍到使用者的桌面。
 #![allow(dead_code)] // Slint 產生的其他視窗、model.rs 裡這裡用不到的型別
 
-slint::include_modules!();
+use haze::ui::*;
 
-#[path = "../src/model.rs"]
-mod model;
-#[path = "../src/ui/onboarding.rs"]
-mod onboarding;
-#[path = "../src/ui/settings.rs"]
-mod settings;
-#[path = "../src/ui/tray_menu.rs"]
-mod tray_menu;
+use haze::model;
+use haze::ui::onboarding;
+use haze::ui::settings;
+use haze::ui::tray_menu;
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -140,7 +136,7 @@ fn open_settings(scheme: ColorScheme, reduce_motion: bool) {
             });
         }),
     };
-    let w = settings::open(&settings::SettingsDraft::default(), hooks, scheme, reduce_motion);
+    let w = settings::open(&settings::Settings::default(), hooks, scheme, reduce_motion);
     SETTINGS.with(|s| *s.borrow_mut() = Some(w));
 }
 

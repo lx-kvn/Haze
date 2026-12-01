@@ -13,10 +13,9 @@
 //!   5. 當機還原：子程式靜音後直接結束（不 release），重開 tone 後用 recover 打開
 
 #[allow(dead_code)]
-#[path = "../src/model.rs"]
-mod model;
-#[path = "../src/win/audio.rs"]
-mod audio;
+use haze::model;
+use haze::win::audio;
+use haze::logic::registry::LockId;
 
 use std::process::{Child, Command};
 use std::sync::Arc;
@@ -196,7 +195,7 @@ fn main() {
         let vol_before = tone_sessions().iter().find(|s| s.pid == pid).map(|s| s.volume);
 
         let t0 = Instant::now();
-        guard.mute(1, pid, &t.exe);
+        guard.mute(LockId(1), pid, &t.exe);
         let d = wait_until(Duration::from_secs(2), || all_muted(mine, true));
         r.check("上鎖後靜音", d.is_some(), format!("（送出後 {} ms 讀到靜音）", t0.elapsed().as_millis()));
         let snap = guard.snapshot();
@@ -206,16 +205,16 @@ fn main() {
             format!("{snap:?}"),
         );
 
-        guard.mute(2, pid, &t.exe);
-        guard.mute(2, pid, &t.exe); // 重複不算
-        guard.release(1);
+        guard.mute(LockId(2), pid, &t.exe);
+        guard.mute(LockId(2), pid, &t.exe); // 重複不算
+        guard.release(LockId(1));
         r.check("兩個鎖放掉一個：仍靜音", all_muted(mine, true), "");
 
         set_tone_mute(mine, false); // 模擬別人在混音器打開
         let d = wait_until(Duration::from_secs(4), || all_muted(mine, true));
         r.check("被別人打開後再次靜音（備援掃描）", d.is_some(), format!("（{} ms）", d.map_or(-1, |d| d.as_millis() as i64)));
 
-        guard.release(2);
+        guard.release(LockId(2));
         r.check("最後一個鎖放掉：恢復", all_muted(mine, false), "");
         let vol_after = tone_sessions().iter().find(|s| s.pid == pid).map(|s| s.volume);
         r.check("音量沒變", vol_before == vol_after, format!("{vol_before:?} → {vol_after:?}"));
@@ -226,7 +225,7 @@ fn main() {
     {
         let t = Tone::spawn(&["--mode", "parent", "--delay", "1", "--life", "8"]);
         let parent = t.pid();
-        guard.mute(3, parent, &t.exe);
+        guard.mute(LockId(3), parent, &t.exe);
         guard.flush();
         let not_parent = move |p: u32| p != parent;
         let mut first_seen: Option<Instant> = None;
@@ -245,7 +244,7 @@ fn main() {
         );
         let snap = guard.snapshot();
         r.check("紀錄的是子程式", snap.iter().any(|m| m.root_pid == parent && m.muted.iter().any(|p| p.pid != parent)), format!("{snap:?}"));
-        guard.release(3);
+        guard.release(LockId(3));
         r.check("恢復", all_muted(not_parent, false), "");
     }
 
@@ -256,7 +255,7 @@ fn main() {
         let not_parent = move |p: u32| p != parent;
         wait_until(Duration::from_secs(3), || tone_sessions().iter().any(|s| not_parent(s.pid)));
         let first: Vec<u32> = tone_sessions().iter().map(|s| s.pid).collect();
-        guard.mute(4, parent, &t.exe);
+        guard.mute(LockId(4), parent, &t.exe);
         guard.flush();
         // 等到換過兩次子程式
         let respawned = wait_until(Duration::from_secs(5), || {
@@ -271,7 +270,7 @@ fn main() {
             snap.iter().flat_map(|m| m.muted.iter()).all(|p| !p.originally_muted),
             format!("{snap:?}"),
         );
-        guard.release(4);
+        guard.release(LockId(4));
         r.check("解鎖後目前的子程式恢復", all_muted(not_parent, false), "");
     }
 
@@ -282,11 +281,11 @@ fn main() {
         let mine = move |p: u32| p == pid;
         wait_until(Duration::from_secs(3), || tone_sessions().iter().any(|s| s.pid == pid));
         set_tone_mute(mine, true);
-        guard.mute(5, pid, &t.exe);
+        guard.mute(LockId(5), pid, &t.exe);
         guard.flush();
         let snap = guard.snapshot();
         r.check("紀錄原本就靜音", snap.iter().flat_map(|m| m.muted.iter()).any(|p| p.pid == pid && p.originally_muted), format!("{snap:?}"));
-        guard.release(5);
+        guard.release(LockId(5));
         r.check("解鎖後維持靜音", all_muted(mine, true), "");
         set_tone_mute(mine, false); // 收尾：不要讓 Windows 記著 audio_tone 的靜音
     }
@@ -338,7 +337,7 @@ fn main() {
 /// 情境 5 的子程式：靜音後印出紀錄，然後不 release 直接結束（模擬 Haze 當掉）
 fn crash_child(pid: u32, exe: &str) -> ! {
     let guard = AudioGuard::start(|_| {});
-    guard.mute(99, pid, exe);
+    guard.mute(LockId(99), pid, exe);
     guard.flush();
     wait_until(Duration::from_secs(2), || guard.snapshot().iter().any(|m| !m.muted.is_empty()));
     println!("RECORDS:{}", serde_json::to_string(&guard.snapshot()).unwrap());
