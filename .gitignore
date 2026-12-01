@@ -8,3 +8,6 @@ obj/
 # 系統雜物
 Thumbs.db
 Desktop.ini
+
+# Claude Code 的暫存工作副本
+.claude/worktrees/
