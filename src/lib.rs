@@ -2,6 +2,7 @@
 // 整合期間先不管沒用到的警告，整合完再拿掉。
 #![allow(dead_code)]
 
+pub mod app;
 pub mod logic;
 pub mod model;
 pub mod ui;
