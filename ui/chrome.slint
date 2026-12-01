@@ -1,5 +1,11 @@
 import { Theme } from "theme.slint";
 
-// 佔位：自繪外框的右上角按鈕（ADR-0009），由 ui/chrome 負責的模組改寫。
-export component WindowControls inherits Rectangle {
+// 自繪外框右上角的按鈕（ADR-0009）。介面（屬性、回呼）是約定，其他畫面會直接用，不要改名。
+// 外觀由 ui/chrome 負責的模組改寫。
+export component WindowControls inherits HorizontalLayout {
+    in property <bool> maximized: false;
+    in property <bool> show-min-max: true;   // false = 只有關閉鈕
+    callback minimize();
+    callback toggle-maximize();
+    callback close();
 }
