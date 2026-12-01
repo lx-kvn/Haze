@@ -24,6 +24,7 @@ use crate::logic::registry::{LockEntry, LockId, LockRegistry};
 use crate::model::{HiddenState, Hwnd, LockProfile, AudioPolicy, MuteRecord, Placement, PopupRecord};
 use crate::win::audio::{self, AudioGuard};
 use crate::win::stealth::{self, GuardEvent, StealthGuard};
+use crate::win::{placement, snap};
 use crate::win::window_info::{self, WindowInfo};
 
 /// 上鎖失敗的原因。
@@ -121,7 +122,9 @@ impl Locks {
             Ok(h) => h,
             Err(e) => {
                 self.guard.unwatch(info.hwnd);
-                put_back(&PutBack::new(info.hwnd, hidden, info.placement), true);
+                // 守位置要等將近一秒，不卡主執行緒
+                let job = PutBack::new(info.hwnd, hidden, info.placement);
+                let _ = std::thread::Builder::new().name("Haze-putback".into()).spawn(move || put_back(&job, true));
                 return Err(LockError::StandIn(e));
             }
         };
@@ -161,6 +164,8 @@ impl Locks {
         // 對話框由守衛的 unwatch 放回，這裡不帶（見 put_back）
         let job = PutBack::new(entry.target, entry.hidden, placement);
         self.unlocking.insert(id);
+        // 貼齊還原只在要求啟用視窗時做（不搶焦點）
+        let want_snap = activate && placement.state == crate::model::ShowState::Normal;
 
         let guard = self.guard.clone();
         let audio = self.audio.clone();
@@ -169,9 +174,16 @@ impl Locks {
             .spawn(move || {
                 // 順序不能換：unwatch 要在 restore 之前
                 guard.unwatch(job.target);
+                // 放回含守位置（約 0.6～1.5 秒），替身這段時間還蓋在上面
                 put_back(&job, activate);
                 audio.release(id);
+                let snap = if want_snap { snap::detect(placement) } else { None };
                 on_done();
+                if let Some(s) = snap {
+                    // 等替身關掉、焦點讓出來，再讓真視窗取得前景按 Win+方向鍵
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                    snap::restore(job.target, s);
+                }
             })
             .expect("無法建立解鎖執行緒");
         true
@@ -246,8 +258,13 @@ impl PutBack {
 
 /// 解鎖、上鎖失敗回復、當機還原共用的放回：真視窗還原樣式與透明度、放回位置、顯示；對話框也放回。
 /// 不處理聲音，也不等守衛（呼叫端自己先 `unwatch`）。
+///
+/// 步驟：放位置＋顯示（維持全透明）→ [`placement::hold`] 守到位置穩定 → 還原透明 → 對話框。
+/// 約 0.6～1.5 秒（最大化／最小化不守，馬上做完），呼叫端不要在主執行緒呼叫。
 pub fn put_back(p: &PutBack, activate: bool) {
-    stealth::restore(p.target, &p.hidden, p.placement, activate);
+    stealth::restore_show(p.target, p.placement, activate);
+    placement::hold(p.target, p.placement);
+    stealth::restore_finish(p.target, &p.hidden);
     for popup in &p.popups {
         stealth::restore_popup(popup);
     }
@@ -299,13 +316,27 @@ impl WindowProbe for RealProbe {
 /// 當機或被強制關掉後重開：只還原、不重新上鎖（ADR-0012）。
 /// 存檔讀不懂時不刪，改名成 `.bad`，讀得出來的部分照樣還原（B4）。
 pub fn recover_after_crash(path: &Path) {
-    recover_with(path, &RealProbe, |p| put_back(p, false), audio::recover);
+    recover_with(path, &RealProbe, put_back_parallel, audio::recover);
+}
+
+/// 每個視窗各開一條執行緒並行放回（各自要守位置），全部做完才回來。
+fn put_back_parallel(plans: &[PutBack]) {
+    let handles: Vec<_> = plans
+        .iter()
+        .map(|p| {
+            let p = p.clone();
+            std::thread::Builder::new().name("Haze-recover".into()).spawn(move || put_back(&p, false))
+        })
+        .collect();
+    for h in handles.into_iter().flatten() {
+        let _ = h.join();
+    }
 }
 
 fn recover_with(
     path: &Path,
     probe: &impl WindowProbe,
-    put: impl Fn(&PutBack),
+    put_all: impl FnOnce(&[PutBack]),
     recover_audio: impl FnOnce(&[MuteRecord]) -> usize,
 ) {
     let (loaded, damaged) = match lock_store::load(path) {
@@ -313,9 +344,7 @@ fn recover_with(
         LoadOutcome::Loaded(l) => (l, false),
         LoadOutcome::Damaged(l) => (l, true),
     };
-    for p in plan_recovery(&loaded, probe) {
-        put(&p);
-    }
+    put_all(&plan_recovery(&loaded, probe));
     recover_audio(&loaded.mutes);
     if damaged {
         // 原檔已經改名成 .bad 留著，沒有東西要刪
@@ -407,7 +436,7 @@ mod tests {
         let probe = FakeProbe { alive_targets: vec![10], popups: vec![(20, 7)] };
         let done: RefCell<Vec<PutBack>> = RefCell::new(Vec::new());
         let audio_calls = RefCell::new(0);
-        recover_with(&path, &probe, |p| done.borrow_mut().push(p.clone()), |_| {
+        recover_with(&path, &probe, |ps| done.borrow_mut().extend(ps.iter().cloned()), |_| {
             *audio_calls.borrow_mut() += 1;
             0
         });
@@ -426,7 +455,7 @@ mod tests {
         std::fs::write(&path, br#"{"version": 2, "locks": [{"id": 1, "target": 10, "pid": 7}, {"id": "bad"}]}"#).unwrap();
         let probe = FakeProbe { alive_targets: vec![10], popups: vec![] };
         let count = RefCell::new(0);
-        recover_with(&path, &probe, |_| *count.borrow_mut() += 1, |_| 0);
+        recover_with(&path, &probe, |ps| *count.borrow_mut() += ps.len(), |_| 0);
         assert_eq!(*count.borrow(), 1);
         assert!(!path.exists());
         assert!(dir.join("lock-registry.json.bad").exists(), "讀不懂的檔案要留著");
@@ -443,7 +472,7 @@ mod tests {
         .unwrap();
         let probe = FakeProbe { alive_targets: vec![10], popups: vec![] };
         let got = RefCell::new(Vec::new());
-        recover_with(&path, &probe, |p| got.borrow_mut().push(p.clone()), |_| 0);
+        recover_with(&path, &probe, |ps| got.borrow_mut().extend(ps.iter().cloned()), |_| 0);
         let got = got.into_inner();
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].hidden.original_alpha, Some(40));

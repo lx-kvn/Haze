@@ -302,20 +302,35 @@ pub fn hide(hwnd: Hwnd) -> windows::core::Result<HiddenState> {
     Ok(state)
 }
 
-/// 先還原延伸樣式和透明度，再依 placement 放回並顯示。
+/// 放回的第一段：依 placement 放回並顯示，但**不還原透明度**（視窗維持全透明）。
+/// 外部有東西會在顯示後數百毫秒內把視窗搬走，所以放回要拆成兩段：這一段之後先
+/// [`placement::hold`](crate::win::placement::hold) 守到位置穩定，再呼叫 [`restore_finish`] 變回原樣。
 /// `activate` 為 false 時盡量不給焦點；但最大化這個動作 Windows 會順便啟用視窗。
-pub fn restore(hwnd: Hwnd, state: &HiddenState, placement: Placement, activate: bool) {
+pub fn restore_show(hwnd: Hwnd, placement: Placement, activate: bool) {
     if !window_info::is_window_alive(hwnd) {
         return;
     }
     let h = hwnd.to_win();
-    undo_transparent(h, state);
     let cmd = window_info::show_cmd_for(placement.state, activate);
     window_info::apply_placement(hwnd, placement, cmd);
     unsafe {
         if !IsWindowVisible(h).as_bool() {
             let _ = ShowWindow(h, cmd);
         }
+        if activate {
+            let _ = SetForegroundWindow(h);
+        }
+    }
+}
+
+/// 放回的第二段：還原延伸樣式和透明度（ADR-0002 第 3 步），並請視窗重畫。
+pub fn restore_finish(hwnd: Hwnd, state: &HiddenState) {
+    if !window_info::is_window_alive(hwnd) {
+        return;
+    }
+    let h = hwnd.to_win();
+    undo_transparent(h, state);
+    unsafe {
         // 拿掉 WS_EX_LAYERED 之後要請視窗重畫，不然可能留著空白（MSDN 的建議）
         let _ = RedrawWindow(
             Some(h),
@@ -323,10 +338,13 @@ pub fn restore(hwnd: Hwnd, state: &HiddenState, placement: Placement, activate: 
             None,
             RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN,
         );
-        if activate {
-            let _ = SetForegroundWindow(h);
-        }
     }
+}
+
+/// 放回兩段連著做、中間不守位置（只剩 examples 和測試用；正式流程走 `lock::put_back`）。
+pub fn restore(hwnd: Hwnd, state: &HiddenState, placement: Placement, activate: bool) {
+    restore_show(hwnd, placement, activate);
+    restore_finish(hwnd, state);
 }
 
 /// 解鎖後請真視窗自己關閉（ADR-0008），程式會照常問「要不要儲存」。

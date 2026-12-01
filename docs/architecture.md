@@ -152,7 +152,9 @@ pub fn set_placement(hwnd: Hwnd, p: Placement);
 pub fn capture(hwnd: Hwnd) -> Option<RgbaImage>;   // PrintWindow(PW_RENDERFULLCONTENT)，失敗退回螢幕截圖
 pub struct HiddenState { pub original_ex_style: u32, pub original_layered: bool, pub original_alpha: Option<u8> }
 pub fn hide(hwnd: Hwnd) -> windows::core::Result<HiddenState>;  // 先 WS_EX_LAYERED + 透明度 0，再藏
-pub fn restore(hwnd: Hwnd, state: &HiddenState, placement: Placement, activate: bool);
+pub fn restore_show(hwnd: Hwnd, placement: Placement, activate: bool);  // 放回第一段：放位置＋顯示，維持全透明
+pub fn restore_finish(hwnd: Hwnd, state: &HiddenState);                // 放回第二段：還原透明、重畫
+pub fn restore(hwnd: Hwnd, state: &HiddenState, placement: Placement, activate: bool);  // 兩段連做，不守位置（examples／測試用）
 pub fn request_close(hwnd: Hwnd);   // 解鎖後請真視窗自己關閉（PostMessage WM_CLOSE）
 pub enum GuardEvent { TargetDestroyed(Hwnd) }
 pub struct StealthGuard { ... }     // Send + Sync，可以從主執行緒呼叫
@@ -290,8 +292,8 @@ impl Gate { attach / close_card / want_close / card_hidden, submit_password, req
 狀態機的主要流程：
 
 1. **上鎖**：快捷鍵 → `foreground_window` → 已經是替身就忽略 → `check_lockable`，不行就 `toast` → `resolve` 上鎖設定 → `capture` → 開始算模糊（霧化）→ `hide` → `guard.watch` → 開替身放在原位 → 靜音 → 寫進鎖定清單並存檔。
-2. **解鎖**：卡片送出密碼 → 交給 `gate`（`throttle.remaining` → `verify_password` → 失敗 `record_failure`（晃動或倒數））→ `Effect::Passed`：`Locks::unlock`（`win/lock.rs`）→ **背景執行緒**依序 `guard.unwatch` → `put_back`（用替身最後的位置）→ `audio.release`，主執行緒不等；做完回主執行緒 `finish_unlock`：替身淡出、從清單移除並存檔。放回完成前替身一直在，紀錄也留在清單（當機仍可還原）。
+2. **解鎖**：卡片送出密碼 → 交給 `gate`（`throttle.remaining` → `verify_password` → 失敗 `record_failure`（晃動或倒數））→ `Effect::Passed`：`Locks::unlock`（`win/lock.rs`）→ **背景執行緒**依序 `guard.unwatch` → `put_back`（`restore_show` 放位置並顯示、**維持全透明** → `placement::hold` 守位置 → `restore_finish` 還原透明；用替身最後的位置）→ `audio.release` → `on_done`，主執行緒不等；**守位置**：外部有東西會在顯示後數百毫秒內把視窗搬到螢幕正中央，所以每 30 ms 讀 `GetWindowRect`，差超過 2 px 就 `SetWindowPos` 放回，至少 0.6 秒且連續 0.3 秒一致才算穩定、上限 1.5 秒、按著滑鼠左鍵不搶、最大化／最小化不守；做完回主執行緒 `finish_unlock`：替身淡出、從清單移除並存檔。放回完成前替身一直在，紀錄也留在清單（當機仍可還原）。**貼齊還原**：解鎖有要求啟用視窗（`activate`）且替身最後的矩形對得上所在螢幕工作區的左半／右半／四角（`win/snap.rs`，容差各邊 24 px、寬高 40 px）時，`on_done` 之後等 250 ms，讓真視窗取得前景、確認 `GetForegroundWindow` 是它，用 `SendInput` 按 Win+方向鍵（四角是兩組、間隔 150 ms）；多個視窗同時解鎖時用鎖排隊。取不到前景就記 stderr 略過。已知副作用：Windows 的 Snap Assist 可能跳出，是系統行為。
 3. **全部解鎖 / 結束 Haze**：獨立解鎖視窗驗證一次 → 每個鎖跑解鎖流程 → 結束 Haze 再 `std::process::exit`。
 4. **真視窗自己消失**（`TargetDestroyed`）：`Locks::on_guard` 從清單移除、`audio.release_nowait`，app 關替身、存檔。守衛藏起來的對話框有變時回報 `PopupsChanged`，記進清單存檔（B1）。
-5. **當機還原**（啟動時）：`lock::recover_after_crash` → `lock_store::load`（讀不懂的檔改名 `.bad`、讀得出來的部分照還原）→ 每個鎖核對 pid + 啟動時間 + 執行檔、對話框核對還活著且 pid 對得上 → `put_back`（解鎖共用的同一段）→ `audio::recover` → 清存檔。不重新上鎖。
+5. **當機還原**（啟動時）：`lock::recover_after_crash` → `lock_store::load`（讀不懂的檔改名 `.bad`、讀得出來的部分照還原）→ 每個鎖核對 pid + 啟動時間 + 執行檔、對話框核對還活著且 pid 對得上 → 每個視窗各開執行緒並行 `put_back`（解鎖共用的同一段，含守位置，全部 join 才繼續）→ `audio::recover` → 清存檔。不重新上鎖。
 6. **深淺色變化**：所有替身、解鎖視窗即時換色。

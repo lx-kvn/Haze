@@ -15,9 +15,12 @@ use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect};
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, IsWindowVisible, SHOW_WINDOW_CMD, SW_HIDE,
-    SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SetWindowPlacement,
-    WINDOWPLACEMENT, WS_EX_TOOLWINDOW,
+    SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE,
+    SWP_NOZORDER, SetWindowPlacement, SetWindowPos, WINDOWPLACEMENT, WS_EX_TOOLWINDOW,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+
+use std::time::{Duration, Instant};
 
 use super::window_info::{DpiScope, is_window_alive};
 use crate::model::{Hwnd, Placement, ShowState};
@@ -145,6 +148,89 @@ pub fn set(hwnd: Hwnd, p: Placement) {
     apply(hwnd, p, cmd);
 }
 
+
+// ───────────────────────── 放回後守位置 ─────────────────────────
+// 實測（docs/review-2026-12-02.md）：任何「藏起來再顯示」的視窗，約 10～40 ms 內會被某個沒找到的外部東西搬到
+// 螢幕正中央，大約 450 ms 後才穩定。放回之後守一小段時間，位置跟目標不同就放回去。
+
+/// 目標跟實際差多少像素以內算一樣。
+pub(crate) const HOLD_TOLERANCE_PX: i32 = 2;
+/// 每隔多久看一次。
+const HOLD_POLL: Duration = Duration::from_millis(30);
+/// 守的總時間上限。
+pub(crate) const HOLD_MAX_MS: u64 = 1500;
+/// 至少守這麼久……
+pub(crate) const HOLD_MIN_MS: u64 = 600;
+/// ……而且最近這麼久都沒有不一致，才算穩定。
+pub(crate) const HOLD_QUIET_MS: u64 = 300;
+
+/// 實際矩形跟目標差超過容許值（任一邊）就需要放回去。
+pub(crate) fn needs_fix(actual: RECT, target: RECT) -> bool {
+    let d = |a: i32, b: i32| (a - b).abs() > HOLD_TOLERANCE_PX;
+    d(actual.left, target.left) || d(actual.top, target.top) || d(actual.right, target.right) || d(actual.bottom, target.bottom)
+}
+
+/// 穩定了嗎：已經守了 `elapsed_ms`，距離最後一次發現不一致過了 `since_mismatch_ms`
+/// （從沒不一致過就傳 `elapsed_ms`）。
+pub(crate) fn is_stable(elapsed_ms: u64, since_mismatch_ms: u64) -> bool {
+    elapsed_ms >= HOLD_MIN_MS && since_mismatch_ms >= HOLD_QUIET_MS
+}
+
+fn left_button_down() -> bool {
+    // 最高位元 = 正按著
+    unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 }
+}
+
+/// 守位置：只對一般狀態做（最大化／最小化跳過）。每 30 ms 讀實際矩形，不對就用
+/// `SetWindowPos`（不啟用、不動前後順序）放回；使用者按著滑鼠左鍵時不搶，改成再等；
+/// 視窗不見就結束。最多 1.5 秒，至少 0.6 秒且連續 0.3 秒沒有不一致就提早結束。
+/// 呼叫端要在視窗還是全透明時呼叫，這樣被搬走的那幾十毫秒使用者看不到。
+pub fn hold(hwnd: Hwnd, target: Placement) {
+    if target.state != ShowState::Normal || target.width <= 0 || target.height <= 0 {
+        return;
+    }
+    let want = screen_rect(target);
+    let start = Instant::now();
+    let mut last_mismatch = start;
+    loop {
+        if !is_window_alive(hwnd) {
+            return;
+        }
+        let elapsed = start.elapsed();
+        if elapsed.as_millis() as u64 >= HOLD_MAX_MS {
+            return;
+        }
+        if left_button_down() {
+            // 使用者可能正在拖視窗：不搶，並且把這段時間當成「還不穩定」
+            last_mismatch = Instant::now();
+        } else {
+            let _dpi = DpiScope::physical();
+            let h = hwnd.to_win();
+            let mut cur = RECT::default();
+            if unsafe { GetWindowRect(h, &mut cur) }.is_err() {
+                return;
+            }
+            if needs_fix(cur, want) {
+                last_mismatch = Instant::now();
+                unsafe {
+                    let _ = SetWindowPos(
+                        h,
+                        None,
+                        want.left,
+                        want.top,
+                        want.right - want.left,
+                        want.bottom - want.top,
+                        SWP_NOACTIVATE | SWP_NOZORDER,
+                    );
+                }
+            } else if is_stable(elapsed.as_millis() as u64, last_mismatch.elapsed().as_millis() as u64) {
+                return;
+            }
+        }
+        std::thread::sleep(HOLD_POLL);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -211,5 +297,36 @@ mod tests {
     #[test]
     fn invalid_window_is_none() {
         assert!(read(Hwnd(0)).is_none());
+    }
+
+    #[test]
+    fn needs_fix_uses_two_pixel_tolerance() {
+        let t = r(100, 100, 900, 700);
+        assert!(!needs_fix(t, t));
+        assert!(!needs_fix(r(102, 98, 898, 702), t), "剛好 2 px 算一樣");
+        assert!(needs_fix(r(103, 100, 900, 700), t));
+        assert!(needs_fix(r(100, 100, 900, 703), t), "只有大小不對也要放回");
+        // 被搬到螢幕正中央
+        assert!(needs_fix(r(633, 51, 1433, 651), t));
+    }
+
+    #[test]
+    fn stable_needs_min_time_and_quiet_time() {
+        assert!(!is_stable(0, 0));
+        assert!(!is_stable(599, 599), "還不到最短時間");
+        assert!(is_stable(600, 600));
+        assert!(!is_stable(900, 299), "最近 300 ms 內才又不一致過");
+        assert!(is_stable(900, 300));
+        assert!(!is_stable(500, 500));
+    }
+
+    #[test]
+    fn hold_skips_non_normal_and_dead_windows() {
+        let t0 = Instant::now();
+        let mut p = Placement { x: 0, y: 0, width: 100, height: 100, state: ShowState::Maximized };
+        hold(Hwnd(0x7fff_fff0), p);
+        p.state = ShowState::Normal;
+        hold(Hwnd(0x7fff_fff0), p); // 視窗不存在：馬上結束
+        assert!(t0.elapsed() < Duration::from_millis(500));
     }
 }
