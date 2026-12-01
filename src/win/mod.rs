@@ -7,6 +7,7 @@ pub mod hello;
 pub mod instance;
 pub mod lock;
 pub mod placement;
+pub mod snap;
 pub mod stealth;
 pub mod system;
 pub mod window_info;
