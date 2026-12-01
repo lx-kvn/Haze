@@ -186,6 +186,8 @@ fn bring_to_front(h: Hwnd) -> bool {
 const SNAP_ASSIST_CLASS: &str = "XamlExplorerHostIslandWindow";
 /// 貼齊鍵送出後最多等多久看面板會不會跳出來（實測約 300～400 ms 出現）。
 const SNAP_ASSIST_WAIT: Duration = Duration::from_millis(700);
+/// 偵測到面板之後，先等這麼久再按 Esc（讓它準備好收按鍵）。
+const SNAP_ASSIST_SETTLE: Duration = Duration::from_millis(150);
 
 /// 是不是 Snap Assist 面板：explorer.exe 的 XAML 島、只占半個螢幕寬、幾乎整個高度。
 /// 同一個類別也用在占滿整個螢幕的視窗（例如開始功能表一類），那種寬度等於工作區寬，不算。
@@ -230,24 +232,41 @@ fn send_escape() -> bool {
 /// 貼齊鍵送出之後：等一下看 Snap Assist 面板會不會跳出來，跳出來（前景真的是它）就按一次 Esc 收掉，
 /// 再確認焦點回到真視窗；回不來就自己拉回去。沒跳出來（沒有其他視窗、或使用者關了這個功能）什麼都不按。
 fn dismiss_snap_assist(target: Hwnd) {
-    let deadline = Instant::now() + SNAP_ASSIST_WAIT;
+    let start = Instant::now();
+    let deadline = start + SNAP_ASSIST_WAIT;
     while Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(40));
         if !is_window_alive(target) {
             return;
         }
-        if foreground_is_snap_assist() {
+        if !foreground_is_snap_assist() {
+            continue;
+        }
+        let seen_at = start.elapsed().as_millis();
+        // 面板剛出現的瞬間可能還沒準備好收按鍵（2026-12-02 實測懷疑 Esc 太早），先等一下；
+        // 按完若面板還在前景就再按，最多 3 次。
+        std::thread::sleep(SNAP_ASSIST_SETTLE);
+        let mut presses = 0;
+        while presses < 3 && foreground_is_snap_assist() {
             if !send_escape() {
-                eprintln!("Haze：貼齊還原：Snap Assist 跳出來了，但 Esc 沒送出去");
+                eprintln!("Haze：貼齊還原：Snap Assist 跳出來了（+{seen_at} ms），但 Esc 沒送出去");
                 return;
             }
-            std::thread::sleep(Duration::from_millis(150));
-            if !is_foreground(target) {
-                let _ = bring_to_front(target);
-            }
-            return;
+            presses += 1;
+            std::thread::sleep(Duration::from_millis(200));
         }
+        let gone = !foreground_is_snap_assist();
+        if !is_foreground(target) {
+            let _ = bring_to_front(target);
+        }
+        eprintln!(
+            "Haze：貼齊還原：Snap Assist +{seen_at} ms 出現，按了 {presses} 次 Esc，面板{}，焦點{}真視窗",
+            if gone { "收掉了" } else { "還在" },
+            if is_foreground(target) { "回到" } else { "沒回到" },
+        );
+        return;
     }
+    eprintln!("Haze：貼齊還原：{} ms 內沒有 Snap Assist 跳出來", start.elapsed().as_millis());
 }
 
 /// 全部解鎖時好幾個視窗同時想貼齊：按鍵送給「目前的前景」，所以一次只能一個在做。
