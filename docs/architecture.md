@@ -3,6 +3,8 @@
 - 更新日期：2026-12-01
 - 用詞見 `CONTEXT.md`，設計決策見 `docs/adr/`，技術做法參考 `experiments/`。
 
+> 2026-12-01：六個模組都已實作並整合（`src/app.rs`）。實作時有些 API 比這裡多了參數或函式（例如各畫面多收深淺色、`chrome::install` 要在 `show()` 前呼叫、`bind_now` 在之後），**實際簽名以程式碼為準**，這份保留當作分工時的設計說明。
+
 這份是「各模組對外長什麼樣子」的約定。各模組可以自由決定內部怎麼寫、加私有函式和子模組，但**對外的型別和函式要照這裡**，整合時才接得起來。真的需要改約定，就在自己的模組裡改，並在回報裡講清楚改了什麼、為什麼。
 
 ## 執行緒模型
@@ -20,7 +22,8 @@
 
 ```
 src/
-  main.rs          進入點：單一執行個體、當機還原、啟動 app
+  lib.rs           library：examples 也透過它用各模組
+  main.rs          進入點，只呼叫 app::run()
   model.rs         共用型別（Hwnd、LockProfile、Placement、RgbaImage…）
   app.rs           狀態機：把下面所有模組接起來（最後整合時寫）
   logic/           純邏輯，不呼叫 Windows（可以用 std::env 讀 APPDATA）。全部要有單元測試
