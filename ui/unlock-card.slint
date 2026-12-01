@@ -1,0 +1,523 @@
+import { Theme } from "theme.slint";
+
+// 解鎖卡片：替身視窗（standin.slint）和獨立解鎖視窗（unlock.slint）共用。
+//
+// 動態（apple-design）：
+// - 按鈕按下就有回饋、放開才觸發；曲線一律 cubic-bezier(0.22, 1, 0.36, 1)，近似不彈跳的臨界阻尼彈簧，可以中途打斷。
+// - 密碼錯：輸入框左右小幅擺動、快速收斂（約 0.5 秒）；減少動態效果時改成外框短暫變紅（ADR-0016）。
+// - CPU 繪圖沒有 transform-scale／rotate／drop-shadow，所以縮放用改寬高、陰影用幾層半透明圓角方塊疊出來。
+
+// 鎖頭：鎖環（描邊）+ 鎖身（填色）。open = 解鎖成功時鎖環往上抬。
+export component LockGlyph {
+    in property <bool> open;
+    in property <color> color: Theme.label;
+    width: 22px;
+    height: 26px;
+
+    Path {
+        x: 0;
+        y: root.open ? -5px : 0px;
+        animate y {
+            duration: Theme.spring;
+            easing: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        width: root.width;
+        height: root.height * 13 / 26;
+        viewbox-width: 22;
+        viewbox-height: 13;
+        commands: "M 6 13 L 6 7.5 A 5 5 0 0 1 16 7.5 L 16 13";
+        fill: transparent;
+        stroke: root.color;
+        stroke-width: root.width * 2.2 / 22;
+    }
+
+    Path {
+        x: 0;
+        y: root.height * 11 / 26;
+        width: root.width;
+        height: root.height * 15 / 26;
+        viewbox-width: 22;
+        viewbox-height: 15;
+        commands: "M 3.5 0 L 18.5 0 Q 22 0 22 3.5 L 22 11.5 Q 22 15 18.5 15 L 3.5 15 Q 0 15 0 11.5 L 0 3.5 Q 0 0 3.5 0 Z";
+        fill: root.color;
+        stroke: transparent;
+    }
+}
+
+// 忙碌指示：Apple 的八根輻條，亮的那根順時針轉（每 100 ms 一格）。
+// 只在顯示時才讀 animation-tick()，不顯示就不會一直重畫。
+export component Spinner {
+    in property <color> color: Theme.label;
+    width: 16px;
+    height: 16px;
+    property <int> step: mod(floor(animation-tick() / 100ms), 8);
+
+    for i in 8: Path {
+        width: root.width;
+        height: root.height;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        fill: transparent;
+        stroke: root.color;
+        stroke-width: root.width * 1.6 / 16;
+        opacity: 1 - mod(root.step - i + 8, 8) * 0.11;
+        MoveTo {
+            x: 8 + 3.6 * sin(i * 45deg);
+            y: 8 - 3.6 * cos(i * 45deg);
+        }
+        LineTo {
+            x: 8 + 6.6 * sin(i * 45deg);
+            y: 8 - 6.6 * cos(i * 45deg);
+        }
+    }
+}
+
+// Windows Hello 的臉：四個角 + 眼睛 + 微笑
+component HelloGlyph {
+    in property <color> color: Theme.label;
+    width: 16px;
+    height: 16px;
+    Path {
+        width: root.width;
+        height: root.height;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        commands: "M 1 5 L 1 3 Q 1 1 3 1 L 5 1 M 11 1 L 13 1 Q 15 1 15 3 L 15 5 M 15 11 L 15 13 Q 15 15 13 15 L 11 15 M 5 15 L 3 15 Q 1 15 1 13 L 1 11 M 5.5 6 L 5.5 7 M 10.5 6 L 10.5 7 M 5.2 10.2 Q 8 12.4 10.8 10.2";
+        fill: transparent;
+        stroke: root.color;
+        stroke-width: 1.3px;
+    }
+}
+
+// 卡片裡的次要按鈕（使用 Windows Hello）
+component CardButton {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> hello-icon;
+    callback clicked();
+
+    property <bool> down: ta.pressed && ta.has-hover && root.enabled;
+    property <float> s: root.down ? 0.97 : 1.0;
+    animate s {
+        duration: root.down ? Theme.press : Theme.release;
+        easing: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    height: Theme.field-height;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+
+    Rectangle {
+        width: root.width * root.s;
+        height: root.height * root.s;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: Theme.radius-control;
+        background: Theme.field-fill;
+
+        Rectangle {
+            border-radius: parent.border-radius;
+            background: root.down ? Theme.chrome-pressed : (ta.has-hover && root.enabled ? Theme.chrome-hover : Theme.chrome-hover.with-alpha(0));
+            animate background {
+                duration: root.down ? 60ms : 160ms;
+                easing: cubic-bezier(0.22, 1, 0.36, 1);
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            opacity: root.enabled ? 1 : 0.4;
+            animate opacity { duration: 160ms; }
+            if root.hello-icon: VerticalLayout {
+                alignment: center;
+                HelloGlyph { }
+            }
+            Text {
+                text: root.text;
+                font-size: Theme.font-body;
+                font-weight: 500;
+                color: Theme.label;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// 文字按鈕（使用救援碼、取消）：按下立刻變淡
+component LinkButton {
+    in property <string> text;
+    in property <color> color: Theme.accent;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    min-height: 24px;
+
+    Text {
+        text: root.text;
+        font-size: Theme.font-subhead;
+        color: root.color;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+        opacity: !root.enabled ? 0.35 : (ta.pressed && ta.has-hover ? 0.45 : (ta.has-hover ? 0.8 : 1));
+        animate opacity { duration: ta.pressed ? 0ms : 160ms; }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component UnlockCard inherits Rectangle {
+    in property <string> heading;
+    in property <string> message;
+    in property <bool> hello-available;
+    in property <bool> recovery-available;
+    in property <bool> cancel-available;
+    // true = 不畫卡片底板與陰影（放在獨立解鎖視窗裡，視窗本身就是底板）
+    in property <bool> plain;
+    in property <bool> busy;
+    in property <bool> unlocked;
+    // 卡片看不見時設 false：輸入框不能拿焦點、按鈕不吃滑鼠
+    in property <bool> interactive: true;
+    // 錯誤等待的倒數（秒），由卡片自己每秒減一（ADR-0016）
+    in-out property <int> wait-seconds;
+    in-out property <string> error-text;
+    in-out property <bool> recovery-mode;
+
+    callback submit-password(string);
+    callback submit-recovery(string);
+    callback hello();
+    callback cancel();
+
+    public function focus-field() {
+        if (root.input-enabled) {
+            field.focus();
+        }
+    }
+
+    public function clear() {
+        field.text = "";
+    }
+
+    // 替身在卡片收起時被按了字元鍵：打開卡片並把那個字放進輸入框
+    public function begin-typing(t: string) {
+        field.text = t;
+        field.focus();
+        field.set-selection-offsets(1000000, 1000000);
+    }
+
+    public function shake-and-clear() {
+        field.text = "";
+        if (Theme.reduce-motion) {
+            root.flash-error = true;
+        } else {
+            root.shake-start = animation-tick();
+            root.shaking = true;
+        }
+        root.focus-field();
+    }
+
+    out property <bool> input-enabled: root.interactive && root.wait-seconds <= 0 && !root.unlocked;
+
+    width: Theme.card-width;
+    height: layout.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: root.heading;
+
+    // ── 晃動：sin 擺動 × 平方衰減，只在 shaking 時讀 animation-tick() ──
+    property <bool> shaking;
+    property <duration> shake-start;
+    property <duration> shake-t: root.shaking ? animation-tick() - root.shake-start : 0ms;
+    property <float> shake-decay: max(0, 1 - root.shake-t / 520ms);
+    property <length> shake-x: root.shaking ? 9px * sin(root.shake-t / 1ms * 2.4deg) * root.shake-decay * root.shake-decay : 0px;
+    Timer {
+        interval: 520ms;
+        running: root.shaking;
+        triggered => {
+            root.shaking = false;
+        }
+    }
+
+    // ── 減少動態效果：外框短暫變紅 ──
+    property <bool> flash-error;
+    Timer {
+        interval: 900ms;
+        running: root.flash-error;
+        triggered => {
+            root.flash-error = false;
+        }
+    }
+
+    // ── 倒數 ──
+    Timer {
+        interval: 1s;
+        running: root.wait-seconds > 0;
+        triggered => {
+            root.wait-seconds -= 1;
+        }
+    }
+    changed wait-seconds => {
+        if (root.wait-seconds <= 0) {
+            root.focus-field();
+        }
+    }
+
+    property <string> wait-clock: floor(root.wait-seconds / 60) + ":" + (mod(root.wait-seconds, 60) < 10 ? "0" : "") + mod(root.wait-seconds, 60);
+    property <string> wait-text: root.hello-available ? "請在 " + root.wait-clock + " 後再試，或使用 Windows Hello" : "錯誤太多次，請在 " + root.wait-clock + " 後再試";
+
+    // ── 陰影：幾層半透明圓角方塊（CPU 繪圖沒有 drop-shadow） ──
+    for i in (root.plain ? 0 : 7): Rectangle {
+        x: -(i + 1) * 2.5px;
+        y: -(i + 1) * 2.5px + 8px;
+        width: root.width + (i + 1) * 5px;
+        height: root.height + (i + 1) * 5px;
+        border-radius: Theme.radius-card + (i + 1) * 2.5px;
+        background: Theme.dark ? #00000012 : #00000006;
+    }
+
+    if !root.plain: Rectangle {
+        border-radius: Theme.radius-card;
+        background: Theme.material;
+        border-width: 1px;
+        border-color: Theme.material-border;
+    }
+
+    // 點卡片空白處：不讓點擊穿到底下（替身會以為點了外面），並把焦點交給輸入框
+    TouchArea {
+        enabled: root.interactive;
+        clicked => {
+            root.focus-field();
+        }
+    }
+
+    layout := VerticalLayout {
+        padding-top: root.plain ? 4px : 28px;
+        padding-bottom: root.plain ? 0px : 20px;
+        padding-left: root.plain ? 0px : 24px;
+        padding-right: root.plain ? 0px : 24px;
+        spacing: 0px;
+
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 56px;
+                height: 56px;
+                border-radius: 28px;
+                background: root.unlocked ? Theme.accent : Theme.fill;
+                animate background { duration: Theme.standard; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                LockGlyph {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2 + 1px;
+                    open: root.unlocked;
+                    color: root.unlocked ? Theme.on-accent : Theme.label;
+                }
+            }
+        }
+
+        Rectangle { height: 14px; }
+
+        Text {
+            text: root.heading;
+            font-size: Theme.font-title;
+            font-weight: 600;
+            letter-spacing: Theme.tracking-title;
+            color: Theme.label;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        if root.message != "": VerticalLayout {
+            padding-top: 4px;
+            Text {
+                text: root.message;
+                font-size: Theme.font-subhead;
+                color: Theme.secondary-label;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        Rectangle { height: 18px; }
+
+        // ── 輸入框 ──
+        Rectangle {
+            height: Theme.field-height;
+
+            field-box := Rectangle {
+                x: root.shake-x;
+                width: parent.width;
+                height: parent.height;
+                border-radius: Theme.radius-control;
+                background: Theme.field-fill;
+                opacity: root.input-enabled || root.unlocked ? 1 : 0.55;
+                animate opacity { duration: 160ms; }
+
+                // 焦點／錯誤外框：畫在輸入框外側 3px
+                Rectangle {
+                    x: -3px;
+                    y: -3px;
+                    width: parent.width + 6px;
+                    height: parent.height + 6px;
+                    border-radius: Theme.radius-control + 3px;
+                    border-width: 3px;
+                    background: transparent;
+                    border-color: root.flash-error ? Theme.error-ring : (field.has-focus && root.input-enabled ? Theme.focus-ring : Theme.focus-ring.with-alpha(0));
+                    animate border-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                }
+
+                field := TextInput {
+                    x: 12px;
+                    width: parent.width - 12px - 40px;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    single-line: true;
+                    font-size: Theme.font-body;
+                    color: Theme.label;
+                    letter-spacing: root.recovery-mode ? 0.8px : 0px;
+                    input-type: root.recovery-mode ? InputType.text : InputType.password;
+                    enabled: root.input-enabled;
+                    read-only: root.busy;
+                    selection-background-color: Theme.accent.with-alpha(0.35);
+                    selection-foreground-color: Theme.label;
+                    accessible-label: root.recovery-mode ? "救援碼" : "主密碼";
+                    accepted => {
+                        root.submit();
+                    }
+                    edited => {
+                        root.error-text = "";
+                    }
+                }
+
+                Text {
+                    x: 12px;
+                    width: field.width;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    visible: field.text == "";
+                    text: root.recovery-mode ? "救援碼（XXXX-XXXX-XXXX-XXXX）" : "主密碼";
+                    font-size: Theme.font-body;
+                    color: Theme.tertiary-label;
+                    overflow: elide;
+                }
+
+                // 送出鈕：有字才出現；忙碌時換成轉圈
+                submit-btn := Rectangle {
+                    property <bool> shown: (field.text != "" && root.input-enabled) || root.busy;
+                    property <bool> down: submit-ta.pressed && submit-ta.has-hover;
+                    property <length> size: (self.shown ? 26px : 18px) * (self.down ? 0.9 : 1);
+                    animate size { duration: self.down ? Theme.press : Theme.release; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                    width: self.size;
+                    height: self.size;
+                    x: parent.width - 5px - 13px - self.width / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: self.width / 2;
+                    background: root.busy ? transparent : (self.down ? Theme.accent-pressed : Theme.accent);
+                    opacity: self.shown ? 1 : 0;
+                    animate opacity { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+                    if !root.busy: Path {
+                        width: 12px;
+                        height: 12px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-width: 12;
+                        viewbox-height: 12;
+                        commands: "M 2 6 L 10 6 M 6.5 2.5 L 10 6 L 6.5 9.5";
+                        fill: transparent;
+                        stroke: Theme.on-accent;
+                        stroke-width: 1.6px;
+                    }
+                    if root.busy: Spinner {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        color: Theme.secondary-label;
+                    }
+
+                    submit-ta := TouchArea {
+                        enabled: parent.shown && !root.busy;
+                        clicked => {
+                            root.submit();
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── 錯誤／倒數訊息：固定保留一行高度，出現時版面不跳 ──
+        Rectangle {
+            height: max(28px, msg.preferred-height + 12px);
+            msg := Text {
+                width: parent.width;
+                text: root.wait-seconds > 0 ? root.wait-text : root.error-text;
+                font-size: Theme.font-caption;
+                letter-spacing: Theme.tracking-caption;
+                color: root.wait-seconds > 0 ? Theme.secondary-label : Theme.destructive;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        if root.hello-available: CardButton {
+            text: "使用 Windows Hello";
+            hello-icon: true;
+            enabled: root.interactive && !root.busy && !root.unlocked;
+            clicked => {
+                root.hello();
+            }
+        }
+
+        if root.recovery-available || root.cancel-available: HorizontalLayout {
+            padding-top: 10px;
+            alignment: center;
+            spacing: 20px;
+            if root.recovery-available: LinkButton {
+                text: root.recovery-mode ? "改用主密碼" : "使用救援碼";
+                enabled: root.interactive && !root.busy && !root.unlocked;
+                clicked => {
+                    root.recovery-mode = !root.recovery-mode;
+                    field.text = "";
+                    root.error-text = "";
+                    root.focus-field();
+                }
+            }
+            if root.cancel-available: LinkButton {
+                text: "取消";
+                color: Theme.secondary-label;
+                enabled: root.interactive && !root.busy && !root.unlocked;
+                clicked => {
+                    root.cancel();
+                }
+            }
+        }
+    }
+
+    function submit() {
+        if (field.text == "" || root.busy || !root.input-enabled) {
+            return;
+        }
+        if (root.recovery-mode) {
+            root.submit-recovery(field.text);
+        } else {
+            root.submit-password(field.text);
+        }
+    }
+}

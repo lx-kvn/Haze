@@ -1,6 +1,253 @@
 import { Theme } from "theme.slint";
+import { WindowControls, FullRepaint } from "chrome.slint";
+import { UnlockCard, LockGlyph } from "unlock-card.slint";
 
-// 佔位：由負責的模組改寫。
+// 替身視窗（ADR-0002、0008、0009、0010、0016、0017）。
+// 內容一路延伸到最上緣，左上浮著程式圖示與標題、右上是 WindowControls；沒有獨立的標題橫條。
+// 點遮罩任何地方、按任一鍵、按叉叉（含 Alt+F4）→ 解鎖卡片浮出；Esc 或點卡片外面收回。
 export component StandInWindow inherits Window {
-    background: Theme.background;
+    // ── 遮罩（Rust 設） ──
+    in property <bool> frosted;
+    // 霧化：模糊底圖疊好色、加過抖色的成品（src/ui/standin.rs 的 compose_frost）
+    in property <image> veil-image;
+    in property <color> solid-color: Theme.background;
+
+    // ── 標題區 ──
+    in property <string> app-title;
+    in property <image> app-icon;
+    in property <bool> has-icon;
+
+    // ── 外框狀態（chrome 事件） ──
+    in property <bool> is-maximized;
+    in property <bool> window-active: true;
+    in property <bool> max-hover;
+    in property <bool> max-pressed;
+    in property <bool> repaint-tick;
+
+    // ── 卡片 ──
+    in property <bool> hello-available;
+    in property <bool> busy;
+    in property <bool> unlocked;
+    in-out property <int> wait-seconds;
+    in-out property <string> error-text;
+    out property <bool> card-shown;
+    // 0 = 解鎖，1 = 解鎖後關閉真視窗（按叉叉／Alt+F4 叫出來的）
+    out property <int> card-purpose;
+
+    callback minimize-clicked();
+    callback toggle-maximize-clicked();
+    callback close-clicked();
+    callback submit-password(string);
+    callback hello-clicked();
+    callback is-printable(string) -> bool;
+
+    public function show-card(purpose: int) {
+        if (root.unlocked) {
+            return;
+        }
+        // 已經開著、又按了叉叉：升級成「解鎖後關閉」；反過來不降級
+        if (!root.card-shown || purpose == 1) {
+            root.card-purpose = purpose;
+        }
+        if (!root.card-shown) {
+            root.card-shown = true;
+        }
+        card.focus-field();
+    }
+
+    public function hide-card() {
+        if (!root.card-shown || root.busy || root.unlocked) {
+            return;
+        }
+        root.card-shown = false;
+        root.card-purpose = 0;
+        card.clear();
+        root.error-text = "";
+        scope.focus();
+    }
+
+    public function shake-and-clear() {
+        card.shake-and-clear();
+    }
+
+    public function focus-field() {
+        card.focus-field();
+    }
+
+    title: root.app-title;
+    icon: root.app-icon;
+    default-font-family: Theme.font-family;
+    background: root.frosted ? Theme.background : root.solid-color;
+    // 替身要跟真視窗一樣大，不設最小尺寸（卡片放不下就被裁掉）
+    min-width: 1px;
+    min-height: 1px;
+
+    scope := FocusScope {
+        width: root.width;
+        height: root.height;
+        init => {
+            self.focus();
+        }
+
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                if (root.card-shown) {
+                    root.hide-card();
+                    return accept;
+                }
+                return reject;
+            }
+            if (!root.card-shown && !e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta) {
+                if (e.text == Key.Return || e.text == " ") {
+                    root.show-card(0);
+                    return accept;
+                }
+                if (root.is-printable(e.text)) {
+                    root.show-card(0);
+                    card.begin-typing(e.text);
+                    return accept;
+                }
+            }
+            return reject;
+        }
+
+        FullRepaint {
+            tick: root.repaint-tick;
+        }
+
+        if root.frosted: Image {
+            width: root.width;
+            height: root.height;
+            source: root.veil-image;
+            image-fit: cover;
+        }
+
+        // 卡片浮出時把遮罩壓暗一點（Dim to focus）
+        Rectangle {
+            background: Theme.scrim;
+            opacity: root.card-shown ? 1 : 0;
+            animate opacity { duration: Theme.spring; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        }
+
+        // 點遮罩任何地方：收著就叫出卡片，開著就收回
+        TouchArea {
+            clicked => {
+                if (root.card-shown) {
+                    root.hide-card();
+                } else {
+                    root.show-card(0);
+                }
+            }
+        }
+
+        // ── 卡片收著時的提示 ──
+        idle := VerticalLayout {
+            property <length> lift: root.card-shown && !Theme.reduce-motion ? -12px : 0px;
+            animate lift { duration: Theme.spring; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+            x: round((root.width - self.width) / 2 / 1phx) * 1phx;
+            y: round(((root.height - self.preferred-height) * 0.46 + self.lift) / 1phx) * 1phx;
+            width: max(200px, self.preferred-width);
+            height: self.preferred-height;
+            spacing: 10px;
+            opacity: root.card-shown ? 0 : 1;
+            animate opacity { duration: Theme.standard; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+            HorizontalLayout {
+                alignment: center;
+                LockGlyph {
+                    width: 28px;
+                    height: 33px;
+                    color: Theme.label.with-alpha(0.72);
+                }
+            }
+            Text {
+                text: "已鎖定";
+                font-size: Theme.font-title;
+                font-weight: 600;
+                letter-spacing: Theme.tracking-title;
+                color: Theme.label.with-alpha(0.85);
+                horizontal-alignment: center;
+            }
+            Text {
+                text: "按一下或直接輸入密碼來解鎖";
+                font-size: Theme.font-subhead;
+                letter-spacing: Theme.tracking-caption;
+                color: Theme.secondary-label;
+                horizontal-alignment: center;
+            }
+        }
+
+        // ── 解鎖卡片：從下方 24px 處以臨界阻尼彈簧浮上來；減少動態效果時只淡入 ──
+        card := UnlockCard {
+            property <length> rise: root.card-shown || Theme.reduce-motion ? 0px : 24px;
+            animate rise { duration: Theme.spring; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+            x: round((root.width - self.width) / 2 / 1phx) * 1phx;
+            y: round((max(Theme.title-height, (root.height - self.height) * 0.46) + self.rise) / 1phx) * 1phx;
+            opacity: root.card-shown ? 1 : 0;
+            animate opacity { duration: root.card-shown ? Theme.standard : Theme.fade; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+            visible: self.opacity > 0.001;
+            interactive: root.card-shown;
+
+            heading: root.app-title;
+            message: root.card-purpose == 1 ? "解鎖後會關閉這個視窗" : "輸入主密碼解鎖";
+            hello-available: root.hello-available;
+            cancel-available: root.card-purpose == 1;
+            busy: root.busy;
+            unlocked: root.unlocked;
+            wait-seconds <=> root.wait-seconds;
+            error-text <=> root.error-text;
+
+            submit-password(p) => {
+                root.submit-password(p);
+            }
+            hello => {
+                root.hello-clicked();
+            }
+            cancel => {
+                root.hide-card();
+            }
+        }
+
+        // ── 標題區：浮在內容上，沒有獨立的橫條 ──
+        if root.has-icon: Image {
+            x: 14px;
+            y: (Theme.title-height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            source: root.app-icon;
+            opacity: root.window-active ? 1 : 0.5;
+            animate opacity { duration: 200ms; easing: ease-out; }
+        }
+        Text {
+            x: root.has-icon ? 38px : 16px;
+            y: (Theme.title-height - self.height) / 2;
+            width: max(0px, root.width - self.x - controls.width - Theme.chrome-inset - 12px);
+            text: root.app-title;
+            font-size: Theme.font-subhead;
+            font-weight: 600;
+            letter-spacing: 0.1px;
+            color: Theme.label;
+            overflow: elide;
+            opacity: root.window-active ? 0.9 : 0.45;
+            animate opacity { duration: 200ms; easing: ease-out; }
+        }
+
+        controls := WindowControls {
+            x: root.width - self.width - Theme.chrome-inset;
+            y: (Theme.title-height - Theme.chrome-button-size) / 2;
+            maximized: root.is-maximized;
+            window-active: root.window-active;
+            max-hover: root.max-hover;
+            max-pressed: root.max-pressed;
+            minimize => {
+                root.minimize-clicked();
+            }
+            toggle-maximize => {
+                root.toggle-maximize-clicked();
+            }
+            close => {
+                root.close-clicked();
+            }
+        }
+    }
 }
