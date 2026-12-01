@@ -35,4 +35,18 @@ export global Theme {
     out property <duration> quick: reduce-motion ? 0ms : 120ms;
     out property <duration> standard: reduce-motion ? 150ms : 300ms;
     out property <duration> fade: 200ms;
+
+    // ── 周邊畫面（系統匣選單、設定頁、第一次設定）加的數值 ──
+    // 按下主要按鈕時的底色、主要按鈕上的字
+    out property <color> accent-pressed: dark ? #0A6FD6 : #0062CC;
+    out property <color> on-accent: #FFFFFF;
+    // 分組清單（像 macOS 系統設定）的卡片圓角、列高
+    out property <length> radius-group: 10px;
+    out property <length> row-height: 44px;
+    // 大標題（第一次設定每一頁的標題）
+    out property <length> font-large-title: 26px;
+    // 救援碼這類要一個字一個字抄的內容用等寬字
+    out property <string> font-mono: "Cascadia Mono";
+    // 臨界阻尼彈簧的近似曲線用的時間（Slint 沒有彈簧，用 cubic-bezier(0.22, 1, 0.36, 1) 近似）
+    out property <duration> spring: reduce-motion ? 0ms : 420ms;
 }
