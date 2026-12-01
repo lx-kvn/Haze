@@ -61,7 +61,9 @@ pub fn capture(hwnd: Hwnd) -> Option<RgbaImage> {
             let printed = PrintWindow(h, mem, PRINT_WINDOW_FLAGS(PW_RENDERFULLCONTENT)).as_bool();
             SelectObject(mem, old);
             if printed {
-                img = read_bitmap(screen, bmp, w, ht).filter(|i| !is_all_black(i));
+                img = read_bitmap(screen, bmp, w, ht)
+                    .filter(|i| !is_all_black(i))
+                    .map(|i| undo_dpi_virtualization(h, i));
             }
             if img.is_none() {
                 let old = SelectObject(mem, bmp.into());
@@ -81,6 +83,46 @@ pub fn capture(hwnd: Hwnd) -> Option<RgbaImage> {
         ReleaseDC(None, screen);
         img
     }
+}
+
+/// 不懂螢幕縮放的舊程式（DPI unaware / system aware），Windows 會把它的畫面放大顯示；
+/// 但 PrintWindow 時它照自己以為的小尺寸畫，只畫在左上角，其餘是黑的（2026-12-01 在 125% 縮放下
+/// 用 PowerShell WinForms 視窗實測到：替身只有左上約 80% 有內容）。
+/// 這裡取左上那塊再放大回實際大小。之後會模糊，所以用最近鄰放大就夠了。
+fn undo_dpi_virtualization(h: HWND, img: RgbaImage) -> RgbaImage {
+    use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
+    use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
+
+    let window_dpi = unsafe { GetDpiForWindow(h) };
+    let (mut mx, mut my) = (0u32, 0u32);
+    let monitor = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) };
+    if window_dpi == 0 || unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut mx, &mut my) }.is_err() || mx == 0 {
+        return img;
+    }
+    if mx <= window_dpi {
+        return img;
+    }
+    let src_w = ((img.width as u64 * window_dpi as u64) / mx as u64).max(1) as u32;
+    let src_h = ((img.height as u64 * window_dpi as u64) / mx as u64).max(1) as u32;
+    scale_top_left(&img, src_w, src_h)
+}
+
+/// 取 `img` 左上角 src_w × src_h 那塊，用最近鄰放大回 `img` 原本的大小。
+fn scale_top_left(img: &RgbaImage, src_w: u32, src_h: u32) -> RgbaImage {
+    let (w, h) = (img.width, img.height);
+    let src_w = src_w.min(w);
+    let src_h = src_h.min(h);
+    let mut pixels = vec![0u8; (w * h * 4) as usize];
+    for y in 0..h {
+        let sy = (y as u64 * src_h as u64 / h as u64) as u32;
+        for x in 0..w {
+            let sx = (x as u64 * src_w as u64 / w as u64) as u32;
+            let s = ((sy * w + sx) * 4) as usize;
+            let d = ((y * w + x) * 4) as usize;
+            pixels[d..d + 4].copy_from_slice(&img.pixels[s..s + 4]);
+        }
+    }
+    RgbaImage { width: w, height: h, pixels }
 }
 
 /// 把點陣圖讀成 RGBA（由上到下）。點陣圖這時不能被選在任何 DC 裡。
@@ -322,5 +364,26 @@ mod tests {
     fn invalid_window_is_rejected() {
         assert!(hide(Hwnd(0)).is_err());
         assert!(capture(Hwnd(0)).is_none());
+    }
+}
+
+#[cfg(test)]
+mod dpi_tests {
+    use super::*;
+
+    #[test]
+    fn scale_top_left_stretches_corner() {
+        // 4×4，左上 2×2 是白，其他黑；放大後整張都該是白
+        let mut pixels = vec![0u8; 4 * 4 * 4];
+        for y in 0..2 {
+            for x in 0..2 {
+                let i = (y * 4 + x) * 4;
+                pixels[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
+            }
+        }
+        let img = RgbaImage { width: 4, height: 4, pixels };
+        let out = scale_top_left(&img, 2, 2);
+        assert_eq!((out.width, out.height), (4, 4));
+        assert!(out.pixels.chunks(4).all(|p| p == [255, 255, 255, 255]));
     }
 }

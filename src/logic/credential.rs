@@ -54,7 +54,7 @@ impl CredentialStore {
     pub fn set_password(&mut self, path: &Path, password: &str) -> io::Result<String> {
         let code = generate_recovery_code(&mut OsRng);
         let next = CredentialStore {
-            password: Some(hash(password.as_bytes())?),
+            password: Some(hash(normalize_width(password).as_bytes())?),
             recovery: Some(hash(normalize_recovery(&code).as_bytes())?),
         };
         let bytes = serde_json::to_vec_pretty(&next).map_err(io::Error::other)?;
@@ -64,7 +64,7 @@ impl CredentialStore {
     }
 
     pub fn verify_password(&self, password: &str) -> bool {
-        self.password.as_deref().is_some_and(|h| verify(h, password.as_bytes()))
+        self.password.as_deref().is_some_and(|h| verify(h, normalize_width(password).as_bytes()))
     }
 
     /// 不分大小寫、忽略連字號和空白。長度或字元不對的直接回 false，不花時間算雜湊。
@@ -106,8 +106,21 @@ fn generate_recovery_code<R: Rng + ?Sized>(rng: &mut R) -> String {
 }
 
 /// 去掉連字號和各種空白，轉大寫。
+/// 全形英數符號（U+FF01～U+FF5E）和全形空白換成半形。
+/// 同一組密碼用全形或半形打都要算對，不然設定時開著全形、解鎖時是半形，就再也解不開了。
+fn normalize_width(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            '\u{FF01}'..='\u{FF5E}' => char::from_u32(c as u32 - 0xFEE0).unwrap_or(c),
+            '\u{3000}' => ' ',
+            _ => c,
+        })
+        .collect()
+}
+
 fn normalize_recovery(code: &str) -> String {
-    code.chars()
+    normalize_width(code)
+        .chars()
         .filter(|c| *c != '-' && !c.is_whitespace())
         .flat_map(char::to_uppercase)
         .collect()
@@ -115,6 +128,18 @@ fn normalize_recovery(code: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn full_width_password_matches_half_width() {
+        let dir = super::paths::test_dir("credential-width");
+        let path = dir.join("credential.json");
+        let mut store = super::CredentialStore::default();
+        store.set_password(&path, "ａｂｃ１２３！").unwrap();
+        assert!(store.verify_password("abc123!"));
+        assert!(store.verify_password("ａｂｃ１２３！"));
+        assert!(!store.verify_password("abc124!"));
+        assert_eq!(super::normalize_width("中文　ａ"), "中文 a");
+    }
+
     use super::*;
 
     fn assert_code_format(code: &str) {
@@ -158,7 +183,8 @@ mod tests {
     fn normalize() {
         assert_eq!(normalize_recovery("hz7k-2mqp 9xwd\t4trb\n"), "HZ7K2MQP9XWD4TRB");
         assert_eq!(normalize_recovery(" - - "), "");
-        assert_eq!(normalize_recovery("ＡＢ"), "ＡＢ"); // 全形不轉成半形：之後字元檢查會擋掉
+        // 全形也轉成半形：開著全形打救援碼一樣要能用
+        assert_eq!(normalize_recovery("ｈｚ７ｋ－２ｍｑｐ"), "HZ7K2MQP");
     }
 
     #[test]

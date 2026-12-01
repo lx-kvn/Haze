@@ -54,6 +54,13 @@ pub fn run() {
         return;
     };
 
+    // Haze 的畫面只有密碼和救援碼要打，都是英數。關掉這條執行緒的輸入法，跟 Windows 的密碼框一樣：
+    // 不然 Slint 在密碼框也會開輸入法，注音組字、全半形切換都會在密碼框裡打轉（實測會卡住）。
+    // 一定要在建立任何視窗之前呼叫。之後如果有要打中文的欄位，要改成只對密碼框關。
+    unsafe {
+        let _ = windows::Win32::UI::Input::Ime::ImmDisableIME(windows::Win32::System::Threading::GetCurrentThreadId());
+    }
+
     recover_after_crash();
 
     let settings = Settings::load(&paths::settings_file());
