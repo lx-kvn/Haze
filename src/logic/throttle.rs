@@ -117,7 +117,7 @@ impl Throttle {
         Some(cap)
     }
 
-    /// 記一次錯誤（主密碼、救援碼都算，ADR-0016）。呼叫端記完要 `save`。
+    /// 記一次錯誤（主密碼、忘記密碼時的 Windows 帳號密碼都算，ADR-0016）。呼叫端記完要 `save`。
     pub fn record_failure(&mut self, now: SystemTime) -> FailureOutcome {
         self.failures = self.failures.saturating_add(1);
         match wait_for(self.failures) {
