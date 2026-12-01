@@ -1,6 +1,176 @@
+// 系統匣選單（ADR-0013）：自己畫的 Apple 風格選單。
+// 視窗本身由 Rust 設成無邊框、不在工作列、置頂，圓角和陰影交給 DWM（CPU 繪圖畫不出陰影）。
+// 出現時：整個視窗由 Rust 淡入，內容從選單長出來的方向滑一小段（往系統匣那邊靠）。
 import { Theme } from "theme.slint";
+import { LockGlyph } from "form-controls.slint";
 
-// 佔位：由負責的模組改寫。
+component MenuItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> highlighted;
+    callback activated();
+    callback hover(bool);
+
+    height: 28px;
+    property <bool> down: ta.pressed && ta.has-hover;
+
+    // 高亮底板：左右各縮 5px，圓角（macOS 選單的樣子）
+    Rectangle {
+        x: 5px;
+        width: parent.width - 10px;
+        border-radius: 6px;
+        background: !root.enabled ? transparent
+            : root.down ? Theme.accent-pressed
+            : root.highlighted ? Theme.accent
+            : Theme.accent.with-alpha(0);
+        // 滑進來立刻亮，離開時稍微慢一點熄掉
+        animate background { duration: root.highlighted ? 0ms : 120ms; easing: ease-out; }
+    }
+    Text {
+        x: 16px;
+        width: parent.width - 32px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: Theme.font-body;
+        color: !root.enabled ? Theme.tertiary-label : (root.highlighted || root.down ? Theme.on-accent : Theme.label);
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        changed has-hover => { root.hover(self.has-hover); }
+        clicked => { root.activated(); }
+    }
+}
+
+component MenuSeparator inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        x: 14px;
+        width: parent.width - 28px;
+        height: 1px;
+        background: Theme.separator;
+        opacity: 0.5;
+    }
+}
+
 export component TrayMenuWindow inherits Window {
-    background: Theme.background;
+    title: "Haze";
+    no-frame: true;
+    always-on-top: true;
+    default-font-family: Theme.font-family;
+    background: Theme.dark ? #2C2C2E : #F6F6F6;
+
+    in property <string> header-text;
+    in property <bool> can-unlock-all;
+    // 選單往上長（系統匣在下面）時為 true，內容從下面滑上來
+    in property <bool> opens-up: true;
+    // Rust 在視窗顯示後設成 true，觸發進場動畫
+    in property <bool> shown;
+    // Rust 切換這個值，讓一個蓋滿全視窗的透明方塊變動，逼整個畫面重畫（改成分層視窗後畫面會被丟掉）
+    in property <bool> repaint-tick;
+    // 鍵盤／滑鼠目前選到哪一項：0 全部解鎖、1 設定…、2 結束 Haze，-1 沒有
+    in-out property <int> selected: -1;
+
+    // 0 全部解鎖、1 設定、2 結束
+    callback action(int);
+    callback dismiss();
+
+    out property <length> panel-width: 232px;
+    out property <length> panel-height: layout.preferred-height;
+
+    width: self.panel-width;
+    height: self.panel-height;
+    forward-focus: fs;
+
+    // 內容滑一小段：開往上就從下面 6px 滑上來
+    property <length> offset: root.shown || Theme.reduce-motion ? 0px : (root.opens-up ? 6px : -6px);
+
+    Rectangle {
+        background: root.repaint-tick ? #00000001 : #00000000;
+    }
+
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.dismiss();
+                return accept;
+            }
+            if (event.text == Key.DownArrow || event.text == Key.Tab) {
+                root.selected = root.next(root.selected, 1);
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                root.selected = root.next(root.selected, -1);
+                return accept;
+            }
+            if (event.text == Key.Return || event.text == " ") {
+                if (root.selected >= 0) {
+                    root.action(root.selected);
+                }
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // 下一個可以選的項目（全部解鎖停用時跳過）
+    function next(from: int, step: int) -> int {
+        let start = from < 0 ? (step > 0 ? -1 : 3) : from;
+        let a = Math.mod(start + step + 3, 3);
+        if (a == 0 && !root.can-unlock-all) {
+            return Math.mod(a + step + 3, 3);
+        }
+        return a;
+    }
+
+    layout := VerticalLayout {
+        y: root.offset;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        animate y { duration: 260ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+        // 最上方：鎖了幾個視窗
+        Rectangle {
+            height: 30px;
+            LockGlyph {
+                x: 16px;
+                y: (parent.height - self.height) / 2;
+                width: 10px;
+                height: 12.5px;
+                tint: Theme.secondary-label;
+            }
+            Text {
+                x: 34px;
+                width: parent.width - 50px;
+                height: parent.height;
+                vertical-alignment: center;
+                text: root.header-text;
+                font-size: Theme.font-caption;
+                font-weight: 600;
+                letter-spacing: 0.2px;
+                color: Theme.secondary-label;
+            }
+        }
+        MenuSeparator { }
+        MenuItem {
+            text: "全部解鎖";
+            enabled: root.can-unlock-all;
+            highlighted: root.selected == 0;
+            hover(h) => { if (h) { root.selected = 0; } else if (root.selected == 0) { root.selected = -1; } }
+            activated => { root.action(0); }
+        }
+        MenuItem {
+            text: "設定…";
+            highlighted: root.selected == 1;
+            hover(h) => { if (h) { root.selected = 1; } else if (root.selected == 1) { root.selected = -1; } }
+            activated => { root.action(1); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            text: "結束 Haze";
+            highlighted: root.selected == 2;
+            hover(h) => { if (h) { root.selected = 2; } else if (root.selected == 2) { root.selected = -1; } }
+            activated => { root.action(2); }
+        }
+    }
 }
