@@ -139,8 +139,8 @@ mod tests {
 
     #[test]
     fn command_line_is_quoted() {
-        let exe = PathBuf::from(r"C:\Program Files\Haze\haze.exe");
-        assert_eq!(command_line(&exe), r#""C:\Program Files\Haze\haze.exe""#);
+        let exe = PathBuf::from(r"C:\Program Files\Haze\Haze.exe");
+        assert_eq!(command_line(&exe), r#""C:\Program Files\Haze\Haze.exe""#);
     }
 
     /// 寫進測試用的值名（不是 Haze），測完立刻刪掉，不會真的開機啟動任何東西。

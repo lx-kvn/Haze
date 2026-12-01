@@ -69,7 +69,7 @@ impl AudioGuard {
         let shared = snapshot.clone();
         let tx2 = tx.clone();
         let thread = std::thread::Builder::new()
-            .name("haze-audio".into())
+            .name("Haze-Audio".into())
             .spawn(move || audio_thread(rx, tx2, shared, Box::new(on_change)))
             .ok();
         AudioGuard { tx: Mutex::new(tx), snapshot, thread: Mutex::new(thread) }

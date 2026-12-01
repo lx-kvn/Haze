@@ -12,16 +12,12 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, Image, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer};
-use windows::Win32::Foundation::RECT;
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect};
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowPlacement, IsIconic, IsZoomed, SW_MAXIMIZE, SW_SHOWMAXIMIZED, SW_SHOWMINNOACTIVE, SW_SHOWNORMAL,
-    SetWindowPlacement, ShowWindow, WINDOWPLACEMENT,
-};
+use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SW_MAXIMIZE, ShowWindow};
 
 use super::StandInWindow as StandInUi;
 use super::chrome::{self, ChromeEvent, ChromeOptions};
 pub use super::unlock::Card;
+use crate::win::placement;
 use crate::model::{ColorScheme, Hwnd, Placement, Rgba, RgbaImage, ShowState, VeilColors, VeilStyle};
 
 pub struct StandInParams {
@@ -353,31 +349,15 @@ pub(crate) fn to_image(img: &RgbaImage) -> Image {
 }
 
 // ───────────────────────── 位置大小 ─────────────────────────
-
-/// rcNormalPosition 是「工作區座標」（扣掉工作列之類），跟螢幕座標差一個工作區偏移。
-fn workspace_offset(r: &RECT) -> (i32, i32) {
-    let mon = unsafe { MonitorFromRect(r, MONITOR_DEFAULTTONEAREST) };
-    let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-    unsafe {
-        let _ = GetMonitorInfoW(mon, &mut mi);
-    }
-    (mi.rcWork.left - mi.rcMonitor.left, mi.rcWork.top - mi.rcMonitor.top)
-}
+// 讀寫的實作統一在 `win::placement`（實體像素外框矩形＋狀態、貼齊用實際矩形、包在 DpiScope 裡）。
 
 fn read_placement(h: Hwnd) -> Option<Placement> {
-    let hwnd = h.to_win();
-    let mut wp = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
-    unsafe { GetWindowPlacement(hwnd, &mut wp) }.ok()?;
-    let r = wp.rcNormalPosition;
-    let (ox, oy) = workspace_offset(&r);
-    let state = if unsafe { IsIconic(hwnd) }.as_bool() {
-        ShowState::Minimized
-    } else if unsafe { IsZoomed(hwnd) }.as_bool() {
-        ShowState::Maximized
-    } else {
-        ShowState::Normal
-    };
-    Some(Placement { x: r.left + ox, y: r.top + oy, width: r.right - r.left, height: r.bottom - r.top, state })
+    placement::read(h)
+}
+
+/// 替身顯示時的方式：最小化不搶焦點，其他照常顯示。
+fn stand_in_cmd(state: ShowState) -> windows::Win32::UI::WindowsAndMessaging::SHOW_WINDOW_CMD {
+    placement::show_cmd_for(state, state != ShowState::Minimized)
 }
 
 /// 把替身放到上鎖時真視窗的位置。
@@ -388,34 +368,13 @@ fn read_placement(h: Hwnd) -> Option<Placement> {
 /// （2026-12-01 鎖最大化的 Chrome 實測到）。
 fn place(h: Hwnd, p: Placement) {
     if p.state != ShowState::Maximized {
-        apply_placement(h, p);
+        placement::apply(h, p, stand_in_cmd(p.state));
         return;
     }
-    apply_placement(h, Placement { state: ShowState::Normal, ..p });
-    slint::Timer::single_shot(std::time::Duration::from_millis(40), move || unsafe {
+    placement::apply(h, Placement { state: ShowState::Normal, ..p }, stand_in_cmd(ShowState::Normal));
+    slint::Timer::single_shot(Duration::from_millis(40), move || unsafe {
         let _ = ShowWindow(h.to_win(), SW_MAXIMIZE);
     });
-}
-
-fn apply_placement(h: Hwnd, p: Placement) {
-    if p.width <= 0 || p.height <= 0 {
-        return;
-    }
-    let screen = RECT { left: p.x, top: p.y, right: p.x + p.width, bottom: p.y + p.height };
-    let (ox, oy) = workspace_offset(&screen);
-    let wp = WINDOWPLACEMENT {
-        length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
-        showCmd: match p.state {
-            ShowState::Normal => SW_SHOWNORMAL.0 as u32,
-            ShowState::Maximized => SW_SHOWMAXIMIZED.0 as u32,
-            ShowState::Minimized => SW_SHOWMINNOACTIVE.0 as u32,
-        },
-        rcNormalPosition: RECT { left: p.x - ox, top: p.y - oy, right: p.x - ox + p.width, bottom: p.y - oy + p.height },
-        ..Default::default()
-    };
-    unsafe {
-        let _ = SetWindowPlacement(h.to_win(), &wp);
-    }
 }
 
 #[cfg(test)]
