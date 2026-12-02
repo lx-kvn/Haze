@@ -235,11 +235,13 @@ export component StandInWindow inherits Window {
         }
 
         // ── 標題區：浮在內容上，沒有獨立的橫條 ──
+        // 位置、大小都對齊整數實體像素：125% 時 14px 會落在 17.5 格，CPU 繪圖會把圖往右下推半格再砍掉尾巴，
+        // 右邊和下面就少 1～2 排（2026-12-03 使用者回報）
         if root.has-icon: Image {
-            x: 14px;
-            y: (Theme.title-height - self.height) / 2;
-            width: 16px;
-            height: 16px;
+            x: round(14px / 1phx) * 1phx;
+            y: round((Theme.title-height - self.height) / 2 / 1phx) * 1phx;
+            width: round(16px / 1phx) * 1phx;
+            height: self.width;
             source: root.app-icon;
             opacity: root.window-active ? 1 : 0.5;
             animate opacity { duration: 200ms; easing: ease-out; }
