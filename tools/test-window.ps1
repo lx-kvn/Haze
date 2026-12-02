@@ -1,4 +1,4 @@
-param([string]$Name = "A", [int]$X = 200, [int]$Y = 150, [switch]$ModalForm)
+param([string]$Name = "A", [int]$X = 200, [int]$Y = 150, [switch]$ModalForm, [switch]$Sound)
 # Haze 實測用的測試視窗（Windows Forms）。內容是假的機密資料，拿來代替使用者的程式。
 # 有時鐘（看霧化底圖是不是靜態的）、「5 秒後自己叫出來」（測守衛）、「5 秒後跳對話框」（測對話框也要藏）、
 # 關閉時會問一下（測「解鎖後關閉」）。
@@ -57,6 +57,9 @@ $f.Add_FormClosing({
     $r = [Windows.Forms.MessageBox]::Show($f, "要關閉測試視窗 $Name 嗎？", "確認", "YesNo")
     if ($r -ne "Yes") { $_.Cancel = $true }
 })
+
+# -Sound：一直重複播系統音效，測上鎖靜音、解鎖恢復聲音（ADR-0005）
+if ($Sound) { (New-Object System.Media.SoundPlayer "$env:WINDIR\Media\Alarm01.wav").PlayLooping() }
 
 # 預設像一般程式那樣開（Application.Run）：被 Haze 藏起來不會有任何反應。
 # 加 -ModalForm 改用 ShowDialog：這種窗口被外部藏起來時，WinForms 會自己當成要關閉、
