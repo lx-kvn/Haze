@@ -12,7 +12,9 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, Image, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer};
-use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SW_MAXIMIZE, ShowWindow};
+use windows::Win32::UI::WindowsAndMessaging::{
+    HWND_TOPMOST, IsIconic, SW_MAXIMIZE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, ShowWindow,
+};
 
 use super::StandInWindow as StandInUi;
 use super::chrome::{self, ChromeEvent, ChromeOptions};
@@ -227,6 +229,16 @@ impl StandIn {
 
     pub fn card(&self) -> Card {
         Card::StandIn(self.ui.as_weak())
+    }
+
+    /// 解鎖一開始就把替身固定在最上層：真視窗要在它下面放回、守位置、變回不透明，
+    /// 最後只有替身淡出露出真視窗。不固定的話，真視窗取得前景會先蓋過替身，替身又浮上來播淡出，
+    /// 看起來就是「回來了又閃一下替身」（2026-12-02 實測）。替身淡出後就丟掉，不用改回來。
+    pub fn keep_on_top(&self) {
+        let Some(h) = self.hwnd() else { return };
+        unsafe {
+            let _ = SetWindowPos(h.to_win(), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
     }
 
     /// 解鎖成功：鎖頭打開，替身淡出後關掉。真視窗請在呼叫前先放回原位（淡出時看到的就是它）。

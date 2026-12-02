@@ -501,6 +501,9 @@ impl App {
     fn unlock(&mut self, id: LockId, close_target: bool) {
         let placement = self.stand_ins.get(&id).map(|s| s.placement());
         let Some(placement) = placement.or_else(|| self.registry.get(id).map(|e| e.placement)) else { return };
+        if let Some(s) = self.stand_ins.get(&id) {
+            s.keep_on_top();
+        }
         self.registry.unlock(id, placement, !close_target, move || {
             post(move |app| app.finish_unlock(id, close_target))
         });
