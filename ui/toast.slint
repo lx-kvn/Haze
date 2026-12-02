@@ -55,7 +55,8 @@ export component ToastWindow inherits Window {
         y: (root.height - self.height) / 2;
         width: root.glyph-w;
         height: 16px;
-        color: Theme.label.with-alpha(0.8);
+        // 實心（小提示底色固定，算好等於 80% 的字色）
+        color: Theme.dark ? #D8D8D9 : #333333;
     }
     label := Text {
         x: root.pad-l + root.glyph-w + root.gap;

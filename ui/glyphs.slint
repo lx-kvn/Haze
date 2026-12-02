@@ -18,7 +18,8 @@ export component LockShape {
     height: 27px;
 
     // 翻幾度（0 = 鎖上，180 = 翻到右邊）、抬多高（原稿座標單位）、鎖身往左移多少
-    property <angle> flip: root.open ? 180deg : 0deg;
+    // 140°：翻到 180° 整個跑到右邊看起來不平衡（2026-12-02 使用者回饋，建議 130～150°）
+    property <angle> flip: root.open ? 140deg : 0deg;
     property <float> lift: root.open ? 46 : 0;
     property <float> shift: root.open ? -24 : 0;
     animate flip {
@@ -41,44 +42,53 @@ export component LockShape {
         y - root.lift
     }
 
-    // 鎖環：畫的範圍比圖示大（往右多一倍），翻出去的部分才不會被切掉
-    Path {
-        x: -root.width * 0.3;
-        y: -root.height * 0.3;
-        width: root.width * 1.9;
-        height: root.height * 1.6;
-        viewbox-x: -177.1;
-        viewbox-y: -215.9;
-        viewbox-width: 1121.8;
-        viewbox-height: 1151.2;
-        fill: transparent;
-        stroke: root.color;
-        stroke-width: root.width * 65 / 590.4;
-        MoveTo { x: root.fx(123.8); y: root.fy(300.2); }
-        LineTo { x: root.fx(123.8); y: root.fy(224.4); }
-        CubicTo {
-            control-1-x: root.fx(123.8); control-1-y: root.fy(111.7);
-            control-2-x: root.fx(197.1); control-2-y: root.fy(32.5);
-            x: root.fx(295.2); y: root.fy(32.5);
-        }
-        CubicTo {
-            control-1-x: root.fx(390.9); control-1-y: root.fy(32.5);
-            control-2-x: root.fx(466.6); control-2-y: root.fy(109.0);
-            x: root.fx(466.6); y: root.fy(227.8);
-        }
-        // 右腳往下多畫一段（藏在鎖身後面）
-        LineTo { x: root.fx(466.6); y: root.fy(400); }
-    }
+    // **顏色要給不透明的**：鎖環和鎖身有重疊（右腳藏在鎖身後面），半透明的話重疊處會疊兩次、看得出結構（2026-12-02 使用者回饋）。
+    // 試過把整個鎖頭包一層再套 opacity：CPU 繪圖的 opacity 還是一塊一塊分開套，沒用。所以這裡直接把透明度拿掉，
+    // 要淡一點的鎖頭請呼叫端自己挑看起來一樣的實心灰色。
+    property <color> solid: root.color.with-alpha(1);
 
-    // 鎖身
-    Path {
-        x: root.width * root.shift / 590.4;
+    Rectangle {
         width: root.width;
         height: root.height;
-        viewbox-width: 590.4;
-        viewbox-height: 719.5;
-        commands: "M 458.4 279.4 C 531.3 279.4 590.4 338.6 590.4 411.4 L 590.4 587.5 C 590.4 660.3 531.3 719.5 458.4 719.5 L 132.0 719.5 C 59.2 719.5 0 660.3 0 587.5 L 0 411.4 C 0 338.6 59.2 279.4 132.0 279.4 Z";
-        fill: root.color;
-        stroke: transparent;
+        // 鎖環：畫的範圍比圖示大（往右多一倍），翻出去的部分才不會被切掉
+        Path {
+            x: -root.width * 0.3;
+            y: -root.height * 0.3;
+            width: root.width * 1.9;
+            height: root.height * 1.6;
+            viewbox-x: -177.1;
+            viewbox-y: -215.9;
+            viewbox-width: 1121.8;
+            viewbox-height: 1151.2;
+            fill: transparent;
+            stroke: root.solid;
+            stroke-width: root.width * 65 / 590.4;
+            MoveTo { x: root.fx(123.8); y: root.fy(300.2); }
+            LineTo { x: root.fx(123.8); y: root.fy(224.4); }
+            CubicTo {
+                control-1-x: root.fx(123.8); control-1-y: root.fy(111.7);
+                control-2-x: root.fx(197.1); control-2-y: root.fy(32.5);
+                x: root.fx(295.2); y: root.fy(32.5);
+            }
+            CubicTo {
+                control-1-x: root.fx(390.9); control-1-y: root.fy(32.5);
+                control-2-x: root.fx(466.6); control-2-y: root.fy(109.0);
+                x: root.fx(466.6); y: root.fy(227.8);
+            }
+            // 右腳往下多畫一段（藏在鎖身後面）
+            LineTo { x: root.fx(466.6); y: root.fy(400); }
+        }
+
+        // 鎖身
+        Path {
+            x: root.width * root.shift / 590.4;
+            width: root.width;
+            height: root.height;
+            viewbox-width: 590.4;
+            viewbox-height: 719.5;
+            commands: "M 458.4 279.4 C 531.3 279.4 590.4 338.6 590.4 411.4 L 590.4 587.5 C 590.4 660.3 531.3 719.5 458.4 719.5 L 132.0 719.5 C 59.2 719.5 0 660.3 0 587.5 L 0 411.4 C 0 338.6 59.2 279.4 132.0 279.4 Z";
+            fill: root.solid;
+            stroke: transparent;
+        }
     }
 }

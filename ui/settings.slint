@@ -73,7 +73,7 @@ component VeilTile inherits Rectangle {
             LockGlyph {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                tint: Theme.dark ? #FFFFFFB0 : #0000008C;
+                tint: Theme.dark ? #C2C2C6 : #6E6E73;
             }
         }
         // CPU 繪圖的 clip 只裁成方形、不管圓角（2026-12-02 使用者發現霧化預覽的色塊跑出圓角）：
@@ -313,6 +313,13 @@ export component SettingsWindow inherits Window {
     callback color-edited(int, string);   // 0 淺色純色、1 淺色霧化、2 深色純色、3 深色霧化
     callback reset-colors();
     callback record-clicked(int);         // 1 上鎖、2 全部解鎖
+    // 錄製中收到的按鍵：文字、按下／放開、ctrl、alt、shift、win（src/ui/settings.rs 的 recorder 翻成虛擬鍵碼）
+    callback rec-key(string, bool, bool, bool, bool, bool);
+    // 錄製中焦點跑掉了（點了別的地方）＝取消
+    callback rec-lost-focus();
+    public function focus-recorder() {
+        rec-scope.focus();
+    }
     callback autostart-toggled(bool);
     callback language-picked(int);
     callback appearance-picked(int);
@@ -330,6 +337,29 @@ export component SettingsWindow inherits Window {
     property <bool> dark-mode: Theme.dark;
     init => { Palette.color-scheme = root.dark-mode ? ColorScheme.dark : ColorScheme.light; }
     changed dark-mode => { Palette.color-scheme = root.dark-mode ? ColorScheme.dark : ColorScheme.light; }
+
+    // 錄快捷鍵時接按鍵（2026-12-02 改用這個，不用全系統鍵盤攔截，見 settings.rs 的 recorder）
+    rec-scope := FocusScope {
+        x: 0;
+        y: 0;
+        width: 0;
+        height: 0;
+        key-pressed(e) => {
+            if (root.recording == 0) { return reject; }
+            root.rec-key(e.text, true, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta);
+            accept
+        }
+        key-released(e) => {
+            if (root.recording == 0) { return reject; }
+            root.rec-key(e.text, false, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta);
+            accept
+        }
+        changed has-focus => {
+            if (!self.has-focus && root.recording != 0) {
+                root.rec-lost-focus();
+            }
+        }
+    }
 
     // ── 內容 ──
     // ── 滾輪 ──

@@ -175,7 +175,8 @@ export component StandInWindow inherits Window {
                 LockGlyph {
                     width: 28px;
                     height: 34px;
-                    color: Theme.label.with-alpha(0.72);
+                    // 實心灰（原本 72% 的白／黑，半透明會讓鎖頭重疊處透出來，見 glyphs.slint）
+                    color: Theme.dark ? #C4C4C8 : #4A4A4D;
                 }
             }
             Text {

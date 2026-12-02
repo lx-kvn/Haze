@@ -764,6 +764,28 @@ fn shoot(name: &str) {
     }
 }
 
+fn send_key(vk: u16, down: bool, tap: bool) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::*;
+    // 模擬的按鍵會送到「最前面的視窗」：不是控制台自己的視窗就一個都不送，免得按到使用者的程式
+    let fg = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+    let mut pid = 0u32;
+    unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(fg, Some(&mut pid)) };
+    if pid != std::process::id() {
+        status("最前面的視窗不是控制台，不送模擬按鍵");
+        return;
+    }
+    let key = |up: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, time: 0, dwExtraInfo: 0 },
+        },
+    };
+    let inputs: Vec<INPUT> = if tap { vec![key(false), key(true)] } else { vec![key(!down)] };
+    unsafe {
+        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
 /// PrintWindow(PW_RENDERFULLCONTENT) 拍自己的視窗，回傳 RGBA
 fn print_window(hwnd: windows::Win32::Foundation::HWND) -> Option<(u32, u32, Vec<u8>)> {
     use windows::Win32::Foundation::RECT;
@@ -869,6 +891,23 @@ fn act(what: &str) {
         "open-lock" => with_last(|_, s| s.preview_unlocked(true)),
         "close-lock" => with_last(|_, s| s.preview_unlocked(false)),
         "dark" => set_scheme(ColorScheme::Dark),
+        "front" => {
+            if let Some(h) = g.settings.borrow().as_ref().and_then(|w| tray_menu::win::hwnd_of(w.window())) {
+                hui::chrome::force_foreground(haze::model::Hwnd::from_win(h));
+            }
+        }
+        s if s.starts_with("record:") => {
+            if let (Some(w), Ok(n)) = (g.settings.borrow().as_ref(), s[7..].parse::<i32>()) {
+                w.preview_record(n);
+            }
+        }
+        // 模擬按下／放開一個鍵（虛擬鍵碼，十六進位），例 "down:11"（Ctrl）、"up:11"、"tap:1b"（Esc）
+        s if s.starts_with("down:") || s.starts_with("up:") || s.starts_with("tap:") => {
+            let (kind, code) = s.split_once(':').unwrap();
+            if let Ok(vk) = u16::from_str_radix(code, 16) {
+                send_key(vk, kind != "up", kind == "tap");
+            }
+        }
         s if s.starts_with("wheel:") => {
             if let (Some(w), Ok(n)) = (g.settings.borrow().as_ref(), s[6..].parse::<f32>()) {
                 w.preview_wheel(n);

@@ -51,6 +51,8 @@ struct Inner {
     hooks: SettingsHooks,
     /// 正在錄哪一組：0 沒有、1 上鎖、2 全部解鎖
     recording: Cell<i32>,
+    /// 錄製中畫面上顯示按住的修飾鍵
+    live_mods: Cell<u32>,
 }
 
 /// 打開設定頁（置中在滑鼠所在的螢幕）。
@@ -61,6 +63,7 @@ pub fn open(current: &Settings, hooks: SettingsHooks, scheme: ColorScheme, reduc
         settings: RefCell::new(current.clone()),
         hooks,
         recording: Cell::new(0),
+        live_mods: Cell::new(0),
     });
     let w = SettingsWindow { inner };
     w.set_scheme(scheme);
@@ -146,6 +149,12 @@ impl SettingsWindow {
     #[doc(hidden)]
     pub fn preview_wheel(&self, notches: f32) {
         self.inner.ui.invoke_wheel(-60.0 * notches);
+    }
+
+    /// 控制台用：像按了快捷鍵那格一樣開始錄（1 上鎖、2 全部解鎖）
+    #[doc(hidden)]
+    pub fn preview_record(&self, which: i32) {
+        self.inner.ui.invoke_record_clicked(which);
     }
 
     /// 往下捲 `y` 個邏輯像素。只給展示程式截圖用。
@@ -296,6 +305,16 @@ impl Inner {
         ui.on_record_clicked(move |which| {
             with(&w, |me| me.record_clicked(which, w.clone()));
         });
+        let w = weak.clone();
+        ui.on_rec_key(move |text, down, ctrl, alt, shift, meta| {
+            let held = (if ctrl { MOD_CONTROL } else { 0 })
+                | (if alt { MOD_ALT } else { 0 })
+                | (if shift { MOD_SHIFT } else { 0 })
+                | (if meta { MOD_WIN } else { 0 });
+            with(&w, |me| me.on_rec_key(&text, down, held));
+        });
+        let w = weak.clone();
+        ui.on_rec_lost_focus(move || with(&w, |me| me.stop_recording()));
 
         let w = weak.clone();
         ui.on_autostart_toggled(move |on| {
@@ -375,19 +394,29 @@ impl Inner {
             self.stop_recording();
             return;
         }
+        let _ = weak;
         self.stop_recording();
-        let Some(hwnd) = win::hwnd_of(self.ui.window()) else { return };
         self.recording.set(which);
         self.ui.set_recording(which);
         self.ui.set_live_keys(keys_vec_model(Vec::new()));
+        self.live_mods.set(0);
         self.set_error(which, String::new());
-        recorder::start(hwnd, move |ev| {
-            with(&weak, |me| me.on_record_event(ev));
-        });
+        // 按鍵由設定頁的 FocusScope 收（ui/settings.slint 的 rec-scope），見 recorder 模組的說明
+        self.ui.invoke_focus_recorder();
+    }
+
+    /// 設定頁收到的按鍵（錄製中才會送來）
+    fn on_rec_key(&self, text: &str, down: bool, held: u32) {
+        if self.recording.get() == 0 {
+            return;
+        }
+        if let Some(ev) = recorder::interpret(text, down, held, self.live_mods.get()) {
+            self.on_record_event(ev);
+        }
     }
 
     fn stop_recording(&self) {
-        recorder::stop();
+        self.live_mods.set(0);
         self.recording.set(0);
         self.ui.set_recording(0);
         self.ui.set_live_keys(keys_vec_model(Vec::new()));
@@ -408,6 +437,7 @@ impl Inner {
         }
         match ev {
             recorder::Event::Modifiers(m) => {
+                self.live_mods.set(m);
                 self.ui.set_live_keys(keys_vec_model(modifier_names(m)));
             }
             recorder::Event::Cancel => self.stop_recording(),
@@ -641,22 +671,17 @@ fn format_hex(c: Rgba, with_alpha: bool) -> String {
 // ───────────────────────── 低階鍵盤掛勾 ─────────────────────────
 
 mod recorder {
-    use std::cell::RefCell;
-
-    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-    use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
-        VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RMENU,
-        VK_RSHIFT, VK_RWIN, VK_SHIFT,
-    };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, GetForegroundWindow, HC_ACTION, HHOOK, KBDLLHOOKSTRUCT, LLKHF_INJECTED, SetWindowsHookExW,
-        UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_KEYDOWN, WM_SYSKEYDOWN,
-    };
+    //! 錄快捷鍵：把設定頁收到的按鍵（Slint 的鍵盤事件）翻成 Windows 的虛擬鍵碼。
+    //!
+    //! 2026-12-02 改：原本用全系統的低階鍵盤攔截（WH_KEYBOARD_LL），但只要程式裡有 Slint 視窗，攔截就一次都不會被呼叫
+    //! （`examples/hook_probe.rs` 對照：一般訊息迴圈收得到；有 Slint 視窗的程式不管掛在哪條執行緒都收不到），
+    //! 結果錄製畫面停在「請按下新的組合鍵」、按什麼連 Esc 都沒反應。改成錄製時讓設定頁的 FocusScope 接按鍵。
+    //! 代價：已經被別的程式（或 Windows 本身）登記走的組合鍵到不了設定頁，錄不到——那些本來也不能用（登記時會被擋）。
+    use slint::platform::Key;
 
     use super::{Hotkey, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN};
 
-    #[derive(Clone, Copy, Debug)]
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub(super) enum Event {
         /// 目前按住的修飾鍵（即時顯示）
         Modifiers(u32),
@@ -664,178 +689,147 @@ mod recorder {
         Cancel,
     }
 
-    struct State {
-        hook: HHOOK,
-        owner: HWND,
-        on_event: Box<dyn Fn(Event)>,
+    fn is(text: &str, k: Key) -> bool {
+        let c: char = k.into();
+        text.chars().eq(std::iter::once(c))
     }
 
-    thread_local! {
-        static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
-    }
-
-    /// 開始錄：只在 `owner` 是前景視窗時吃按鍵，一離開就取消。
-    pub(super) fn start(owner: HWND, on_event: impl Fn(Event) + 'static) {
-        stop();
-        // 帶自己的模組代碼：有些環境傳空的會掛不上（2026-12-02 控制台按了沒反應，懷疑是這個）。
-        // 掛不上要講出來，不然畫面停在「請按下新的組合鍵」、怎麼按都沒反應。
-        let module = unsafe { windows::Win32::System::LibraryLoader::GetModuleHandleW(None) }.ok().map(|m| m.into());
-        let hook = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc_), module, 0) };
-        let hook = match hook {
-            Ok(h) => h,
-            Err(e) => {
-                eprintln!("Haze：快捷鍵錄製掛不上鍵盤攔截：{e}");
-                on_event(Event::Cancel);
-                return;
-            }
-        };
-        eprintln!("Haze：快捷鍵錄製開始（設定頁 {:?}，前景 {:?}）", owner.0, unsafe { GetForegroundWindow() }.0);
-        STATE.with(|s| *s.borrow_mut() = Some(State { hook, owner, on_event: Box::new(on_event) }));
-    }
-
-    pub(super) fn stop() {
-        let st = STATE.with(|s| s.borrow_mut().take());
-        if let Some(st) = st {
-            unsafe {
-                let _ = UnhookWindowsHookEx(st.hook);
-            }
-        }
-    }
-
-    /// 掛勾程序裡不碰 Slint：丟回事件迴圈處理。
-    fn post(ev: Event) {
-        let _ = slint::invoke_from_event_loop(move || dispatch(ev));
-    }
-
-    fn dispatch(ev: Event) {
-        // 先把狀態拿出來再呼叫回呼：回呼裡可能會 stop() 或重新 start()
-        let st = STATE.with(|s| s.borrow_mut().take());
-        let Some(st) = st else { return };
-        (st.on_event)(ev);
-        STATE.with(|s| {
-            let mut s = s.borrow_mut();
-            if s.is_none() && matches!(ev, Event::Modifiers(_)) {
-                // 只是修飾鍵變了：繼續錄
-                *s = Some(st);
-            } else {
-                // 錄完、取消，或回呼裡已經開始新的一輪：這個掛勾不要了
-                unsafe {
-                    let _ = UnhookWindowsHookEx(st.hook);
-                }
-            }
-        });
-    }
-
-    /// 前景視窗是不是設定頁（或 Haze 自己的其他視窗）。
-    /// 2026-12-02 控制台實測：直接比 `GetForegroundWindow() == 設定頁` 會在第一個按鍵就判定不同而取消錄製
-    /// （畫面停在「請按下新的組合鍵」、看不到按住的鍵）。改成比最上層視窗、再退一步比是不是同一個程式。
-    fn same_app(fg: HWND, owner: HWND) -> bool {
-        use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetWindowThreadProcessId};
-        if fg.is_invalid() {
-            return false;
-        }
-        if fg == owner || unsafe { GetAncestor(fg, GA_ROOT) == GetAncestor(owner, GA_ROOT) } {
-            return true;
-        }
-        let mut pid = 0u32;
-        unsafe { GetWindowThreadProcessId(fg, Some(&mut pid)) };
-        pid == std::process::id()
-    }
-
-    fn is_down(vk: VIRTUAL_KEY) -> bool {
-        unsafe { (GetAsyncKeyState(vk.0 as i32) as u16 & 0x8000) != 0 }
-    }
-
-    fn modifier_bit(vk: u32) -> u32 {
-        let v = VIRTUAL_KEY(vk as u16);
-        if v == VK_LCONTROL || v == VK_RCONTROL || v == VK_CONTROL {
+    /// 按的是修飾鍵的話，回它的位元
+    fn modifier_bit(text: &str) -> u32 {
+        if is(text, Key::Control) || is(text, Key::ControlR) {
             MOD_CONTROL
-        } else if v == VK_LMENU || v == VK_RMENU || v == VK_MENU {
+        } else if is(text, Key::Alt) || is(text, Key::AltGr) {
             MOD_ALT
-        } else if v == VK_LSHIFT || v == VK_RSHIFT || v == VK_SHIFT {
+        } else if is(text, Key::Shift) || is(text, Key::ShiftR) {
             MOD_SHIFT
-        } else if v == VK_LWIN || v == VK_RWIN {
+        } else if is(text, Key::Meta) || is(text, Key::MetaR) {
             MOD_WIN
         } else {
             0
         }
     }
 
-    fn held_modifiers() -> u32 {
-        let mut m = 0;
-        if is_down(VK_CONTROL) {
-            m |= MOD_CONTROL;
-        }
-        if is_down(VK_MENU) {
-            m |= MOD_ALT;
-        }
-        if is_down(VK_SHIFT) {
-            m |= MOD_SHIFT;
-        }
-        if is_down(VK_LWIN) || is_down(VK_RWIN) {
-            m |= MOD_WIN;
-        }
-        m
-    }
-
-    /// 送一個沒有意義的按鍵，讓 Windows 不要把「Win 單獨放開」當成打開開始功能表、
-    /// 「Alt 單獨放開」當成進入功能表列（我們吃掉了中間那個鍵，系統以為修飾鍵是單獨按的）。
-    fn send_dummy_key() {
-        let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0xE8), wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 },
-            },
-        };
-        let inputs = [key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)];
-        unsafe {
-            SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
-        }
-    }
-
-    unsafe extern "system" fn proc_(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-        if code == HC_ACTION as i32 {
-            let kb = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-            let injected = kb.flags.0 & LLKHF_INJECTED.0 != 0;
-            let owner = STATE.with(|s| s.borrow().as_ref().map(|st| st.owner));
-            if let Some(owner) = owner
-                && !injected
-            {
-                let fg = unsafe { GetForegroundWindow() };
-                if !same_app(fg, owner) {
-                    eprintln!("Haze：快捷鍵錄製取消：前景視窗 {:?} 不是設定頁 {:?}", fg.0, owner.0);
-                    post(Event::Cancel);
-                    return unsafe { CallNextHookEx(None, code, wparam, lparam) };
-                }
-                let down = wparam.0 as u32 == WM_KEYDOWN || wparam.0 as u32 == WM_SYSKEYDOWN;
-                let bit = modifier_bit(kb.vkCode);
-                if bit != 0 {
-                    // 修飾鍵照常放行，只回報目前按住哪些（這一下的變化 GetAsyncKeyState 還沒反映）
-                    let mut m = held_modifiers();
-                    if down {
-                        m |= bit;
-                    } else {
-                        m &= !bit;
-                    }
-                    post(Event::Modifiers(m));
-                    return unsafe { CallNextHookEx(None, code, wparam, lparam) };
-                }
-                if down {
-                    let m = held_modifiers();
-                    if kb.vkCode == VK_ESCAPE.0 as u32 && m == 0 {
-                        post(Event::Cancel);
-                    } else {
-                        if m & (MOD_WIN | MOD_ALT) != 0 {
-                            send_dummy_key();
-                        }
-                        post(Event::Done(Hotkey { modifiers: m, vk: kb.vkCode }));
-                    }
-                }
-                // 錄製中的一般按鍵全部吃掉，不讓它觸發任何快捷鍵
-                return LRESULT(1);
+    /// 一般按鍵 → 虛擬鍵碼（美式鍵盤排列；Shift 打出來的符號換回原本那個鍵）
+    pub(super) fn vk_of(text: &str) -> Option<u32> {
+        let named: [(Key, u32); 21] = [
+            (Key::Return, 0x0D),
+            (Key::Tab, 0x09),
+            (Key::Backspace, 0x08),
+            (Key::Delete, 0x2E),
+            (Key::Insert, 0x2D),
+            (Key::Home, 0x24),
+            (Key::End, 0x23),
+            (Key::PageUp, 0x21),
+            (Key::PageDown, 0x22),
+            (Key::LeftArrow, 0x25),
+            (Key::UpArrow, 0x26),
+            (Key::RightArrow, 0x27),
+            (Key::DownArrow, 0x28),
+            (Key::Pause, 0x13),
+            (Key::CapsLock, 0x14),
+            (Key::ScrollLock, 0x91),
+            (Key::SysReq, 0x2C),
+            (Key::Space, 0x20),
+            (Key::Escape, 0x1B),
+            (Key::Menu, 0x5D),
+            (Key::Backtab, 0x09),
+        ];
+        for (k, vk) in named {
+            if is(text, k) {
+                return Some(vk);
             }
         }
-        unsafe { CallNextHookEx(None, code, wparam, lparam) }
+        let fkeys = [
+            Key::F1, Key::F2, Key::F3, Key::F4, Key::F5, Key::F6, Key::F7, Key::F8, Key::F9, Key::F10, Key::F11, Key::F12,
+            Key::F13, Key::F14, Key::F15, Key::F16, Key::F17, Key::F18, Key::F19, Key::F20, Key::F21, Key::F22, Key::F23,
+            Key::F24,
+        ];
+        for (i, k) in fkeys.into_iter().enumerate() {
+            if is(text, k) {
+                return Some(0x70 + i as u32);
+            }
+        }
+        let mut chars = text.chars();
+        let c = chars.next()?;
+        if chars.next().is_some() {
+            return None;
+        }
+        let c = c.to_ascii_uppercase();
+        Some(match c {
+            'A'..='Z' | '0'..='9' => c as u32,
+            ' ' => 0x20,
+            // Shift + 數字列
+            '!' => 0x31,
+            '@' => 0x32,
+            '#' => 0x33,
+            '$' => 0x34,
+            '%' => 0x35,
+            '^' => 0x36,
+            '&' => 0x37,
+            '*' => 0x38,
+            '(' => 0x39,
+            ')' => 0x30,
+            ';' | ':' => 0xBA,
+            '=' | '+' => 0xBB,
+            ',' | '<' => 0xBC,
+            '-' | '_' => 0xBD,
+            '.' | '>' => 0xBE,
+            '/' | '?' => 0xBF,
+            '`' | '~' => 0xC0,
+            '[' | '{' => 0xDB,
+            '\\' | '|' => 0xDC,
+            ']' | '}' => 0xDD,
+            '\'' | '"' => 0xDE,
+            // Ctrl + 字母有時是控制字元（Ctrl+A = 0x01）
+            '\u{1}'..='\u{1A}' => 'A' as u32 + c as u32 - 1,
+            _ => return None,
+        })
+    }
+
+    /// 設定頁收到一個按鍵事件。`held` 是事件附帶的修飾鍵狀態（ctrl/alt/shift/win 位元）；`live` 是目前畫面上顯示按住的修飾鍵。
+    pub(super) fn interpret(text: &str, down: bool, held: u32, live: u32) -> Option<Event> {
+        let bit = modifier_bit(text);
+        if bit != 0 {
+            let m = if down { live | held | bit } else { (live | held) & !bit };
+            return Some(Event::Modifiers(m));
+        }
+        if !down {
+            return None;
+        }
+        if is(text, Key::Escape) && held == 0 {
+            return Some(Event::Cancel);
+        }
+        let vk = vk_of(text)?;
+        Some(Event::Done(Hotkey { modifiers: held, vk }))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn s(k: Key) -> String {
+            let c: char = k.into();
+            c.to_string()
+        }
+
+        #[test]
+        fn modifiers_show_live() {
+            assert_eq!(interpret(&s(Key::Control), true, 0, 0), Some(Event::Modifiers(MOD_CONTROL)));
+            assert_eq!(interpret(&s(Key::Meta), true, MOD_CONTROL, MOD_CONTROL), Some(Event::Modifiers(MOD_CONTROL | MOD_WIN)));
+            assert_eq!(interpret(&s(Key::Control), false, MOD_CONTROL | MOD_WIN, MOD_CONTROL | MOD_WIN), Some(Event::Modifiers(MOD_WIN)));
+        }
+
+        #[test]
+        fn combos_and_cancel() {
+            assert_eq!(interpret("l", true, MOD_WIN | MOD_ALT, 0), Some(Event::Done(Hotkey { modifiers: MOD_WIN | MOD_ALT, vk: 0x4C })));
+            assert_eq!(interpret("!", true, MOD_CONTROL | MOD_SHIFT, 0), Some(Event::Done(Hotkey { modifiers: MOD_CONTROL | MOD_SHIFT, vk: 0x31 })));
+            assert_eq!(interpret(&s(Key::F5), true, MOD_CONTROL, 0), Some(Event::Done(Hotkey { modifiers: MOD_CONTROL, vk: 0x74 })));
+            assert_eq!(interpret(&s(Key::Escape), true, 0, 0), Some(Event::Cancel));
+            // 放開一般鍵不算
+            assert_eq!(interpret("l", false, MOD_WIN, 0), None);
+            // Ctrl+A 的控制字元
+            assert_eq!(interpret("\u{1}", true, MOD_CONTROL, 0), Some(Event::Done(Hotkey { modifiers: MOD_CONTROL, vk: 0x41 })));
+        }
     }
 }
 
