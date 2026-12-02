@@ -70,6 +70,21 @@ png = "0.18"
 [build-dependencies]
 slint-build = "1.18"
 
+# 除錯版的相依套件（Slint 的 CPU 繪圖等）也開最佳化：不開的話畫面很卡，
+# 捲動、動畫看起來不順（2026-12-02 使用者在控制台發現設定頁捲動不順）。自己的程式碼維持不最佳化，方便除錯。
+[profile.dev.package."*"]
+opt-level = 2
+
+# 看畫面用（控制台）：跟正式版一樣快，但不做整個程式的連結最佳化，編譯快很多。
+#   cargo run --profile preview --example gallery
+# 實測（2026-12-02，820×560 霧化替身叫出卡片，每秒畫幾格）：除錯版最低 13 格、除錯版開最佳化最低 34 格（除錯檢查還在）、
+# 正式版一直 140 格以上。所以看畫面、判斷順不順，要用 preview 或 release，不要用除錯版。
+[profile.preview]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
 [profile.release]
 opt-level = 3
 lto = true

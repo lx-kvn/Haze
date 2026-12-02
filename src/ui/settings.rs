@@ -10,6 +10,7 @@
 //! 對外約定見 docs/architecture.md。
 
 use crate::i18n::LanguageSetting;
+use crate::logic::settings::Appearance;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -67,12 +68,28 @@ pub fn open(current: &Settings, hooks: SettingsHooks, scheme: ColorScheme, reduc
     w.inner.push_all();
     w.inner.wire(Rc::downgrade(&w.inner));
 
-    // 整合：chrome::install(w.inner.ui.window(), ChromeOptions { title_height: 52.0,
-    //       buttons: ChromeButtons::MinMaxClose, resizable: true }, || { /* 逼整個畫面重畫 */ });
-    //       chrome 要在視窗建立當下裝上（見實驗 04），裝好後把 wire() 裡的最小化／最大化／關閉
-    //       換成 chrome::minimize / chrome::toggle_maximize / chrome::request_close。
+    // 自繪外框（ADR-0009）：不用系統標題列。2026-12-02 裝上：之前系統標題列和自己畫的標題同時出現，
+    // 而且系統那條不跟著 Haze 的深淺色走。要在 show 之前裝（實驗 04）。
+    {
+        use super::chrome::{self, ChromeButtons, ChromeEvent, ChromeOptions};
+        let weak = w.inner.ui.as_weak();
+        let opts = ChromeOptions { title_height: 52.0, buttons: ChromeButtons::MinMaxClose, resizable: true, start_hidden: false };
+        chrome::install_with_events(w.inner.ui.window(), opts, move |ev| {
+            let Some(ui) = weak.upgrade() else { return };
+            match ev {
+                ChromeEvent::WindowState { maximized, .. } => ui.set_is_maximized(maximized),
+                ChromeEvent::Active(a) => ui.set_window_active(a),
+                ChromeEvent::MaxButton { hover, pressed } => {
+                    ui.set_max_hover(hover);
+                    ui.set_max_pressed(pressed);
+                }
+                _ => {}
+            }
+        });
+    }
     win::center_before_show(w.inner.ui.window(), 620.0, 720.0);
     let _ = w.inner.ui.show();
+    super::chrome::bind_now(w.inner.ui.window());
     w
 }
 
@@ -99,7 +116,10 @@ impl SettingsWindow {
     }
 
     pub fn set_scheme(&self, scheme: ColorScheme) {
-        self.inner.ui.global::<Theme>().set_dark(scheme == ColorScheme::Dark);
+        let dark = scheme == ColorScheme::Dark;
+        self.inner.ui.global::<Theme>().set_dark(dark);
+        // 系統畫的標題列（自繪外框還沒裝上前）也要跟著換
+        super::chrome::set_dark(self.inner.ui.window(), dark);
     }
 
     pub fn set_reduce_motion(&self, on: bool) {
@@ -152,6 +172,11 @@ impl Inner {
         ui.set_lock_keys(keys_model(s.lock_hotkey));
         ui.set_unlock_keys(keys_model(s.unlock_all_hotkey));
         ui.set_autostart(s.autostart);
+        ui.set_appearance(match s.appearance {
+            Appearance::System => 0,
+            Appearance::Light => 1,
+            Appearance::Dark => 2,
+        });
         ui.set_language(match s.language {
             LanguageSetting::System => 0,
             LanguageSetting::ZhTw => 1,
@@ -198,6 +223,18 @@ impl Inner {
         ui.on_veil_picked(move |i| {
             with(&w, |me| {
                 me.settings.borrow_mut().global.veil = if i == 0 { VeilStyle::Frosted } else { VeilStyle::Solid };
+                me.save();
+            })
+        });
+        let w = weak.clone();
+        ui.on_appearance_picked(move |i| {
+            with(&w, |me| {
+                me.settings.borrow_mut().appearance = match i {
+                    1 => Appearance::Light,
+                    2 => Appearance::Dark,
+                    _ => Appearance::System,
+                };
+                // app 收到存檔後會把所有畫面（包含這個設定頁）換成新的深淺色
                 me.save();
             })
         });
@@ -264,17 +301,11 @@ impl Inner {
         let w = weak.clone();
         ui.on_change_password(move || with(&w, |me| (me.hooks.on_change_password)()));
 
-        // 右上角按鈕。整合：換成 chrome::minimize / toggle_maximize / request_close。
+        // 右上角按鈕：走系統那條路（WM_SYSCOMMAND），才有系統動畫；最大化狀態由 chrome 的事件回報
         let w = weak.clone();
-        ui.on_minimize_clicked(move || with(&w, |me| me.ui.window().set_minimized(true)));
+        ui.on_minimize_clicked(move || with(&w, |me| super::chrome::minimize(me.ui.window())));
         let w = weak.clone();
-        ui.on_maximize_clicked(move || {
-            with(&w, |me| {
-                let m = !me.ui.window().is_maximized();
-                me.ui.window().set_maximized(m);
-                me.ui.set_is_maximized(m);
-            })
-        });
+        ui.on_maximize_clicked(move || with(&w, |me| super::chrome::toggle_maximize(me.ui.window())));
         let w = weak.clone();
         ui.on_close_clicked(move || with(&w, |me| me.close()));
         let w = weak.clone();

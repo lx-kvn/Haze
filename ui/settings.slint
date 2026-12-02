@@ -8,6 +8,20 @@ import {
     Toggle, Segmented, PushButton, TextField, KeycapRow, LockGlyph
 } from "form-controls.slint";
 
+// 把父元件四個圓角外面的那一小塊塗成 color（CPU 繪圖的 clip 不會裁圓角）
+component CornerMask {
+    in property <length> radius;
+    in property <color> color;
+    Path { x: 0; y: 0; width: root.radius; height: root.radius; viewbox-width: 1; viewbox-height: 1; fill: root.color;
+        commands: "M 0 0 L 1 0 A 1 1 0 0 0 0 1 Z"; }
+    Path { x: root.width - root.radius; y: 0; width: root.radius; height: root.radius; viewbox-width: 1; viewbox-height: 1; fill: root.color;
+        commands: "M 1 0 L 1 1 A 1 1 0 0 0 0 0 Z"; }
+    Path { x: 0; y: root.height - root.radius; width: root.radius; height: root.radius; viewbox-width: 1; viewbox-height: 1; fill: root.color;
+        commands: "M 0 1 L 0 0 A 1 1 0 0 0 1 1 Z"; }
+    Path { x: root.width - root.radius; y: root.height - root.radius; width: root.radius; height: root.radius; viewbox-width: 1; viewbox-height: 1; fill: root.color;
+        commands: "M 1 1 L 0 1 A 1 1 0 0 0 1 0 Z"; }
+}
+
 // 遮罩樣式的小預覽：點整塊就選它
 component VeilTile inherits Rectangle {
     in property <bool> frosted;
@@ -26,17 +40,6 @@ component VeilTile inherits Rectangle {
         width: parent.width;
         height: 80px;
         border-radius: 9px;
-        // 選中：外圈一道藍框（框畫在縮圖外面 3px）
-        Rectangle {
-            x: -3px;
-            y: -3px;
-            width: parent.width + 6px;
-            height: parent.height + 6px;
-            border-radius: 12px;
-            border-width: root.selected ? 2.5px : (ta.has-hover ? 1px : 0px);
-            border-color: root.selected ? Theme.accent : Theme.separator;
-            animate border-width { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-        }
         Rectangle {
             border-radius: 9px;
             clip: true;
@@ -72,6 +75,20 @@ component VeilTile inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 tint: Theme.dark ? #FFFFFFB0 : #0000008C;
             }
+        }
+        // CPU 繪圖的 clip 只裁成方形、不管圓角（2026-12-02 使用者發現霧化預覽的色塊跑出圓角）：
+        // 四個角用底色（分組卡片的顏色）蓋掉圓角外面那一小塊
+        CornerMask { width: parent.width; height: parent.height; radius: 9px; color: Theme.elevated; }
+        // 選中：外圈一道藍框（框畫在縮圖外面 3px；要畫在 CornerMask 後面，不然轉角會被蓋掉）
+        Rectangle {
+            x: -3px;
+            y: -3px;
+            width: parent.width + 6px;
+            height: parent.height + 6px;
+            border-radius: 12px;
+            border-width: root.selected ? 2.5px : (ta.has-hover ? 1px : 0px);
+            border-color: root.selected ? Theme.accent : Theme.separator;
+            animate border-width { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
         }
         // 按下：蓋一層薄薄的暗色，立刻出現
         Rectangle {
@@ -203,8 +220,9 @@ component HotkeyRow inherits VerticalLayout {
             height: 32px;
             border-radius: 8px;
             background: root.recording ? Theme.accent.with-alpha(0.12) : (self.down ? Theme.fill : (hk-ta.has-hover ? Theme.fill.with-alpha(0.6) : Theme.fill.with-alpha(0)));
-            border-width: root.recording ? 2px : 1px;
-            border-color: root.recording ? Theme.accent : (root.error != "" ? Theme.destructive : Theme.separator);
+            // 平常不畫框線（框線 + 鍵帽框線疊在一起，小尺寸時糊成一團，2026-12-02 使用者回饋）
+            border-width: root.recording ? 2px : (root.error != "" ? 1px : 0px);
+            border-color: root.recording ? Theme.accent : Theme.destructive;
             animate background, border-color { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
             keys-row := KeycapRow {
@@ -251,6 +269,10 @@ export component SettingsWindow inherits Window {
     background: Theme.background;
 
     in property <bool> is-maximized;
+    // 自繪外框的狀態（src/ui/chrome.rs 的事件）
+    in property <bool> window-active: true;
+    in property <bool> max-hover;
+    in property <bool> max-pressed;
 
     // ── 上鎖 ──
     in-out property <int> veil-style;     // 0 霧化、1 純色
@@ -283,6 +305,7 @@ export component SettingsWindow inherits Window {
     // ── 一般 ──
     in-out property <bool> autostart;
     in-out property <int> language;       // 0 跟隨系統、1 繁體中文、2 English
+    in-out property <int> appearance;     // 0 跟隨系統、1 淺色、2 深色
 
     callback veil-picked(int);
     callback audio-picked(int);
@@ -292,6 +315,7 @@ export component SettingsWindow inherits Window {
     callback record-clicked(int);         // 1 上鎖、2 全部解鎖
     callback autostart-toggled(bool);
     callback language-picked(int);
+    callback appearance-picked(int);
     callback change-password();
 
     callback minimize-clicked();
@@ -494,6 +518,16 @@ export component SettingsWindow inherits Window {
                 }
                 FormSeparator { }
                 FormRow {
+                    title: @tr("外觀");
+                    Segmented {
+                        items: [@tr("跟隨系統"), @tr("淺色"), @tr("深色")];
+                        segment-width: 88px;
+                        selected <=> root.appearance;
+                        picked(i) => { root.appearance-picked(i); }
+                    }
+                }
+                FormSeparator { }
+                FormRow {
                     title: @tr("語言");
                     // 語言名稱用該語言自己的寫法，不翻譯（看不懂目前語言的人也找得到自己的語言）
                     Segmented {
@@ -547,6 +581,9 @@ export component SettingsWindow inherits Window {
             height: self.preferred-height;
             maximized: root.is-maximized;
             show-min-max: true;
+            window-active: root.window-active;
+            max-hover: root.max-hover;
+            max-pressed: root.max-pressed;
             minimize => { root.minimize-clicked(); }
             toggle-maximize => { root.maximize-clicked(); }
             close => { root.close-clicked(); }

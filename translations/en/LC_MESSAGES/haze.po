@@ -204,6 +204,15 @@ msgstr "Haze waits in the notification area so a shortcut can lock a window anyt
 msgid "語言"
 msgstr "Language"
 
+msgid "外觀"
+msgstr "Appearance"
+
+msgid "淺色"
+msgstr "Light"
+
+msgid "深色"
+msgstr "Dark"
+
 msgid "跟隨系統"
 msgstr "System"
 

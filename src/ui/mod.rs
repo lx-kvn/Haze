@@ -4,6 +4,7 @@ slint::include_modules!();
 pub mod chrome;
 pub mod onboarding;
 pub mod settings;
+pub mod shadow;
 pub mod standin;
 pub mod toast;
 pub mod tray_menu;

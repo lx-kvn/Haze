@@ -27,6 +27,29 @@ pub struct Settings {
     pub onboarding_done: bool,
     /// 介面語言（src/i18n.rs）；預設跟著 Windows
     pub language: crate::i18n::LanguageSetting,
+    /// 深淺色；預設跟著 Windows
+    pub appearance: Appearance,
+}
+
+/// 深淺色的選擇
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Appearance {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl Appearance {
+    /// 實際用的深淺色（`system` = Windows 目前的設定）
+    pub fn resolve(self, system: crate::model::ColorScheme) -> crate::model::ColorScheme {
+        match self {
+            Appearance::System => system,
+            Appearance::Light => crate::model::ColorScheme::Light,
+            Appearance::Dark => crate::model::ColorScheme::Dark,
+        }
+    }
 }
 
 impl Default for Settings {
@@ -40,6 +63,7 @@ impl Default for Settings {
             autostart: true,
             onboarding_done: false,
             language: crate::i18n::LanguageSetting::System,
+            appearance: Appearance::System,
         }
     }
 }
@@ -131,6 +155,7 @@ mod tests {
             autostart: false,
             onboarding_done: true,
             language: crate::i18n::LanguageSetting::En,
+            appearance: Appearance::Dark,
         };
         s.save(&p).unwrap();
         assert_eq!(Settings::load(&p), s);

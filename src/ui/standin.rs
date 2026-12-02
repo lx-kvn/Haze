@@ -120,6 +120,7 @@ impl StandIn {
         let theme = ui.global::<super::Theme>();
         theme.set_dark(params.scheme == ColorScheme::Dark);
         theme.set_reduce_motion(params.reduce_motion);
+        super::shadow::apply(&theme, super::shadow::params(params.scheme == ColorScheme::Dark));
         apply_veil(&ui, &inner);
 
         ui.set_app_title(params.title.into());
@@ -305,6 +306,7 @@ impl StandIn {
         self.inner.colors.set(colors);
         let dark = scheme == ColorScheme::Dark;
         self.ui.global::<super::Theme>().set_dark(dark);
+        super::shadow::apply(&self.ui.global::<super::Theme>(), super::shadow::params(dark));
         chrome::set_dark(self.ui.window(), dark);
         apply_veil(&self.ui, &self.inner);
     }

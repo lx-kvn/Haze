@@ -18,6 +18,7 @@ use haze::ui::onboarding::{self, Onboarding, OnboardingMode};
 use haze::ui::settings::{self, SettingsWindow};
 use haze::ui::standin::{CardPurpose, StandIn, StandInAction, StandInParams};
 use haze::ui::unlock::{UnlockAction, UnlockParams, UnlockPurpose, UnlockWindow};
+use haze::ui::shadow::ShadowParams;
 use haze::ui::{self as hui, tray_menu};
 
 use std::cell::{Cell, RefCell};
@@ -27,7 +28,7 @@ use std::time::Duration;
 use slint::ComponentHandle;
 
 slint::slint! {
-    import { Button, VerticalBox, HorizontalBox, GroupBox, ScrollView } from "std-widgets.slint";
+    import { Button, VerticalBox, HorizontalBox, GroupBox, ScrollView, Slider } from "std-widgets.slint";
 
     component Row inherits HorizontalLayout {
         spacing: 6px;
@@ -38,7 +39,12 @@ slint::slint! {
         title: "Haze 畫面控制台（開發用）";
         in property <string> status;
         in property <string> appearance;
+        // 陰影參數（目前深淺色的那一組）
+        in-out property <float> sh-opacity;
+        in-out property <float> sh-blur;
+        in-out property <float> sh-offset;
         callback act(string);
+        callback shadow-changed();
         preferred-width: 720px;
         preferred-height: 760px;
 
@@ -119,6 +125,27 @@ slint::slint! {
                         Button { text: "關掉全部畫面"; clicked => { root.act("close-all"); } }
                     }
                 }
+                GroupBox {
+                    title: "卡片陰影（調的是目前深淺色那一組；開著的替身立刻換）";
+                    VerticalLayout {
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: "不透明度 " + round(root.sh-opacity) + "%"; min-width: 120px; vertical-alignment: center; }
+                            Slider { minimum: 0; maximum: 60; value <=> root.sh-opacity; changed(v) => { root.shadow-changed(); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: "模糊半徑 " + round(root.sh-blur) + "px"; min-width: 120px; vertical-alignment: center; }
+                            Slider { minimum: 1; maximum: 48; value <=> root.sh-blur; changed(v) => { root.shadow-changed(); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: "往下偏移 " + round(root.sh-offset) + "px"; min-width: 120px; vertical-alignment: center; }
+                            Slider { minimum: 0; maximum: 48; value <=> root.sh-offset; changed(v) => { root.shadow-changed(); } }
+                        }
+                    }
+                }
                 Text { text: root.appearance; color: #888; }
                 Text { text: root.status; color: #888; wrap: word-wrap; }
             }
@@ -138,6 +165,10 @@ struct Gallery {
     toast_no: Cell<usize>,
     /// 新替身的位置要錯開一點
     open_count: Cell<i32>,
+    /// 陰影參數（淺色、深色）
+    shadow: Cell<(ShadowParams, ShadowParams)>,
+    /// --shots 的資料夾
+    shots: RefCell<std::path::PathBuf>,
 }
 
 thread_local! {
@@ -406,7 +437,14 @@ fn open_settings() {
         return;
     }
     let hooks = settings::SettingsHooks {
-        on_save: Box::new(|s| println!("[設定] 存檔 {s:?}")),
+        on_save: Box::new(|s| {
+            println!("[設定] 存檔 {s:?}");
+            // 跟正式程式一樣：外觀換了就把所有畫面換深淺色
+            let want = s.appearance.resolve(haze::win::system::current_scheme());
+            if want != gal().scheme.get() {
+                slint::Timer::single_shot(Duration::ZERO, move || set_scheme(want));
+            }
+        }),
         try_hotkey: Box::new(|_| true),
         on_change_password: Box::new(|| status("設定頁：變更主密碼（控制台裡不做事）")),
         on_autostart: Box::new(|on| status(&format!("設定頁：開機自動啟動 {on}（控制台裡不做事）"))),
@@ -451,6 +489,7 @@ fn open_onboarding(mode: OnboardingMode, page: Option<i32>) {
 fn set_scheme(scheme: ColorScheme) {
     let g = gal();
     g.scheme.set(scheme);
+    push_shadow_sliders();
     for (_, s) in g.standins.borrow().iter() {
         s.set_scheme(scheme, VeilColors::default());
     }
@@ -513,6 +552,140 @@ fn close_all() {
     tray_menu::close();
 }
 
+// ───────────────────────── 陰影滑桿 ─────────────────────────
+
+fn push_shadow_sliders() {
+    let g = gal();
+    let (l, d) = g.shadow.get();
+    let p = if g.scheme.get() == ColorScheme::Dark { d } else { l };
+    if let Some(panel) = g.panel.upgrade() {
+        panel.set_sh_opacity(p.opacity * 100.0);
+        panel.set_sh_blur(p.blur);
+        panel.set_sh_offset(p.offset);
+    }
+}
+
+fn on_shadow_changed() {
+    let g = gal();
+    let Some(panel) = g.panel.upgrade() else { return };
+    let (mut l, mut d) = g.shadow.get();
+    let dark = g.scheme.get() == ColorScheme::Dark;
+    let p = if dark { &mut d } else { &mut l };
+    p.opacity = panel.get_sh_opacity().round() / 100.0;
+    p.blur = panel.get_sh_blur().round();
+    p.offset = panel.get_sh_offset().round();
+    let now = *p;
+    g.shadow.set((l, d));
+    hui::shadow::set_override(l, d);
+    for (_, s) in g.standins.borrow().iter() {
+        s.set_scheme(g.scheme.get(), VeilColors::default());
+    }
+    status(&format!(
+        "{}陰影：不透明度 {:.0}%、模糊半徑 {:.0}px、往下偏移 {:.0}px",
+        if dark { "深色" } else { "淺色" },
+        now.opacity * 100.0,
+        now.blur,
+        now.offset
+    ));
+}
+
+// ───────────────────────── 自動操作和截圖（--script） ─────────────────────────
+// 例：gallery --shots D:/tmp/g --script "S1,card,wait,shot:light-card,scheme,wait,shot:dark-card,quit"
+// 每一步間隔 700 ms；「wait」多等一步。「shot:名字」把開著的 Haze 視窗各拍一張 PNG（只拍自己的視窗，不拍桌面）。
+
+fn run_script(steps: Vec<String>) {
+    for (i, step) in steps.into_iter().enumerate() {
+        slint::Timer::single_shot(Duration::from_millis(900 + i as u64 * 700), move || {
+            if step == "quit" {
+                let _ = slint::quit_event_loop();
+            } else if let Some(name) = step.strip_prefix("shot:") {
+                shoot(name);
+            } else if step != "wait" {
+                act(&step);
+            }
+        });
+    }
+}
+
+fn shoot(name: &str) {
+    let g = gal();
+    let dir = g.shots.borrow().clone();
+    let _ = std::fs::create_dir_all(&dir);
+    let mut list: Vec<(String, haze::model::Hwnd)> = Vec::new();
+    for (code, s) in g.standins.borrow().iter() {
+        if let Some(h) = s.hwnd() {
+            list.push((code.clone(), h));
+        }
+    }
+    if let Some(h) = g.unlock.borrow().as_ref().and_then(|w| w.hwnd()) {
+        list.push(("unlock".into(), h));
+    }
+    if let Some(h) = g.settings.borrow().as_ref().and_then(|w| tray_menu::win::hwnd_of(w.window())) {
+        list.push(("settings".into(), haze::model::Hwnd::from_win(h)));
+    }
+    for (code, h) in list {
+        let path = dir.join(format!("{name}-{code}.png"));
+        match print_window(h.to_win()) {
+            Some((w, hh, px)) => {
+                let file = std::fs::File::create(&path).expect("png");
+                let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w, hh);
+                enc.set_color(png::ColorType::Rgba);
+                enc.set_depth(png::BitDepth::Eight);
+                let _ = enc.write_header().and_then(|mut wr| wr.write_image_data(&px));
+                println!("截圖 {}", path.display());
+            }
+            None => println!("截圖失敗 {code}"),
+        }
+    }
+}
+
+/// PrintWindow(PW_RENDERFULLCONTENT) 拍自己的視窗，回傳 RGBA
+fn print_window(hwnd: windows::Win32::Foundation::HWND) -> Option<(u32, u32, Vec<u8>)> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Graphics::Gdi::*;
+    use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+    unsafe {
+        let mut r = RECT::default();
+        GetWindowRect(hwnd, &mut r).ok()?;
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        if w <= 0 || h <= 0 {
+            return None;
+        }
+        let screen = GetDC(None);
+        let mem = CreateCompatibleDC(Some(screen));
+        let bmp = CreateCompatibleBitmap(screen, w, h);
+        let old = SelectObject(mem, bmp.into());
+        let ok = PrintWindow(hwnd, mem, PRINT_WINDOW_FLAGS(2)).as_bool();
+        let mut bi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        SelectObject(mem, old);
+        let lines = GetDIBits(mem, bmp, 0, h as u32, Some(buf.as_mut_ptr() as *mut _), &mut bi, DIB_RGB_COLORS);
+        let _ = DeleteObject(bmp.into());
+        let _ = DeleteDC(mem);
+        ReleaseDC(None, screen);
+        if !ok || lines == 0 {
+            return None;
+        }
+        for p in buf.chunks_exact_mut(4) {
+            p.swap(0, 2);
+            p[3] = 255;
+        }
+        Some((w as u32, h as u32, buf))
+    }
+}
+
 fn act(what: &str) {
     let g = gal();
     match what {
@@ -566,6 +739,13 @@ fn act(what: &str) {
         "scheme" => set_scheme(if g.scheme.get() == ColorScheme::Dark { ColorScheme::Light } else { ColorScheme::Dark }),
         "motion" => set_reduce_motion(!g.reduce_motion.get()),
         "lang" => next_language(),
+        "light" => set_scheme(ColorScheme::Light),
+        "dark" => set_scheme(ColorScheme::Dark),
+        s if s.starts_with("scroll:") => {
+            if let (Some(w), Ok(y)) = (g.settings.borrow().as_ref(), s[7..].parse::<f32>()) {
+                w.preview_scroll(y);
+            }
+        }
         "close-all" => close_all(),
         _ => {}
     }
@@ -639,8 +819,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select()?;
     }
     haze::i18n::init(haze::i18n::LanguageSetting::System);
+    let mut script = None;
+    let mut shots = std::env::temp_dir().join("haze-gallery");
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--script" => script = args.next(),
+            "--shots" => shots = args.next().map(std::path::PathBuf::from).unwrap_or(shots),
+            other => eprintln!("不認得的參數：{other}"),
+        }
+    }
     let panel = GalleryPanel::new()?;
     panel.on_act(|w| act(&w));
+    panel.on_shadow_changed(on_shadow_changed);
     let scheme = haze::win::system::current_scheme();
     G.with(|g| {
         *g.borrow_mut() = Some(Rc::new(Gallery {
@@ -654,11 +845,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             failures: Cell::new(0),
             toast_no: Cell::new(0),
             open_count: Cell::new(0),
+            shadow: Cell::new((ShadowParams::for_scheme(false), ShadowParams::for_scheme(true))),
+            shots: RefCell::new(shots),
         }))
     });
     hui::toast::set_scheme(scheme);
     refresh_appearance();
+    push_shadow_sliders();
     panel.show()?;
+    if let Some(sc) = script {
+        run_script(sc.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect());
+    }
     slint::run_event_loop_until_quit()?;
     Ok(())
 }

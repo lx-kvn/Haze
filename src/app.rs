@@ -73,7 +73,8 @@ pub fn run() {
     crate::i18n::init(settings.language);
     let credentials = CredentialStore::load(&paths::credential_file());
     let throttle = Throttle::load(&paths::throttle_file());
-    let scheme = system::current_scheme();
+    let system_scheme = system::current_scheme();
+    let scheme = settings.appearance.resolve(system_scheme);
     let reduce_motion = system::reduce_motion();
     toast::set_scheme(scheme);
 
@@ -106,6 +107,7 @@ pub fn run() {
         onboarding: None,
         host,
         scheme,
+        system_scheme,
         reduce_motion,
         hello_available: false,
     };
@@ -199,7 +201,10 @@ struct App {
     settings_window: Option<SettingsWindow>,
     onboarding: Option<onboarding::Onboarding>,
     host: Arc<SystemHost>,
+    /// 實際用的深淺色（設定的「外觀」套上 Windows 的設定）
     scheme: ColorScheme,
+    /// Windows 目前的深淺色
+    system_scheme: ColorScheme,
     reduce_motion: bool,
     /// 關卡裡那份的鏡像，只給上鎖時建替身讀（見 set_hello_available）
     hello_available: bool,
@@ -265,7 +270,10 @@ impl App {
             SystemEvent::LockHotkey => self.lock_foreground(),
             SystemEvent::UnlockAllHotkey => self.open_unlock_window(UnlockPurpose::UnlockAll),
             SystemEvent::TrayClicked { x, y } => self.show_tray_menu(x, y),
-            SystemEvent::SchemeChanged(s) => self.set_scheme(s),
+            SystemEvent::SchemeChanged(s) => {
+                self.system_scheme = s;
+                self.set_scheme(self.settings.appearance.resolve(s));
+            }
             SystemEvent::ReduceMotionChanged(on) => self.set_reduce_motion(on),
         }
     }
@@ -807,6 +815,7 @@ impl App {
             new.lock_hotkey != self.settings.lock_hotkey || new.unlock_all_hotkey != self.settings.unlock_all_hotkey;
         let colors_changed = new.colors != self.settings.colors;
         let language_changed = new.language != self.settings.language;
+        let appearance_changed = new.appearance != self.settings.appearance;
         self.settings = new;
         // 登錄檔才是開機自動啟動的實際狀態：寫入失敗的值不能存進設定（B5）
         self.settings.autostart = autostart::is_enabled();
@@ -820,6 +829,9 @@ impl App {
             for s in self.all_stand_ins() {
                 s.set_scheme(self.scheme, self.settings.colors);
             }
+        }
+        if appearance_changed {
+            self.set_scheme(self.settings.appearance.resolve(self.system_scheme));
         }
         if language_changed {
             // 畫面上 @tr 的字立刻換；Rust 組好的字：工作列提示現在重組，替身的「已鎖定」標題等下次上鎖才換
