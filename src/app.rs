@@ -93,7 +93,7 @@ pub fn run() {
     let app = App {
         settings,
         credentials,
-        gate: Gate::new(RealAdapter::default(), throttle),
+        gate: Gate::new(RealAdapter, throttle),
         registry: Locks::new(guard, audio, paths::registry_file()),
         stand_ins: HashMap::new(),
         preparing: Preparing::default(),
@@ -128,11 +128,7 @@ struct OpenUnlock {
 
 /// 正式版的關卡 adapter：時鐘、存檔放硬碟、Hello／帳號驗證接 Windows。
 /// 結果從背景執行緒丟回主執行緒，帶著請求編號，關卡自己判斷還有沒有效（B3）。
-#[derive(Default)]
-struct RealAdapter {
-    /// 還開著的 Hello 驗證，不要了的時候拿來取消
-    pending_hello: std::cell::RefCell<std::collections::HashMap<RequestId, hello::Pending>>,
-}
+struct RealAdapter;
 
 impl Adapter for RealAdapter {
     fn now(&self) -> SystemTime {
@@ -144,16 +140,7 @@ impl Adapter for RealAdapter {
     }
 
     fn request_hello(&self, req: RequestId, window: Hwnd, message: &str) {
-        let pending = hello::request(window, message, move |result| post(move |app| app.on_hello(req, result)));
-        if let Some(p) = pending {
-            self.pending_hello.borrow_mut().insert(req, p);
-        }
-    }
-
-    fn end_request(&self, req: RequestId) {
-        if let Some(p) = self.pending_hello.borrow_mut().remove(&req) {
-            p.cancel();
-        }
+        hello::request(window, message, move |result| post(move |app| app.on_hello(req, result)));
     }
 
     fn request_account(&self, req: RequestId, window: Hwnd) {

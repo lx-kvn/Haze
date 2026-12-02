@@ -84,9 +84,6 @@ pub trait Adapter {
     fn save_throttle(&self, throttle: &Throttle);
     /// 叫出 Windows Hello。結果要以同一個 `req` 呼叫 [`Gate::hello_done`]（回到主執行緒）。
     fn request_hello(&self, req: RequestId, window: Hwnd, message: &str);
-    /// 這個請求不要了（卡片關掉、換用途）或結果已經回來：Hello 視窗還開著就取消它。
-    /// 帳號驗證的視窗取消不了，傳到它的編號不用理。
-    fn end_request(&self, req: RequestId);
     /// 叫出 Windows 帳號密碼驗證。結果要以同一個 `req` 呼叫 [`Gate::account_done`]。
     fn request_account(&self, req: RequestId, window: Hwnd);
 }
@@ -204,14 +201,7 @@ impl<A: Adapter> Gate<A> {
     }
 
     fn drop_requests(&mut self, id: CardId) {
-        let adapter = &self.adapter;
-        self.inflight.retain(|req, f| {
-            let keep = f.card != id;
-            if !keep {
-                adapter.end_request(*req);
-            }
-            keep
-        });
+        self.inflight.retain(|_, f| f.card != id);
     }
 
     // ───────────────────────── Windows Hello 可用性 ─────────────────────────
@@ -301,8 +291,6 @@ impl<A: Adapter> Gate<A> {
     }
 
     pub fn hello_done(&mut self, req: RequestId, result: HelloResult) -> Effect {
-        // 讓外面放掉這個請求的紀錄（已經完成的取消沒有作用）
-        self.adapter.end_request(req);
         let Some((id, view, purpose, epoch, kind)) = self.take_valid(req) else { return Effect::None };
         view.set_busy(false);
         match result {
@@ -433,7 +421,6 @@ mod tests {
         saved: RefCell<Vec<u32>>,
         hello: RefCell<Vec<(RequestId, String)>>,
         account: RefCell<Vec<RequestId>>,
-        ended: RefCell<Vec<RequestId>>,
     }
 
     #[derive(Clone, Default)]
@@ -448,9 +435,6 @@ mod tests {
         }
         fn request_hello(&self, req: RequestId, _w: Hwnd, message: &str) {
             self.0.hello.borrow_mut().push((req, message.to_string()));
-        }
-        fn end_request(&self, req: RequestId) {
-            self.0.ended.borrow_mut().push(req);
         }
         fn request_account(&self, req: RequestId, _w: Hwnd) {
             self.0.account.borrow_mut().push(req);
@@ -557,21 +541,6 @@ mod tests {
         assert_eq!(g.hello_done(req, HelloResult::Verified), Effect::None);
         assert!(new.log.borrow().is_empty());
         assert!(a.0.saved.borrow().is_empty());
-    }
-
-    #[test]
-    fn dropped_requests_are_ended_so_hello_window_can_close() {
-        let (mut g, a, card) = setup();
-        // 卡片關掉
-        g.attach(CardId::Window, Purpose::UnlockAll, card.clone());
-        g.request_hello(CardId::Window, false);
-        g.close_card(CardId::Window);
-        // 同一個位置換用途
-        g.attach(CardId::Window, Purpose::UnlockAll, card.clone());
-        g.request_hello(CardId::Window, false);
-        g.attach(CardId::Window, Purpose::Exit, card);
-        let asked: Vec<RequestId> = a.0.hello.borrow().iter().map(|h| h.0).collect();
-        assert_eq!(*a.0.ended.borrow(), asked);
     }
 
     #[test]

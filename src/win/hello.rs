@@ -61,27 +61,17 @@ fn map_result(r: windows::core::Result<UserConsentVerificationResult>) -> HelloR
     }
 }
 
-/// 還沒完成的一次驗證，可以中途取消。
-pub struct Pending(IAsyncOperation<UserConsentVerificationResult>);
-
-impl Pending {
-    /// 請 Windows 取消（驗證視窗該跟著關掉）。已經完成的話沒有作用；`done` 照樣只會被呼叫一次。
-    pub fn cancel(&self) {
-        let _ = self.0.Cancel();
-    }
-}
-
 /// 叫出 Windows Hello 驗證視窗。`owner` 一定要是替身／解鎖視窗的代碼。
 ///
 /// 會立刻回傳；`done` 一定只會被呼叫一次，而且是在背景執行緒（系統的執行緒池，
 /// 或是請求一開始就失敗時另開的執行緒），要碰 Slint 物件請自己轉回主執行緒。
-pub fn request(owner: Hwnd, message: &str, done: impl FnOnce(HelloResult) + Send + 'static) -> Option<Pending> {
+pub fn request(owner: Hwnd, message: &str, done: impl FnOnce(HelloResult) + Send + 'static) {
     let op = start_request(owner, message);
     let op = match op {
         Ok(op) => op,
         Err(_) => {
             std::thread::spawn(move || done(HelloResult::Canceled));
-            return None;
+            return;
         }
     };
     // `when` 拿走 done；設定回呼本身失敗的話 done 已經被丟掉，改用共用的槽補叫一次。
@@ -99,7 +89,6 @@ pub fn request(owner: Hwnd, message: &str, done: impl FnOnce(HelloResult) + Send
             std::thread::spawn(move || f(HelloResult::Canceled));
         }
     }
-    Some(Pending(op))
 }
 
 fn start_request(
