@@ -133,6 +133,21 @@ impl Locks {
         Ok(())
     }
 
+    /// 設定改了之後，已經鎖住的視窗**只往「靜音」的方向**跟著改（2026-12-03 使用者決定）：
+    /// 新設定解析出「靜音」、而上鎖時記下的是「不處理」的鎖，現在開始靜音，記下的設定也改成靜音（解鎖時才會放掉）。
+    /// 反方向（靜音 → 不處理）不套用：打開設定頁不用密碼，套用的話別人可以從設定頁讓鎖住的視窗出聲（ADR-0006）。
+    /// 回傳改了幾個；有改的話呼叫端要存檔。
+    pub fn tighten_audio(&mut self, resolve: impl Fn(&str) -> AudioPolicy) -> usize {
+        let ids = newly_muted(self.registry.iter().filter(|e| !self.unlocking.contains(&e.id)), resolve);
+        for &id in &ids {
+            if let Some(e) = self.registry.get_mut(id) {
+                e.profile.audio = AudioPolicy::Mute;
+                self.audio.mute(id, e.pid, &e.exe_path);
+            }
+        }
+        ids.len()
+    }
+
     // ───────────────────────── 解鎖 ─────────────────────────
 
     /// 開始解鎖：背景執行緒依序 `unwatch` → 放回 → 放掉靜音，做完呼叫 `on_done`（在背景執行緒上，
@@ -239,6 +254,15 @@ impl PutBack {
         PutBack { target, hidden, placement, popups: Vec::new() }
     }
 }
+
+/// 哪些鎖要因為新設定開始靜音：上鎖時記的是「不處理」，新設定解析出「靜音」。
+fn newly_muted<'a>(entries: impl Iterator<Item = &'a LockEntry>, resolve: impl Fn(&str) -> AudioPolicy) -> Vec<LockId> {
+    entries
+        .filter(|e| e.profile.audio == AudioPolicy::Ignore && resolve(&e.exe_path) == AudioPolicy::Mute)
+        .map(|e| e.id)
+        .collect()
+}
+
 
 /// 解鎖、當機還原共用的放回：真視窗還原樣式與透明度、放回位置、顯示；對話框也放回。
 /// 不處理聲音，也不等守衛（呼叫端自己先 `unwatch`）。
@@ -375,6 +399,31 @@ mod tests {
                 .collect(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn settings_change_only_tightens_audio() {
+        let entry = |id: u64, exe: &str, audio: AudioPolicy| LockEntry {
+            id: LockId(id),
+            target: Hwnd(id as isize),
+            stand_in: None,
+            pid: 1,
+            process_start_time: 0,
+            exe_path: exe.into(),
+            profile: LockProfile { audio, ..Default::default() },
+            placement: Placement::default(),
+            hidden: HiddenState::default(),
+            popups: Vec::new(),
+        };
+        let locks = [
+            entry(1, "music.exe", AudioPolicy::Ignore),
+            entry(2, "video.exe", AudioPolicy::Mute),
+            entry(3, "chat.exe", AudioPolicy::Ignore),
+        ];
+        // 新設定：全部「不處理」，只有 music.exe 靜音
+        let resolve = |exe: &str| if exe == "music.exe" { AudioPolicy::Mute } else { AudioPolicy::Ignore };
+        // 1：不處理 → 靜音，要套用；2：靜音 → 不處理，不套用（不讓別人從設定頁讓鎖住的視窗出聲）；3：沒變
+        assert_eq!(newly_muted(locks.iter(), resolve), vec![LockId(1)]);
     }
 
     #[test]

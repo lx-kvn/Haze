@@ -825,6 +825,11 @@ impl App {
         if hotkeys_changed {
             self.apply_hotkeys(false);
         }
+        // 聲音只往「靜音」的方向套用到已經鎖住的視窗（見 Locks::tighten_audio）
+        let settings = &self.settings;
+        if self.registry.tighten_audio(|exe| profile::resolve(settings, exe).audio) > 0 {
+            self.save_registry();
+        }
         if colors_changed {
             for s in self.all_stand_ins() {
                 s.set_scheme(self.scheme, self.settings.colors);
