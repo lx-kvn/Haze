@@ -7,17 +7,27 @@ import { LockGlyph } from "unlock-card.slint";
 export component ToastWindow inherits Window {
     in property <string> message;
     in property <bool> repaint-tick;
-    // 視窗要的大小（Rust 依這個擺位置）
-    out property <length> want-width: layout.preferred-width;
-    out property <length> want-height: layout.preferred-height;
+    // 視窗要的大小（Rust 依這個擺位置）。
+    // 不用 HorizontalLayout 算：會換行的文字放在排版裡，高度會用比實際窄的寬度去算，
+    // 一行的長句也被算成兩行高（2026-12-02 控制台 T 系列「系統管理員」那則明顯比別則大）。
+    // 改成先量「不換行時多寬」，寬度最多 360，再用那個寬度算高度。
+    property <length> pad-l: 14px;
+    property <length> pad-r: 18px;
+    property <length> pad-v: 12px;
+    property <length> glyph-w: 13px;
+    property <length> gap: 10px;
+    property <length> text-w: min(ceil(measure.preferred-width / 1px) * 1px, 360px);
+    out property <length> want-width: self.pad-l + self.glyph-w + self.gap + self.text-w + self.pad-r;
+    out property <length> want-height: max(label.preferred-height, 16px) + 2 * self.pad-v;
 
     title: "Haze";
     no-frame: true;
     always-on-top: true;
     default-font-family: Theme.font-family;
-    background: Theme.elevated;
-    preferred-width: layout.preferred-width;
-    preferred-height: layout.preferred-height;
+    // 深色：比一般深色視窗亮一階（#3A3A3C），浮在深色畫面上才分得出來
+    background: Theme.dark ? #3A3A3C : Theme.elevated;
+    preferred-width: self.want-width;
+    preferred-height: self.want-height;
 
     FullRepaint {
         tick: root.repaint-tick;
@@ -27,33 +37,36 @@ export component ToastWindow inherits Window {
     Rectangle {
         border-radius: 8px;
         border-width: 1px;
-        border-color: Theme.material-border;
+        border-color: Theme.dark ? #FFFFFF26 : Theme.material-border;
     }
 
-    layout := HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 18px;
-        padding-top: 12px;
-        padding-bottom: 12px;
-        spacing: 10px;
+    // 只用來量寬度，不顯示
+    measure := Text {
+        visible: false;
+        text: root.message;
+        font-size: Theme.font-subhead;
+        font-weight: 500;
+        letter-spacing: Theme.tracking-caption;
+        wrap: no-wrap;
+    }
 
-        VerticalLayout {
-            alignment: center;
-            LockGlyph {
-                width: 13px;
-                height: 15px;
-                color: Theme.secondary-label;
-            }
-        }
-        Text {
-            text: root.message;
-            font-size: Theme.font-subhead;
-            font-weight: 500;
-            letter-spacing: Theme.tracking-caption;
-            color: Theme.label;
-            vertical-alignment: center;
-            max-width: 360px;
-            wrap: word-wrap;
-        }
+    LockGlyph {
+        x: root.pad-l;
+        y: (root.height - self.height) / 2;
+        width: root.glyph-w;
+        height: 16px;
+        color: Theme.label.with-alpha(0.8);
+    }
+    label := Text {
+        x: root.pad-l + root.glyph-w + root.gap;
+        y: (root.height - self.height) / 2;
+        width: root.text-w;
+        height: self.preferred-height;
+        text: root.message;
+        font-size: Theme.font-subhead;
+        font-weight: 500;
+        letter-spacing: Theme.tracking-caption;
+        color: Theme.label;
+        wrap: word-wrap;
     }
 }

@@ -946,7 +946,7 @@ fn not_lockable_text(reason: NotLockable) -> Option<String> {
         NotLockable::StartMenu => "開始選單不能上鎖",
         NotLockable::SystemUi => "Windows 本身的介面不能上鎖",
         NotLockable::Haze => "Haze 不能鎖定自己",
-        NotLockable::Elevated => "這個視窗用系統管理員權限開啟，Haze 目前無法鎖定它",
+        NotLockable::Elevated => "無法鎖定以系統管理員身分執行的視窗",
         NotLockable::Invalid => return None,
     }))
 }

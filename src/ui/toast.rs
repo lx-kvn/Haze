@@ -262,7 +262,10 @@ fn visible_rect(anchor: Hwnd) -> Option<RECT> {
     use windows::Win32::UI::WindowsAndMessaging::{IsIconic, IsWindowVisible};
     let h = anchor.to_win();
     unsafe {
-        if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
+        if !windows::Win32::UI::WindowsAndMessaging::IsWindow(Some(h)).as_bool()
+            || !IsWindowVisible(h).as_bool()
+            || IsIconic(h).as_bool()
+        {
             return None;
         }
         let mut r = RECT::default();
@@ -278,15 +281,26 @@ fn visible_rect(anchor: Hwnd) -> Option<RECT> {
     }
 }
 
-/// anchor 所在螢幕（沒有就主螢幕）的工作區域
+/// anchor 所在螢幕的工作區域；anchor 不存在就用滑鼠所在的螢幕。
+///
+/// 2026-12-02 控制台 T3 發現：anchor 是不存在的視窗時，`MonitorFromWindow` 回空的螢幕代碼，
+/// 工作區域變成 (0,0,0,0)，提示跑到螢幕左上角。現在先確認視窗還在，拿不到工作區域就退回滑鼠所在的螢幕。
 fn work_area(anchor: Option<Hwnd>) -> RECT {
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, IsWindow};
     unsafe {
+        let from_cursor = || {
+            let mut pt = POINT::default();
+            let _ = GetCursorPos(&mut pt);
+            MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY)
+        };
         let mon = match anchor {
-            Some(a) => MonitorFromWindow(a.to_win(), MONITOR_DEFAULTTOPRIMARY),
-            None => MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY),
+            Some(a) if IsWindow(Some(a.to_win())).as_bool() => MonitorFromWindow(a.to_win(), MONITOR_DEFAULTTOPRIMARY),
+            _ => from_cursor(),
         };
         let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-        let _ = GetMonitorInfoW(mon, &mut mi);
+        if !GetMonitorInfoW(mon, &mut mi).as_bool() || mi.rcWork.right <= mi.rcWork.left {
+            let _ = GetMonitorInfoW(from_cursor(), &mut mi);
+        }
         mi.rcWork
     }
 }

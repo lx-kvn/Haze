@@ -379,7 +379,7 @@ fn toast(code: &str) {
     let texts = [
         haze::i18n::tr("Haze 不能鎖定自己"),
         haze::i18n::tr("桌面不能上鎖"),
-        haze::i18n::tr("這個視窗用系統管理員權限開啟，Haze 目前無法鎖定它"),
+        haze::i18n::tr("無法鎖定以系統管理員身分執行的視窗"),
         haze::i18n::tr("目前沒有鎖住的視窗"),
     ];
     let n = g.toast_no.get();
@@ -439,13 +439,25 @@ fn open_settings() {
     let hooks = settings::SettingsHooks {
         on_save: Box::new(|s| {
             println!("[設定] 存檔 {s:?}");
+            status(&format!("設定頁存檔：上鎖 {:?}、全部解鎖 {:?}（控制台不會真的換掉快捷鍵）", s.lock_hotkey, s.unlock_all_hotkey));
             // 跟正式程式一樣：外觀換了就把所有畫面換深淺色
             let want = s.appearance.resolve(haze::win::system::current_scheme());
             if want != gal().scheme.get() {
                 slint::Timer::single_shot(Duration::ZERO, move || set_scheme(want));
             }
         }),
-        try_hotkey: Box::new(|_| true),
+        // 跟正式程式一樣真的登記看看：被別的程式（例如正在跑的 Haze）佔用就會跳「已經被別的程式用走了」
+        try_hotkey: Box::new(|h| {
+            use windows::Win32::UI::Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey};
+            let ok = unsafe { RegisterHotKey(None, 0x7A12, HOT_KEY_MODIFIERS(h.modifiers) | MOD_NOREPEAT, h.vk).is_ok() };
+            if ok {
+                unsafe {
+                    let _ = UnregisterHotKey(None, 0x7A12);
+                }
+            }
+            status(&format!("設定頁：試登記快捷鍵 {h:?} → {}", if ok { "可以用" } else { "被佔用" }));
+            ok
+        }),
         on_change_password: Box::new(|| status("設定頁：變更主密碼（控制台裡不做事）")),
         on_autostart: Box::new(|on| status(&format!("設定頁：開機自動啟動 {on}（控制台裡不做事）"))),
         on_closed: Box::new(|| {
@@ -576,6 +588,7 @@ fn on_shadow_changed() {
     p.offset = panel.get_sh_offset().round();
     let now = *p;
     g.shadow.set((l, d));
+    save_shadow(l, d);
     hui::shadow::set_override(l, d);
     for (_, s) in g.standins.borrow().iter() {
         s.set_scheme(g.scheme.get(), VeilColors::default());
@@ -589,6 +602,101 @@ fn on_shadow_changed() {
     ));
 }
 
+/// 調好的陰影參數存成檔案（%TEMP%\haze-gallery\shadow.txt），下次開控制台會讀回來；Claude 也能直接讀。
+fn shadow_file() -> std::path::PathBuf {
+    std::env::temp_dir().join("haze-gallery").join("shadow.txt")
+}
+
+fn save_shadow(l: ShadowParams, d: ShadowParams) {
+    let text = format!(
+        "# 控制台調的卡片陰影（不透明度 0～1、模糊半徑 px、往下偏移 px）
+light {} {} {}
+dark {} {} {}
+",
+        l.opacity, l.blur, l.offset, d.opacity, d.blur, d.offset
+    );
+    let path = shadow_file();
+    let _ = std::fs::create_dir_all(path.parent().unwrap());
+    let _ = std::fs::write(path, text);
+}
+
+fn load_shadow() -> Option<(ShadowParams, ShadowParams)> {
+    let text = std::fs::read_to_string(shadow_file()).ok()?;
+    let mut l = ShadowParams::for_scheme(false);
+    let mut d = ShadowParams::for_scheme(true);
+    for line in text.lines().filter(|x| !x.starts_with('#')) {
+        let v: Vec<&str> = line.split_whitespace().collect();
+        if v.len() != 4 {
+            continue;
+        }
+        let p = if v[0] == "dark" { &mut d } else { &mut l };
+        p.opacity = v[1].parse().ok()?;
+        p.blur = v[2].parse().ok()?;
+        p.offset = v[3].parse().ok()?;
+    }
+    Some((l, d))
+}
+
+/// 小提示是分層視窗，PrintWindow 拍不到。先把透明度設成 100%，再從螢幕拷貝剛好它那一塊（那塊全是它自己的像素）。
+fn shoot_toast(name: &str) {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Graphics::Gdi::*;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect, IsWindowVisible};
+    use windows::core::w;
+    let dir = gal().shots.borrow().clone();
+    let _ = std::fs::create_dir_all(&dir);
+    let name = name.to_string();
+    unsafe {
+        let Ok(h) = FindWindowW(w!("Window Class"), w!("Haze")) else { return };
+        if !IsWindowVisible(h).as_bool() {
+            println!("小提示沒有顯示");
+            return;
+        }
+        hui::chrome::set_alpha_hwnd(h, Some(255));
+        slint::Timer::single_shot(Duration::from_millis(60), move || {
+            let mut r = RECT::default();
+            if GetWindowRect(h, &mut r).is_err() {
+                return;
+            }
+            let (ww, hh) = (r.right - r.left, r.bottom - r.top);
+            let screen = GetDC(None);
+            let mem = CreateCompatibleDC(Some(screen));
+            let bmp = CreateCompatibleBitmap(screen, ww, hh);
+            let old = SelectObject(mem, bmp.into());
+            let _ = BitBlt(mem, 0, 0, ww, hh, Some(screen), r.left, r.top, SRCCOPY);
+            SelectObject(mem, old);
+            let mut bi = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: ww,
+                    biHeight: -hh,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let mut buf = vec![0u8; (ww * hh * 4) as usize];
+            GetDIBits(mem, bmp, 0, hh as u32, Some(buf.as_mut_ptr() as *mut _), &mut bi, DIB_RGB_COLORS);
+            let _ = DeleteObject(bmp.into());
+            let _ = DeleteDC(mem);
+            ReleaseDC(None, screen);
+            for p in buf.chunks_exact_mut(4) {
+                p.swap(0, 2);
+                p[3] = 255;
+            }
+            let path = dir.join(format!("{name}-toast.png"));
+            let file = std::fs::File::create(&path).expect("png");
+            let mut enc = png::Encoder::new(std::io::BufWriter::new(file), ww as u32, hh as u32);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            let _ = enc.write_header().and_then(|mut wr| wr.write_image_data(&buf));
+            println!("截圖 {} 位置 {},{} 大小 {}x{}", path.display(), r.left, r.top, ww, hh);
+        });
+    }
+}
+
 // ───────────────────────── 自動操作和截圖（--script） ─────────────────────────
 // 例：gallery --shots D:/tmp/g --script "S1,card,wait,shot:light-card,scheme,wait,shot:dark-card,quit"
 // 每一步間隔 700 ms；「wait」多等一步。「shot:名字」把開著的 Haze 視窗各拍一張 PNG（只拍自己的視窗，不拍桌面）。
@@ -598,6 +706,8 @@ fn run_script(steps: Vec<String>) {
         slint::Timer::single_shot(Duration::from_millis(900 + i as u64 * 700), move || {
             if step == "quit" {
                 let _ = slint::quit_event_loop();
+            } else if let Some(name) = step.strip_prefix("toastshot:") {
+                shoot_toast(name);
             } else if let Some(name) = step.strip_prefix("shot:") {
                 shoot(name);
             } else if step != "wait" {
@@ -845,12 +955,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             failures: Cell::new(0),
             toast_no: Cell::new(0),
             open_count: Cell::new(0),
-            shadow: Cell::new((ShadowParams::for_scheme(false), ShadowParams::for_scheme(true))),
+            shadow: Cell::new(load_shadow().unwrap_or((ShadowParams::for_scheme(false), ShadowParams::for_scheme(true)))),
             shots: RefCell::new(shots),
         }))
     });
     hui::toast::set_scheme(scheme);
     refresh_appearance();
+    if let Some((l, d)) = load_shadow() {
+        hui::shadow::set_override(l, d);
+    }
     push_shadow_sliders();
     panel.show()?;
     if let Some(sc) = script {

@@ -25,10 +25,10 @@ pub struct ShadowParams {
 }
 
 impl ShadowParams {
-    /// 預設值：Affinity 參考圖（圖形約 840px、模糊 40px）等比例換到 320px 寬的卡片，再依實際畫面微調。
-    /// 深色模式背景本來就暗，15% 黑幾乎看不到，加深到 40%（Apple 深色模式的浮起層也是靠更深的陰影 + 比較亮的表面）。
+    /// 預設值：使用者 2026-12-02 用控制台滑桿調的（不透明度 40%、模糊半徑 25px、往下 12px；推測是在深色模式調的）。
+    /// 淺色沿用模糊和偏移，不透明度維持 Affinity 參考的 15%（淺色背景上 40% 會太重），等使用者在淺色再調一次。
     pub fn for_scheme(dark: bool) -> Self {
-        ShadowParams { radius: 16.0, blur: 16.0, offset: 12.0, opacity: if dark { 0.40 } else { 0.15 } }
+        ShadowParams { radius: 16.0, blur: 25.0, offset: 12.0, opacity: if dark { 0.40 } else { 0.15 } }
     }
 
     /// 陰影往外延伸多遠（3σ 之外幾乎是 0）

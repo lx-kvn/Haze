@@ -1,0 +1,54 @@
+import { Theme } from "theme.slint";
+
+// 鎖頭：使用者自己畫的（Affinity，原稿在 D:\Github\Haze_專案\素材\Locked_light.svg／Locked_dark.svg，兩個只差顏色）。
+// 2026-12-02 換上。形狀轉成路徑（座標已經套好原稿的變形、裁到外框 590.4 × 719.5），顏色由程式決定，深淺色共用一份。
+// 寬高比約 0.82，放的時候照這個比例（例如 22 × 27）比較不會變形。
+// open = 解鎖成功時鎖環（弧線 + 兩隻腳）往上抬。
+export component LockShape {
+    in property <bool> open;
+    in property <color> color: Theme.label;
+    width: 22px;
+    height: 27px;
+
+    // 鎖環：弧線（描邊 65，跟原稿一樣）+ 兩隻腳（填色）
+    shackle := Rectangle {
+        x: 0;
+        y: root.open ? -root.height * 0.18 : 0px;
+        animate y {
+            duration: Theme.spring;
+            easing: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        width: root.width;
+        height: root.height;
+        Path {
+            width: root.width;
+            height: root.height;
+            viewbox-width: 590.4;
+            viewbox-height: 719.5;
+            commands: "M 123.8 227.8 C 123.8 -32.6 466.6 -32.6 466.6 227.8";
+            fill: transparent;
+            stroke: root.color;
+            stroke-width: root.width * 65 / 590.4;
+        }
+        Path {
+            width: root.width;
+            height: root.height;
+            viewbox-width: 590.4;
+            viewbox-height: 719.5;
+            commands: "M 91.3 224.4 L 156.3 224.4 L 156.3 300.2 L 91.3 300.2 Z M 434.1 224.4 L 499.1 224.4 L 499.1 300.2 L 434.1 300.2 Z";
+            fill: root.color;
+            stroke: transparent;
+        }
+    }
+
+    // 鎖身
+    Path {
+        width: root.width;
+        height: root.height;
+        viewbox-width: 590.4;
+        viewbox-height: 719.5;
+        commands: "M 458.4 279.4 C 531.3 279.4 590.4 338.6 590.4 411.4 L 590.4 587.5 C 590.4 660.3 531.3 719.5 458.4 719.5 L 132.0 719.5 C 59.2 719.5 0 660.3 0 587.5 L 0 411.4 C 0 338.6 59.2 279.4 132.0 279.4 Z";
+        fill: root.color;
+        stroke: transparent;
+    }
+}

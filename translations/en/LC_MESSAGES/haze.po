@@ -68,8 +68,9 @@ msgstr "Windows system UI can’t be locked"
 msgid "Haze 不能鎖定自己"
 msgstr "Haze can’t lock itself"
 
-msgid "這個視窗用系統管理員權限開啟，Haze 目前無法鎖定它"
-msgstr "This window runs as administrator, so Haze can’t lock it yet"
+# 2026-12-02 縮短：原本「這個視窗用系統管理員權限開啟，Haze 目前無法鎖定它」讓小提示比別則寬很多
+msgid "無法鎖定以系統管理員身分執行的視窗"
+msgstr "Can’t lock windows running as administrator"
 
 # ───────── 驗證（src/gate.rs、src/win/account.rs） ─────────
 
