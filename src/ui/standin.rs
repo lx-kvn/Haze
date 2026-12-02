@@ -19,6 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::StandInWindow as StandInUi;
 use super::chrome::{self, ChromeEvent, ChromeOptions};
 pub use super::unlock::Card;
+use crate::logic::icon_scale;
 use crate::win::{placement, taskbar};
 use crate::model::{ColorScheme, Hwnd, Placement, Rgba, RgbaImage, ShowState, VeilColors, VeilStyle};
 
@@ -72,7 +73,7 @@ struct Inner {
     ready_at: Cell<Option<Instant>>,
     /// 最後一次發現被搬走（並放回去）的時間
     moved_at: Cell<Option<Instant>>,
-    /// 工作列圖示（被鎖程式的圖示）；替身關掉後才銷毀
+    /// 被鎖程式的圖示（大圖，app 給 64 px）：工作列、標題區各自縮成要的大小
     icon: Option<RgbaImage>,
     taskbar_icons: std::cell::RefCell<Option<taskbar::WindowIcons>>,
     /// 卡片放不下而暫時撐大：(撐大前的位置大小, 撐大後的位置大小)。收回卡片時縮回去。
@@ -124,9 +125,16 @@ impl StandIn {
         apply_veil(&ui, &inner);
 
         ui.set_app_title(params.title.into());
-        if let Some(icon) = params.icon.as_ref().filter(|i| i.width > 0 && i.height > 0) {
-            ui.set_app_icon(to_image(icon));
+        if inner.icon.is_some() {
             ui.set_has_icon(true);
+            apply_title_icon(&ui, &inner);
+            let weak = ui.as_weak();
+            let inner2 = inner.clone();
+            ui.on_icon_pixels_changed(move || {
+                if let Some(ui) = weak.upgrade() {
+                    apply_title_icon(&ui, &inner2);
+                }
+            });
         }
         ui.set_hello_available(params.hello_available);
 
@@ -385,8 +393,19 @@ fn apply_taskbar_look(inner: &Inner, h: Hwnd) {
         eprintln!("Haze：替身的工作列分組設定失敗：{e}");
     }
     if let Some(icon) = inner.icon.as_ref() {
-        *inner.taskbar_icons.borrow_mut() = taskbar::set_window_icon(h, icon);
+        // 來源是大圖（app 給 64 px）；工作列照舊給 32 px，大小圖示由 Windows 再挑
+        let icon = if icon.width > TASKBAR_ICON { icon_scale::resize_area(icon, TASKBAR_ICON) } else { icon.clone() };
+        *inner.taskbar_icons.borrow_mut() = taskbar::set_window_icon(h, &icon);
     }
+}
+
+const TASKBAR_ICON: u32 = 32;
+
+/// 標題區的圖示：照視窗目前的縮放比例縮成剛好的實體像素大小（見 `logic::icon_scale` 為什麼不讓 Slint 縮）
+fn apply_title_icon(ui: &StandInUi, inner: &Inner) {
+    let Some(src) = inner.icon.as_ref() else { return };
+    let size = ui.get_icon_pixels().max(1) as u32;
+    ui.set_app_icon(to_image(&icon_scale::resize_area(src, size)));
 }
 
 fn close_requested(ui: &StandInUi, f: &Rc<dyn Fn(StandInAction)>) {

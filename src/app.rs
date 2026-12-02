@@ -221,6 +221,8 @@ struct PendingLock {
 }
 
 const PREP_TICK: Duration = Duration::from_millis(15);
+/// 替身拿到的程式圖示大小（大圖，替身自己縮；見 `logic::icon_scale`）
+const STAND_IN_ICON: u32 = 64;
 
 impl App {
     // ───────────────────────── 啟動 ─────────────────────────
@@ -375,9 +377,10 @@ impl App {
 
         let id = self.registry.next_id();
         let (title, icon) = match profile.title {
-            TitleDisclosure::AppName => (appinfo::display_name(&info.exe_path), appinfo::icon(&info.exe_path, 32)),
-            TitleDisclosure::OriginalTitle => (info.title.clone(), appinfo::window_icon(info.hwnd, 32)),
-            TitleDisclosure::Locked => (tr("已鎖定"), Some(system::tray_icon_image(32, false))),
+            // 抓 64 px 大圖，替身再依自己的縮放比例縮成剛好大小（標題區）和 32 px（工作列）
+            TitleDisclosure::AppName => (appinfo::display_name(&info.exe_path), appinfo::icon(&info.exe_path, STAND_IN_ICON)),
+            TitleDisclosure::OriginalTitle => (info.title.clone(), appinfo::window_icon(info.hwnd, STAND_IN_ICON)),
+            TitleDisclosure::Locked => (tr("已鎖定"), Some(system::tray_icon_image(STAND_IN_ICON, false))),
         };
         let params = StandInParams {
             title,

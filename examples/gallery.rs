@@ -235,7 +235,13 @@ fn open_standin(code: &str) {
     let result = StandIn::create(
         StandInParams {
             title,
-            icon: icon.then(|| fake_icon((32.0 * s).round() as u32)),
+            // 跟正式程式一樣給 64 px 大圖，替身自己縮。設 HAZE_GALLERY_ICON_EXE=<exe 路徑> 改用那個程式的真圖示
+            icon: icon.then(|| {
+                std::env::var("HAZE_GALLERY_ICON_EXE")
+                    .ok()
+                    .and_then(|exe| haze::win::appinfo::icon(&exe, 64))
+                    .unwrap_or_else(|| fake_icon(64))
+            }),
             frost: (style == VeilStyle::Frosted).then(|| fake_frost(pw as u32, ph as u32, dark)),
             style,
             colors: VeilColors::default(),

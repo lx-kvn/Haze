@@ -16,6 +16,13 @@ export component StandInWindow inherits Window {
     in property <string> app-title;
     in property <image> app-icon;
     in property <bool> has-icon;
+    // 圖示要的實體像素邊長。Rust 照這個把圖示縮成剛好大小（logic::icon_scale），畫的時候一格對一格；
+    // 搬到另一個縮放比例的螢幕時會變，Rust 重縮一次
+    out property <int> icon-pixels: round(16px / 1phx);
+    callback icon-pixels-changed();
+    changed icon-pixels => {
+        root.icon-pixels-changed();
+    }
 
     // ── 外框狀態（chrome 事件） ──
     in property <bool> is-maximized;
@@ -235,12 +242,12 @@ export component StandInWindow inherits Window {
         }
 
         // ── 標題區：浮在內容上，沒有獨立的橫條 ──
-        // 位置、大小都對齊整數實體像素：125% 時 14px 會落在 17.5 格，CPU 繪圖會把圖往右下推半格再砍掉尾巴，
-        // 右邊和下面就少 1～2 排（2026-12-03 使用者回報）
+        // 位置、大小都對齊整數實體像素，配合 Rust 給剛好 icon-pixels 大小的圖，一格對一格不再縮放
+        // （讓 Slint 自己縮，圓角會變成一階一階的硬邊，2026-12-03 使用者回報「被切到」）
         if root.has-icon: Image {
             x: round(14px / 1phx) * 1phx;
             y: round((Theme.title-height - self.height) / 2 / 1phx) * 1phx;
-            width: round(16px / 1phx) * 1phx;
+            width: root.icon-pixels * 1phx;
             height: self.width;
             source: root.app-icon;
             opacity: root.window-active ? 1 : 0.5;
