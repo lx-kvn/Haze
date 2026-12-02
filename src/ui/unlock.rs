@@ -252,6 +252,12 @@ impl UnlockWindow {
         self.ui.invoke_focus_field();
     }
 
+    /// 暫時讓位（不關掉）：解鎖視窗固定在最上層，會蓋住「設定新的主密碼」。
+    /// 要拿回來呼叫 [`UnlockWindow::bring_to_front`]。
+    pub fn step_aside(&self) {
+        let _ = self.ui.hide();
+    }
+
     /// 驗證通過：鎖頭打開，再淡出關掉
     pub fn close(self) {
         let ui = self.ui;

@@ -21,7 +21,7 @@ use crate::model::{ColorScheme, Hwnd, LockProfile, RgbaImage, TitleDisclosure, V
 use crate::ui::settings::{SettingsHooks, SettingsWindow};
 use crate::ui::standin::{StandIn, StandInAction, StandInParams};
 use crate::ui::unlock::{Card, UnlockAction, UnlockParams, UnlockPurpose, UnlockWindow};
-use crate::ui::{onboarding, settings as settings_ui, toast, tray_menu};
+use crate::ui::{chrome, onboarding, settings as settings_ui, toast, tray_menu};
 use crate::win::audio::AudioGuard;
 use crate::win::hello::{self, HelloAvailability, HelloResult};
 use crate::win::lock::{self, CannotHide, GuardOutcome, Locks};
@@ -554,15 +554,16 @@ impl App {
             Effect::OpenReset { close_card } => {
                 if close_card {
                     self.finish_unlock_window();
+                } else if let Some(u) = &self.unlock_window {
+                    // 解鎖視窗固定在最上層，不讓位的話會蓋住設定新密碼的視窗（2026-12-02 實測）
+                    u.window.step_aside();
                 }
                 self.open_reset();
             }
             Effect::ResetBusy => {
                 // 已經有一個設定新密碼的視窗開著：說一聲並叫到前面，不要默默不做事（B8）
                 toast::show("已經有一個設定新主密碼的視窗開著了", self.reduce_motion);
-                if let Some(o) = &self.onboarding {
-                    o.window().show().ok();
-                }
+                self.focus_setup_window();
             }
             Effect::ResetSaved(purpose) => {
                 if let Some(p) = purpose {
@@ -653,6 +654,12 @@ impl App {
         // 一按全部解鎖／結束就取消準備中的，不能在使用者打密碼時才自己藏起來
         if purpose != UnlockPurpose::ResetPassword {
             self.cancel_preparing();
+        }
+        // 設定新密碼中：解鎖視窗讓位著，叫它回來又會蓋住設定視窗
+        if self.gate.is_resetting() && self.onboarding.is_some() {
+            toast::show("請先完成或關掉設定新主密碼的視窗", self.reduce_motion);
+            self.focus_setup_window();
+            return;
         }
         if let Some(u) = &self.unlock_window {
             if u.purpose == purpose {
@@ -827,6 +834,17 @@ impl App {
             return;
         }
         self.open_setup_window(onboarding::OnboardingMode::Reset);
+        // 視窗下一輪事件迴圈才建立，等一下再搶焦點
+        slint::Timer::single_shot(Duration::from_millis(60), || with_app(|app| app.focus_setup_window()));
+    }
+
+    /// 把「設定新的主密碼」叫到最前面。
+    fn focus_setup_window(&self) {
+        let Some(o) = &self.onboarding else { return };
+        let _ = o.window().show();
+        if let Some(h) = chrome::hwnd_of(o.window()) {
+            chrome::force_foreground(h);
+        }
     }
 
     fn open_setup_window(&mut self, mode: onboarding::OnboardingMode) {
@@ -861,6 +879,10 @@ impl App {
         if self.gate.is_resetting() {
             let effect = self.gate.reset_finished(result.is_some());
             self.apply_gate(effect);
+            // 中途取消：讓位的解鎖視窗拿回來，原本要做的事還在
+            if let Some(u) = &self.unlock_window {
+                u.window.bring_to_front();
+            }
             return;
         }
         if !self.credentials.is_configured() {
