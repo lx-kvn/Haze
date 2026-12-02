@@ -2,12 +2,12 @@ import { Theme } from "theme.slint";
 import { FullRepaint } from "chrome.slint";
 import { LockGlyph } from "unlock-card.slint";
 
-// 小提示（ADR-0015）：螢幕右下角浮出、約 1.8 秒後淡出。不搶焦點、不在工作列、滑鼠可以穿過去。
+// 小提示（ADR-0015）：浮在前景視窗裡靠下置中、約 1.8 秒後淡出。不搶焦點、不在工作列、滑鼠可以穿過去。
 // 視窗本身是不透明的（CPU 繪圖沒辦法逐像素透明），「半透明」用整個視窗的透明度做（src/ui/toast.rs）。
 export component ToastWindow inherits Window {
     in property <string> message;
     in property <bool> repaint-tick;
-    // 視窗要的大小（Rust 依這個擺到右下角）
+    // 視窗要的大小（Rust 依這個擺位置）
     out property <length> want-width: layout.preferred-width;
     out property <length> want-height: layout.preferred-height;
 
