@@ -4,6 +4,8 @@
 //!
 //! - 範圍：被鎖視窗所屬的「根程式 + 所有子孫程式」。往上查父程式時順便比對啟動時間，
 //!   父程式一定比子程式早啟動，不符合就代表程式代碼被重複使用了，不算。
+//!   被鎖程式是 Store／MSIX 安裝包裡的程式時，同一個安裝包的其他程式也算（Apple Music 的聲音由系統替它開的
+//!   `AMPLibraryAgent.exe` 發出，不是子程式；2026-12-03）。
 //! - 所有啟用中的輸出裝置上，屬於範圍內的聲音工作階段都 `SetMute(true)`，不碰音量。
 //! - 原本是否靜音以「程式」為單位（`GetSessionIdentifier`：同一個裝置 + 同一個執行檔會一樣），
 //!   記第一次看到時的狀態。Windows 會照執行檔記住 Haze 按下的靜音，之後才出生的工作階段會繼承，
@@ -420,6 +422,8 @@ struct Device {
 struct Root {
     start: Option<u64>,
     exe_path: String,
+    /// 被鎖程式是 Store／MSIX 安裝包裡的程式時，安裝包的家族名稱（見 [`package_family_of`]）
+    package: Option<String>,
 }
 
 /// Haze 正在管的一個聲音工作階段
@@ -461,7 +465,9 @@ impl Engine {
                 if let Some(true) = self.locks.add(lock, root_pid) {
                     let start = process_start_time(root_pid);
                     trace(|| format!("mute: 鎖 {lock:?} → 根程式 pid={root_pid}（第一個鎖）"));
-                    self.roots.insert(root_pid, Root { start, exe_path });
+                    let package = package_family_of(root_pid);
+                    trace(|| format!("mute: 根程式的安裝包 {package:?}"));
+                    self.roots.insert(root_pid, Root { start, exe_path, package });
                     self.activate();
                     self.scan("上鎖當下");
                 } else {
@@ -575,7 +581,10 @@ impl Engine {
         let owners: HashSet<u32> = self
             .roots
             .iter()
-            .filter(|(root, r)| procs.belongs_to(pid, **root, r.start))
+            .filter(|(root, r)| {
+                procs.belongs_to(pid, **root, r.start)
+                    || r.package.as_deref().is_some_and(|pf| procs.package_of(pid) == Some(pf))
+            })
             .map(|(root, _)| *root)
             .collect();
         if owners.is_empty() {
@@ -779,6 +788,28 @@ fn process_start_time(pid: u32) -> Option<u64> {
     }
 }
 
+/// 程式所屬安裝包（Store／MSIX）的家族名稱，例如 `AppleInc.AppleMusicWin_nzyj5cx40ttqa`。一般安裝的程式回 `None`。
+///
+/// 2026-12-03 使用者回報 Apple Music 靜音不了：它的聲音是同一個安裝包裡的 `AMPLibraryAgent.exe` 發出來的，
+/// 那個程式是系統服務（svchost）替安裝包開的，不是 `AppleMusic.exe` 的子程式，只看父子關係抓不到。
+/// 所以範圍再加上「跟被鎖程式同一個安裝包的程式」。
+fn package_family_of(pid: u32) -> Option<String> {
+    use windows::Win32::Storage::Packaging::Appx::GetPackageFamilyName;
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut buf = [0u16; 256];
+        let mut len = buf.len() as u32;
+        let r = GetPackageFamilyName(h, &mut len, Some(PWSTR(buf.as_mut_ptr())));
+        let _ = CloseHandle(h);
+        if r.is_err() || len == 0 {
+            return None;
+        }
+        // len 含結尾的 0
+        let n = (len as usize).saturating_sub(1).min(buf.len());
+        Some(String::from_utf16_lossy(&buf[..n])).filter(|s| !s.is_empty())
+    }
+}
+
 fn exe_path_of(pid: u32) -> Option<String> {
     unsafe {
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
@@ -795,6 +826,7 @@ fn exe_path_of(pid: u32) -> Option<String> {
 struct ProcView {
     parents: HashMap<u32, u32>,
     starts: HashMap<u32, Option<u64>>,
+    packages: HashMap<u32, Option<String>>,
 }
 
 impl ProcView {
@@ -814,7 +846,11 @@ impl ProcView {
                 let _ = CloseHandle(snap);
             }
         }
-        ProcView { parents, starts: HashMap::new() }
+        ProcView { parents, starts: HashMap::new(), packages: HashMap::new() }
+    }
+
+    fn package_of(&mut self, pid: u32) -> Option<&str> {
+        self.packages.entry(pid).or_insert_with(|| package_family_of(pid)).as_deref()
     }
 
     fn belongs_to(&mut self, pid: u32, root: u32, root_start: Option<u64>) -> bool {

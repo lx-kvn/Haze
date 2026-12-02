@@ -33,7 +33,7 @@
 
 ## 還沒驗證、正式版要注意
 
-- 聲音不是從子孫程式發出的程式：例如商店程式的視窗屬於 `ApplicationFrameHost.exe`，出聲的是另一個程式。到時可能要補上「同一個執行檔／同一個套件」的比對。
+- 聲音不是從子孫程式發出的程式：**2026-12-03 遇到了**。使用者回報 Apple Music 靜音不了（Brave 正常）。用 `examples/audio_sessions.rs`（只讀，列出所有聲音工作階段）查到：出聲的是 `AMPLibraryAgent.exe`，父程式是系統服務 `svchost.exe`，不是 `AppleMusic.exe`，但兩者屬於同一個安裝包 `AppleInc.AppleMusicWin_nzyj5cx40ttqa`。**已補上：被鎖程式是 Store／MSIX 安裝包裡的程式時，同一個安裝包（家族名稱相同）的程式也算進範圍**。同一家的其他安裝包（例如 iCloud 是 `AppleInc.iCloud_…`）不會被算進來。真的鎖 Apple Music 聽有沒有靜音，要使用者實測。視窗屬於 `ApplicationFrameHost.exe` 的舊式商店程式還沒遇到、沒處理。
 - 鎖定中切換輸出裝置（例如插上耳機）：要另外監聽裝置變化，新裝置上的聲音工作階段也要靜音。
 - 程式代碼被重複使用：往上查父程式時，可以順便比對程式的啟動時間，避免誤判。
 - Chrome、Edge 本身沒有實測，只測了同樣是 Chromium 核心的 Brave。
