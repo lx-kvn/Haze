@@ -8,7 +8,7 @@
 //! - 還原：[`restore`]，只在解鎖有要求啟用視窗時做；失敗只記到 stderr，不卡。
 //! - Snap Assist：Windows 貼齊後會在另一半鋪出「接著貼哪個視窗」的面板，並且搶走鍵盤焦點。
 //!   2026-12-02 實測它是 explorer.exe 的 `XamlExplorerHostIslandWindow`，約在按鍵後 300～400 ms 出現、
-//!   占滿另一半螢幕（出現前會先經過一個大小為 0 的 `ForegroundStaging`）；按一次 Esc 就收掉，焦點回到貼齊的視窗。
+//!   占滿另一半螢幕（貼四分之一時是占滿整個工作區）（出現前會先經過一個大小為 0 的 `ForegroundStaging`）；按一次 Esc 就收掉，焦點回到貼齊的視窗。
 //!   所以按完鍵後 [`dismiss_snap_assist`] 會等一下，**前景真的變成這種半屏的 explorer 視窗**才按 Esc；
 //!   沒跳出來就什麼都不按，免得 Esc 落到使用者的程式上。
 
@@ -189,13 +189,14 @@ const SNAP_ASSIST_WAIT: Duration = Duration::from_millis(700);
 /// 偵測到面板之後，先等這麼久再按 Esc（讓它準備好收按鍵）。
 const SNAP_ASSIST_SETTLE: Duration = Duration::from_millis(150);
 
-/// 是不是 Snap Assist 面板：explorer.exe 的 XAML 島、只占半個螢幕寬、幾乎整個高度。
-/// 同一個類別也用在占滿整個螢幕的視窗（例如開始功能表一類），那種寬度等於工作區寬，不算。
+/// 是不是 Snap Assist 面板：explorer.exe 的 XAML 島、幾乎整個高度。寬度不限：貼半邊時它占另一半，
+/// 貼四分之一時它占滿整個工作區（2026-12-02 實測）。只在剛送出貼齊鍵後的短時間內拿來判斷，
+/// 而且 Esc 只會送給 explorer，不會落到使用者的程式上。
 pub(crate) fn looks_like_snap_assist(class: &str, exe_path: &str, rect: RECT, work: RECT) -> bool {
     let is_explorer = exe_path.rsplit(['\\', '/']).next().is_some_and(|n| n.eq_ignore_ascii_case("explorer.exe"));
-    let (w, h) = (rect.right - rect.left, rect.bottom - rect.top);
-    let (ww, wh) = (work.right - work.left, work.bottom - work.top);
-    class == SNAP_ASSIST_CLASS && is_explorer && w * 10 < ww * 7 && h * 10 >= wh * 7
+    let h = rect.bottom - rect.top;
+    let wh = work.bottom - work.top;
+    class == SNAP_ASSIST_CLASS && is_explorer && h * 10 >= wh * 7
 }
 
 /// 目前的前景是不是 Snap Assist 面板。
@@ -317,11 +318,16 @@ mod tests {
     }
 
     #[test]
+    fn quarter_snap_assist_spans_whole_work_area() {
+        // 實測（2026-12-02）：貼到四分之一後跳出的面板，視窗本身占滿整個工作區
+        let explorer = r"C:\Windows\explorer.exe";
+        assert!(looks_like_snap_assist(SNAP_ASSIST_CLASS, explorer, r(0, 30, 2560, 1360), WORK));
+    }
+
+    #[test]
     fn snap_assist_lookalikes_are_not_recognized() {
         let work = r(0, 24, 2048, 1099);
         let explorer = r"C:\Windows\explorer.exe";
-        // 同類別但占滿整個螢幕（實測 (0,24) 2048×1075）
-        assert!(!looks_like_snap_assist(SNAP_ASSIST_CLASS, explorer, r(0, 24, 2048, 1099), work));
         // 大小為 0 的過渡視窗 ForegroundStaging
         assert!(!looks_like_snap_assist("ForegroundStaging", explorer, r(0, 0, 0, 0), work));
         // 不是 explorer 的程式、同樣大小也不算
