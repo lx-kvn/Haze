@@ -294,9 +294,6 @@ msgstr "Confirm with Windows Hello"
 msgid "用 PIN 或 Windows 密碼確認"
 msgstr "Confirm with your PIN or Windows password"
 
-msgid "都不行的話：用工作管理員結束 Haze，鎖住的視窗會自動回來。"
-msgstr "If neither works, end Haze in Task Manager — locked windows come back on their own."
-
 msgid "返回"
 msgstr "Back"
 

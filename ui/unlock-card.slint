@@ -523,14 +523,9 @@ export component UnlockCard inherits Rectangle {
                     root.forgot-account();
                 }
             }
-            Text {
-                text: @tr("都不行的話：用工作管理員結束 Haze，鎖住的視窗會自動回來。");
-                font-size: Theme.font-caption;
-                letter-spacing: Theme.tracking-caption;
-                color: Theme.tertiary-label;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-            }
+            // 原本這裡寫「都不行的話：用工作管理員結束 Haze，鎖住的視窗會自動回來」。
+            // 2026-12-02 拿掉：任何人點開「忘記密碼？」就看得到繞過的方法（使用者回饋）。
+            // 這招還是在（ADR-0001 不防強制結束、ADR-0012 當機還原），只寫在說明文件，不放在鎖住的畫面上。
         }
 
         if root.forgot-available || root.cancel-available: HorizontalLayout {

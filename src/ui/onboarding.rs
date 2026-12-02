@@ -134,17 +134,25 @@ pub fn run(
         slint::CloseRequestResponse::HideWindow
     });
 
-    // 整合：chrome::install(me.ui.window(), ChromeOptions { title_height: 44.0,
-    //       buttons: ChromeButtons::Close, resizable: false }, || { /* 逼整個畫面重畫 */ });
-    //       裝好後把 on_close_clicked 裡的 hide 換成 chrome::request_close。
+    // 自繪外框（ADR-0009），不用系統標題列：2026-12-02 裝上（使用者在控制台看到 O 系列還是兩條標題列）。
+    // 只有關閉鈕、不能縮放。要在 show 之前裝（實驗 04）。
+    {
+        use super::chrome::{self, ChromeButtons, ChromeOptions};
+        let opts = ChromeOptions { title_height: 44.0, buttons: ChromeButtons::Close, resizable: false, start_hidden: false };
+        chrome::install(me.ui.window(), opts, || {});
+        chrome::set_dark(me.ui.window(), scheme == ColorScheme::Dark);
+    }
     win::center_before_show(me.ui.window(), 560.0, 520.0);
     let _ = me.ui.show();
+    super::chrome::bind_now(me.ui.window());
     me
 }
 
 impl Onboarding {
     pub fn set_scheme(&self, scheme: ColorScheme) {
-        self.ui.global::<Theme>().set_dark(scheme == ColorScheme::Dark);
+        let dark = scheme == ColorScheme::Dark;
+        self.ui.global::<Theme>().set_dark(dark);
+        super::chrome::set_dark(self.ui.window(), dark);
     }
 
     pub fn set_reduce_motion(&self, on: bool) {

@@ -703,9 +703,19 @@ fn shoot_toast(name: &str) {
 // 例：gallery --shots D:/tmp/g --script "S1,card,wait,shot:light-card,scheme,wait,shot:dark-card,quit"
 // 每一步間隔 700 ms；「wait」多等一步。「shot:名字」把開著的 Haze 視窗各拍一張 PNG（只拍自己的視窗，不拍桌面）。
 
+// 步驟前面加「@毫秒」可以改這一步離上一步多久（預設 700），例如 "open-lock,@150shot:mid" 拍動畫中間。
 fn run_script(steps: Vec<String>) {
-    for (i, step) in steps.into_iter().enumerate() {
-        slint::Timer::single_shot(Duration::from_millis(900 + i as u64 * 700), move || {
+    let mut at = 200u64;
+    for step in steps {
+        let (gap, step) = match step.strip_prefix('@') {
+            Some(rest) => {
+                let n: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+                (n.parse().unwrap_or(700), rest[n.len()..].to_string())
+            }
+            None => (700, step),
+        };
+        at += gap;
+        slint::Timer::single_shot(Duration::from_millis(at), move || {
             if step == "quit" {
                 let _ = slint::quit_event_loop();
             } else if let Some(name) = step.strip_prefix("toastshot:") {
@@ -734,6 +744,9 @@ fn shoot(name: &str) {
     }
     if let Some(h) = g.settings.borrow().as_ref().and_then(|w| tray_menu::win::hwnd_of(w.window())) {
         list.push(("settings".into(), haze::model::Hwnd::from_win(h)));
+    }
+    if let Some(h) = g.onboarding.borrow().as_ref().and_then(|o| tray_menu::win::hwnd_of(o.window())) {
+        list.push(("onboarding".into(), haze::model::Hwnd::from_win(h)));
     }
     for (code, h) in list {
         let path = dir.join(format!("{name}-{code}.png"));

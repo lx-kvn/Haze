@@ -689,7 +689,7 @@ mod recorder {
                 return;
             }
         };
-        eprintln!("Haze：快捷鍵錄製開始");
+        eprintln!("Haze：快捷鍵錄製開始（設定頁 {:?}，前景 {:?}）", owner.0, unsafe { GetForegroundWindow() }.0);
         STATE.with(|s| *s.borrow_mut() = Some(State { hook, owner, on_event: Box::new(on_event) }));
     }
 
@@ -724,6 +724,22 @@ mod recorder {
                 }
             }
         });
+    }
+
+    /// 前景視窗是不是設定頁（或 Haze 自己的其他視窗）。
+    /// 2026-12-02 控制台實測：直接比 `GetForegroundWindow() == 設定頁` 會在第一個按鍵就判定不同而取消錄製
+    /// （畫面停在「請按下新的組合鍵」、看不到按住的鍵）。改成比最上層視窗、再退一步比是不是同一個程式。
+    fn same_app(fg: HWND, owner: HWND) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetWindowThreadProcessId};
+        if fg.is_invalid() {
+            return false;
+        }
+        if fg == owner || unsafe { GetAncestor(fg, GA_ROOT) == GetAncestor(owner, GA_ROOT) } {
+            return true;
+        }
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(fg, Some(&mut pid)) };
+        pid == std::process::id()
     }
 
     fn is_down(vk: VIRTUAL_KEY) -> bool {
@@ -785,8 +801,9 @@ mod recorder {
             if let Some(owner) = owner
                 && !injected
             {
-                if unsafe { GetForegroundWindow() } != owner {
-                    eprintln!("Haze：快捷鍵錄製取消：前景視窗不是設定頁");
+                let fg = unsafe { GetForegroundWindow() };
+                if !same_app(fg, owner) {
+                    eprintln!("Haze：快捷鍵錄製取消：前景視窗 {:?} 不是設定頁 {:?}", fg.0, owner.0);
                     post(Event::Cancel);
                     return unsafe { CallNextHookEx(None, code, wparam, lparam) };
                 }

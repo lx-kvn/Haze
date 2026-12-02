@@ -6,7 +6,7 @@
 //! - 不搶焦點：WS_EX_NOACTIVATE + WH_CBT 擋掉啟用；不在工作列：WS_EX_TOOLWINDOW；滑鼠穿過去（見 chrome::install_popup）。
 //! - 出現：往上滑 10px + 淡入（不彈跳的彈簧曲線）；消失：淡出 + 往下 4px。減少動態效果時只淡入淡出。
 //! - 同時有新的就取代舊的：同一個視窗換字、重新計時，不重播滑入。
-//! - Slint CPU 繪圖沒辦法逐像素透明，「半透明」用整個視窗的透明度（約 94%）。
+//! - 不透明（原本整個視窗 94% 透明度，底下雜的時候看不清楚，2026-12-02 改）。淡入淡出還是用整個視窗的透明度。
 
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
@@ -30,7 +30,9 @@ use crate::model::{ColorScheme, Hwnd};
 const HOLD: Duration = Duration::from_millis(1800);
 const IN: Duration = Duration::from_millis(320);
 const OUT: Duration = Duration::from_millis(260);
-const MAX_ALPHA: f32 = 240.0;
+/// 停留時的不透明度。原本 240（約 94%）想做半透明感，但 CPU 繪圖沒有背景模糊，
+/// 底下畫面雜的時候字會看不清楚（2026-12-02 使用者回饋），改成完全不透明。
+const MAX_ALPHA: f32 = 255.0;
 /// 離邊緣的最小距離（邏輯像素）
 const MARGIN: f32 = 16.0;
 /// 放在視窗裡時，離視窗下緣的距離：視窗高度的這個比例，至少 MARGIN * 2

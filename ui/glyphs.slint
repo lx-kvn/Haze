@@ -5,60 +5,69 @@ import { Theme } from "theme.slint";
 // 座標已經套好原稿的變形、裁到外框 590.4 × 719.5；顏色由程式給，深淺色共用一份。
 // 寬高比約 0.82，放的時候照這個比例（例如 22 × 27）比較不會變形。
 //
-// 解鎖動畫（open = true，使用者描述、參考 Apple 的鎖頭）：
-// 鎖環以右腳（插在鎖身裡那端）為軸往右（順時針）轉起來，左腳離開鎖身；只往上抬一點點，右腳要一直插在鎖身裡（抬太多會像鎖環斷掉）；鎖身稍微往左移。
-// CPU 繪圖不能旋轉圖形，所以每一幀用旋轉後的座標重畫鎖環的路徑。
+// 解鎖動畫（open = true，使用者描述，像真的掛鎖）：
+// 鎖環先抬起來讓左腳離開鎖身，再以右腳為軸「側向」翻過去——從正面看，左腳往右滑過右腳、翻到右邊，
+// 最後鎖環整個在右側（像 Apple 的 lock.open）；鎖身稍微往左移。
+// 2026-12-02 第一版做成以右腳為支點在平面上轉（左腳往上翹），使用者說不對，要的是側向翻轉。
+// 側向翻轉 = 繞右腳那條直線轉，正面看起來是 x 座標往右腳壓扁再翻到另一邊：x' = 軸 + (x − 軸) × cos(角度)。
+// CPU 繪圖不能變形圖形，所以每一幀用算好的座標重畫鎖環的路徑。右腳畫得比原稿長（藏在鎖身後面），抬起來時才不會露出底。
 export component LockShape {
     in property <bool> open;
     in property <color> color: Theme.label;
     width: 22px;
     height: 27px;
 
-    // 鎖環轉幾度、抬多高（原稿座標單位）、鎖身往左移多少
-    property <angle> turn: root.open ? 24deg : 0deg;
-    property <float> lift: root.open ? 16 : 0;
+    // 翻幾度（0 = 鎖上，180 = 翻到右邊）、抬多高（原稿座標單位）、鎖身往左移多少
+    property <angle> flip: root.open ? 180deg : 0deg;
+    property <float> lift: root.open ? 46 : 0;
     property <float> shift: root.open ? -24 : 0;
-    animate turn, lift, shift {
+    animate flip {
+        // 先抬、再翻：翻的動作晚一點開始
+        delay: Theme.reduce-motion ? 0ms : 80ms;
         duration: Theme.reduce-motion ? 0ms : 520ms;
         easing: cubic-bezier(0.22, 1, 0.36, 1);
     }
-
-    // 旋轉軸：右腳底端（在鎖身裡面）
-    property <float> px: 466.6;
-    property <float> py: 300.2;
-    pure function rx(x: float, y: float) -> float {
-        root.px + (x - root.px) * cos(root.turn) - (y - root.py) * sin(root.turn)
-    }
-    pure function ry(x: float, y: float) -> float {
-        root.py + (x - root.px) * sin(root.turn) + (y - root.py) * cos(root.turn) - root.lift
+    animate lift, shift {
+        duration: Theme.reduce-motion ? 0ms : 260ms;
+        easing: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    // 鎖環：畫的範圍比圖示大一圈，轉出去的部分才不會被切掉
+    // 翻轉軸：右腳的中心線
+    property <float> axis: 466.6;
+    pure function fx(x: float) -> float {
+        root.axis + (x - root.axis) * cos(root.flip)
+    }
+    pure function fy(y: float) -> float {
+        y - root.lift
+    }
+
+    // 鎖環：畫的範圍比圖示大（往右多一倍），翻出去的部分才不會被切掉
     Path {
         x: -root.width * 0.3;
         y: -root.height * 0.3;
-        width: root.width * 1.6;
+        width: root.width * 1.9;
         height: root.height * 1.6;
         viewbox-x: -177.1;
         viewbox-y: -215.9;
-        viewbox-width: 944.6;
+        viewbox-width: 1121.8;
         viewbox-height: 1151.2;
         fill: transparent;
         stroke: root.color;
         stroke-width: root.width * 65 / 590.4;
-        MoveTo { x: root.rx(123.8, 300.2); y: root.ry(123.8, 300.2); }
-        LineTo { x: root.rx(123.8, 224.4); y: root.ry(123.8, 224.4); }
+        MoveTo { x: root.fx(123.8); y: root.fy(300.2); }
+        LineTo { x: root.fx(123.8); y: root.fy(224.4); }
         CubicTo {
-            control-1-x: root.rx(123.8, 111.7); control-1-y: root.ry(123.8, 111.7);
-            control-2-x: root.rx(197.1, 32.5); control-2-y: root.ry(197.1, 32.5);
-            x: root.rx(295.2, 32.5); y: root.ry(295.2, 32.5);
+            control-1-x: root.fx(123.8); control-1-y: root.fy(111.7);
+            control-2-x: root.fx(197.1); control-2-y: root.fy(32.5);
+            x: root.fx(295.2); y: root.fy(32.5);
         }
         CubicTo {
-            control-1-x: root.rx(390.9, 32.5); control-1-y: root.ry(390.9, 32.5);
-            control-2-x: root.rx(466.6, 109.0); control-2-y: root.ry(466.6, 109.0);
-            x: root.rx(466.6, 227.8); y: root.ry(466.6, 227.8);
+            control-1-x: root.fx(390.9); control-1-y: root.fy(32.5);
+            control-2-x: root.fx(466.6); control-2-y: root.fy(109.0);
+            x: root.fx(466.6); y: root.fy(227.8);
         }
-        LineTo { x: root.rx(466.6, 300.2); y: root.ry(466.6, 300.2); }
+        // 右腳往下多畫一段（藏在鎖身後面）
+        LineTo { x: root.fx(466.6); y: root.fy(400); }
     }
 
     // 鎖身
