@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, Image, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer};
 use windows::Win32::UI::WindowsAndMessaging::{
-    HWND_TOPMOST, IsIconic, SW_MAXIMIZE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, ShowWindow,
+    HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, SW_MAXIMIZE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, ShowWindow,
 };
 
 use super::StandInWindow as StandInUi;
@@ -68,6 +68,10 @@ struct Inner {
     hwnd: Cell<Option<Hwnd>>,
     /// 剛顯示的這段時間內，位置被別人改掉就放回去（見 report_placement）
     guard_until: Cell<Option<Instant>>,
+    /// 拿到視窗代碼、擺好位置的時間
+    ready_at: Cell<Option<Instant>>,
+    /// 最後一次發現被搬走（並放回去）的時間
+    moved_at: Cell<Option<Instant>>,
 }
 
 pub struct StandIn {
@@ -77,6 +81,16 @@ pub struct StandIn {
 
 impl StandIn {
     pub fn create(params: StandInParams, on_action: impl Fn(StandInAction) + 'static) -> Result<Self, slint::PlatformError> {
+        Self::build(params, false, on_action)
+    }
+
+    /// 建立完全透明的替身（上鎖的準備中，見 `logic::lock_prep`）：不搶焦點、滑鼠點得穿，
+    /// 之後依序呼叫 [`StandIn::repaint`] → [`StandIn::reveal`]；不要了就 [`StandIn::discard`]。
+    pub fn create_hidden(params: StandInParams, on_action: impl Fn(StandInAction) + 'static) -> Result<Self, slint::PlatformError> {
+        Self::build(params, true, on_action)
+    }
+
+    fn build(params: StandInParams, hidden: bool, on_action: impl Fn(StandInAction) + 'static) -> Result<Self, slint::PlatformError> {
         let ui = StandInUi::new()?;
         let inner = Rc::new(Inner {
             frost: if params.style == VeilStyle::Frosted { params.frost } else { None },
@@ -87,6 +101,8 @@ impl StandIn {
             last: Cell::new(params.placement),
             hwnd: Cell::new(None),
             guard_until: Cell::new(None),
+            ready_at: Cell::new(None),
+            moved_at: Cell::new(None),
         });
         let on_action: Rc<dyn Fn(StandInAction)> = Rc::new(on_action);
 
@@ -151,15 +167,19 @@ impl StandIn {
             let weak = ui.as_weak();
             let inner2 = inner.clone();
             let f = on_action.clone();
-            chrome::install_with_events(ui.window(), ChromeOptions::default(), move |ev| {
+            let options = ChromeOptions { start_hidden: hidden, ..ChromeOptions::default() };
+            chrome::install_with_events(ui.window(), options, move |ev| {
                 let Some(ui) = weak.upgrade() else { return };
                 match ev {
                     ChromeEvent::Ready(h) => {
                         inner2.hwnd.set(Some(h));
                         place(h, inner2.initial);
                         inner2.guard_until.set(Some(Instant::now() + PLACEMENT_GUARD));
-                        // 真視窗剛被藏起來，焦點跑到別的程式了：要主動搶回來，不然只會在工作列閃
-                        chrome::force_foreground(h);
+                        inner2.ready_at.set(Some(Instant::now()));
+                        // 透明的準備中替身等到 reveal 才拿焦點
+                        if !hidden {
+                            chrome::force_foreground(h);
+                        }
                     }
                     ChromeEvent::RestoredFromMinimize => ui.set_repaint_tick(!ui.get_repaint_tick()),
                     ChromeEvent::WindowState { maximized, .. } => {
@@ -186,6 +206,59 @@ impl StandIn {
 
     pub fn hwnd(&self) -> Option<Hwnd> {
         self.inner.hwnd.get().or_else(|| chrome::hwnd_of(self.ui.window()))
+    }
+
+    /// 擺好位置的時間；視窗還沒建立是 None
+    pub fn ready_at(&self) -> Option<Instant> {
+        self.inner.ready_at.get()
+    }
+
+    /// 最後一次發現被搬走的時間
+    pub fn moved_at(&self) -> Option<Instant> {
+        self.inner.moved_at.get()
+    }
+
+    /// 準備中定時呼叫：位置不對就放回去（系統事件之外的保險）。最大化的分兩步擺，只靠事件。
+    pub fn hold_initial(&self) {
+        let Some(h) = self.inner.hwnd.get() else { return };
+        let initial = self.inner.initial;
+        if initial.state == ShowState::Normal && read_placement(h).is_some_and(|p| p != initial) {
+            self.inner.moved_at.set(Some(Instant::now()));
+            place(h, initial);
+        }
+    }
+
+    /// 請 Slint 整個重畫：分層視窗可能丟畫面（同 `chrome::fade_out_and_drop`）
+    pub fn repaint(&self) {
+        self.ui.set_repaint_tick(!self.ui.get_repaint_tick());
+    }
+
+    /// 變成不透明、拿到最上面和焦點。維持分層視窗（透明度 255），不拿掉樣式，免得又丟一次畫面。
+    pub fn reveal(&self) {
+        chrome::set_alpha(self.ui.window(), Some(255));
+        let Some(h) = self.hwnd() else { return };
+        // 取不到前景時（Windows 擋下）也要蓋在真視窗上面：先置頂再取消置頂
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        unsafe {
+            let _ = SetWindowPos(h.to_win(), Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
+            let _ = SetWindowPos(h.to_win(), Some(HWND_NOTOPMOST), 0, 0, 0, 0, flags);
+        }
+        self.take_focus();
+    }
+
+    pub fn take_focus(&self) {
+        // 最小化的替身不搶焦點
+        if self.inner.initial.state != ShowState::Minimized
+            && let Some(h) = self.hwnd()
+        {
+            chrome::force_foreground(h);
+        }
+    }
+
+    /// 直接丟掉，不播解鎖動畫（準備中取消）
+    pub fn discard(self) {
+        chrome::forget(self.ui.window());
+        let _ = self.ui.hide();
     }
 
     /// 替身目前的位置大小（解鎖時真視窗要放到這裡）
@@ -290,6 +363,7 @@ fn report_placement(inner: &Inner, f: &Rc<dyn Fn(StandInAction)>) {
     let Some(p) = read_placement(h) else { return };
     if inner.guard_until.get().is_some_and(|t| Instant::now() < t) {
         if p != inner.initial {
+            inner.moved_at.set(Some(Instant::now()));
             place(h, inner.initial);
         }
         return;

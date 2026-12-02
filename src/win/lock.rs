@@ -4,7 +4,7 @@
 //! 寫了三遍。現在：
 //! - 清單（`LockEntry`）裡有主視窗的 `HiddenState` 和守衛藏起來的對話框（`PopupRecord`），
 //!   全部走同一份存檔（`logic::lock_store`，有版本號）。對話框變動由守衛回報（`GuardEvent::PopupsChanged`）。
-//! - 放回只有一段程式：[`put_back`]。解鎖、上鎖失敗的回復、當機還原都走它。
+//! - 放回只有一段程式：[`put_back`]。解鎖、當機還原都走它。
 //! - 解鎖不卡主執行緒：等守衛（≤2 秒）和聲音執行緒（≤3 秒）都在背景執行緒做，
 //!   順序仍然是 `unwatch` → `restore` → `audio.release`（守衛檔頭的約定：unwatch 要在 restore 之前，
 //!   不然守衛會把剛放回的視窗又藏回去）。這段期間替身一直在，沒有「回來之前露出內容」的空檔。
@@ -27,14 +27,9 @@ use crate::win::stealth::{self, GuardEvent, StealthGuard};
 use crate::win::{placement, snap};
 use crate::win::window_info::{self, WindowInfo};
 
-/// 上鎖失敗的原因。
-#[derive(Debug)]
-pub enum LockError<E> {
-    /// 藏不起來（視窗已經不見了、或對方不讓改）
-    CannotHide,
-    /// 替身開不起來。真視窗已經放回去了。
-    StandIn(E),
-}
+/// 藏不起來（視窗已經不見了、或對方不讓改），沒有上鎖。
+#[derive(Debug, PartialEq, Eq)]
+pub struct CannotHide;
 
 pub struct Locks {
     registry: LockRegistry,
@@ -106,28 +101,17 @@ impl Locks {
 
     // ───────────────────────── 上鎖 ─────────────────────────
 
-    /// 上鎖：藏起真視窗 → 開始守 → `make_stand_in`（建立替身，回傳替身視窗代碼）→ 靜音 → 記進清單。
-    /// 替身開不起來就馬上把真視窗放回去，不能讓它一直藏著。呼叫端接著存檔。
-    pub fn lock<E>(
-        &mut self,
-        info: &WindowInfo,
-        profile: LockProfile,
-        make_stand_in: impl FnOnce(LockId) -> Result<Option<Hwnd>, E>,
-    ) -> Result<LockId, LockError<E>> {
-        let hidden = stealth::hide(info.hwnd).map_err(|_| LockError::CannotHide)?;
-        self.guard.watch(info.hwnd, info.pid);
+    /// 先配一個號碼給準備中的上鎖（替身的回呼要用）。沒用到就丟掉，號碼不重複使用。
+    pub fn next_id(&mut self) -> LockId {
+        self.registry.next_id()
+    }
 
-        let id = self.registry.next_id();
-        let stand_in = match make_stand_in(id) {
-            Ok(h) => h,
-            Err(e) => {
-                self.guard.unwatch(info.hwnd);
-                // 守位置要等將近一秒，不卡主執行緒
-                let job = PutBack::new(info.hwnd, hidden, info.placement);
-                let _ = std::thread::Builder::new().name("Haze-putback".into()).spawn(move || put_back(&job, true));
-                return Err(LockError::StandIn(e));
-            }
-        };
+    /// 上鎖：藏起真視窗 → 開始守 → 靜音 → 記進清單。呼叫端**接著馬上存檔**。
+    /// 呼叫時替身 `stand_in` 已經不透明蓋在真視窗上面（見 `logic::lock_prep`），
+    /// 所以藏起到存檔之間沒有任何要等畫面的事。藏不起來就什麼都沒改。
+    pub fn lock(&mut self, id: LockId, info: &WindowInfo, profile: LockProfile, stand_in: Option<Hwnd>) -> Result<(), CannotHide> {
+        let hidden = stealth::hide(info.hwnd).map_err(|_| CannotHide)?;
+        self.guard.watch(info.hwnd, info.pid);
 
         if profile.audio == AudioPolicy::Mute {
             self.audio.mute(id, info.pid, &info.exe_path);
@@ -146,7 +130,7 @@ impl Locks {
         });
         // 診斷（2026-12-01 實測有視窗解鎖後變小，還沒重現）：只記數字，不記標題
         eprintln!("Haze：上鎖 {:?}：真視窗 {:?}", id, info.placement);
-        Ok(id)
+        Ok(())
     }
 
     // ───────────────────────── 解鎖 ─────────────────────────
@@ -174,7 +158,7 @@ impl Locks {
             .spawn(move || {
                 // 順序不能換：unwatch 要在 restore 之前
                 guard.unwatch(job.target);
-                // 放回含守位置（約 0.6～1.5 秒），替身這段時間還蓋在上面
+                // 放回含守位置（約 0.25～1.5 秒），替身這段時間還蓋在上面
                 put_back(&job, activate);
                 audio.release(id);
                 let snap = if want_snap { snap::detect(placement) } else { None };
@@ -256,11 +240,11 @@ impl PutBack {
     }
 }
 
-/// 解鎖、上鎖失敗回復、當機還原共用的放回：真視窗還原樣式與透明度、放回位置、顯示；對話框也放回。
+/// 解鎖、當機還原共用的放回：真視窗還原樣式與透明度、放回位置、顯示；對話框也放回。
 /// 不處理聲音，也不等守衛（呼叫端自己先 `unwatch`）。
 ///
 /// 步驟：放位置＋顯示（維持全透明）→ [`placement::hold`] 守到位置穩定 → 還原透明 → 對話框。
-/// 約 0.6～1.5 秒（最大化／最小化不守，馬上做完），呼叫端不要在主執行緒呼叫。
+/// 沒被搬約 0.25 秒、被搬過 0.6～1.5 秒（最大化／最小化不守，馬上做完），呼叫端不要在主執行緒呼叫。
 pub fn put_back(p: &PutBack, activate: bool) {
     stealth::restore_show(p.target, p.placement, activate);
     placement::hold(p.target, p.placement);

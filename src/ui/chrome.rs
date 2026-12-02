@@ -69,11 +69,14 @@ pub struct ChromeOptions {
     pub buttons: ChromeButtons,
     /// false = 不能縮放、不能最大化（四邊不回縮放代碼，拿掉 WS_MAXIMIZEBOX）
     pub resizable: bool,
+    /// true = 一建立就是完全透明（分層視窗、透明度 0），之後用 [`set_alpha`] 變不透明。
+    /// 上鎖的準備中替身用。
+    pub start_hidden: bool,
 }
 
 impl Default for ChromeOptions {
     fn default() -> Self {
-        ChromeOptions { title_height: TITLE_HEIGHT, buttons: ChromeButtons::MinMaxClose, resizable: true }
+        ChromeOptions { title_height: TITLE_HEIGHT, buttons: ChromeButtons::MinMaxClose, resizable: true, start_hidden: false }
     }
 }
 
@@ -158,12 +161,15 @@ struct WinState {
     in_size_move: Cell<bool>,
     /// 已經跟某個 install 核對過。掛勾猜錯、最後沒人認領的視窗會被拆掉子類化（見 sweep_unclaimed）
     owned: Cell<bool>,
+    /// 被我們設成完全透明了（`start_hidden`）。掛勾猜錯視窗時要靠它改回來
+    ghost: Cell<bool>,
 }
 
 impl WinState {
     fn new(kind: Kind, handler: Option<Handler>, dark: bool) -> Self {
         let force_ex = match kind {
             Kind::Popup => (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT).0,
+            Kind::Chrome { opts, .. } if opts.start_hidden => WS_EX_LAYERED.0,
             Kind::Chrome { .. } => 0,
         };
         WinState {
@@ -177,6 +183,7 @@ impl WinState {
             nc_tracking: Cell::new(false),
             in_size_move: Cell::new(false),
             owned: Cell::new(false),
+            ghost: Cell::new(false),
         }
     }
 }
@@ -383,8 +390,31 @@ fn on_window_created(hwnd: HWND) {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (ex | force_ex) as isize);
         }
     }
+    // 要在第一次顯示之前就透明，不然會閃一下
+    if starts_hidden(kind) {
+        make_ghost(hwnd, &state_of(hwnd));
+    }
     set_dwm_round(hwnd);
     set_dwm_dark(hwnd, dark);
+}
+
+fn starts_hidden(kind: Kind) -> bool {
+    matches!(kind, Kind::Chrome { opts, .. } if opts.start_hidden)
+}
+
+fn make_ghost(hwnd: HWND, st: &Option<Rc<WinState>>) {
+    set_alpha_hwnd(hwnd, Some(0));
+    if let Some(st) = st {
+        st.ghost.set(true);
+    }
+}
+
+/// 掛勾猜錯、把別的視窗設成透明了：改回來。
+fn unghost(hwnd: HWND, st: &WinState) {
+    if st.ghost.replace(false) {
+        set_alpha_hwnd(hwnd, Some(255));
+        set_alpha_hwnd(hwnd, None);
+    }
 }
 
 // ───────────────────────── 綁定（拿到 HWND 之後） ─────────────────────────
@@ -457,6 +487,11 @@ fn bind(p: Pending, hwnd: HWND) {
         }
     };
 
+    if starts_hidden(p.kind) {
+        make_ghost(hwnd, &Some(state.clone()));
+    } else {
+        unghost(hwnd, &state);
+    }
     set_dwm_round(hwnd);
     set_dwm_dark(hwnd, p.dark);
     unsafe {
@@ -500,6 +535,9 @@ fn sweep_unclaimed() {
     });
     for h in orphans {
         let hwnd = hwnd_from(h);
+        if let Some(st) = state_of(hwnd) {
+            unghost(hwnd, &st);
+        }
         STATES.with(|s| s.borrow_mut().remove(&h));
         unsafe {
             let _ = RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);
@@ -835,6 +873,11 @@ pub fn bind_now(window: &slint::Window) -> bool {
     }
     sweep_unclaimed();
     true
+}
+
+/// 視窗還沒建立就要丟掉：把等待中的 [`install`] 項目拿掉，免得掛勾把它的設定套到下一個視窗上。
+pub fn forget(window: &slint::Window) {
+    drop(take_pending(key_of(window)));
 }
 
 pub fn hwnd_of(window: &slint::Window) -> Option<Hwnd> {
