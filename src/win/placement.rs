@@ -14,11 +14,11 @@
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect};
 use windows::Win32::UI::WindowsAndMessaging::{
+    GUI_INMOVESIZE, GUITHREADINFO, GetGUIThreadInfo, GetWindowThreadProcessId,
     GWL_EXSTYLE, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, IsWindowVisible, SHOW_WINDOW_CMD, SW_HIDE,
     SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE,
     SWP_NOZORDER, SetWindowPlacement, SetWindowPos, WINDOWPLACEMENT, WS_EX_TOOLWINDOW,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 
 use std::time::{Duration, Instant};
 
@@ -159,7 +159,10 @@ pub(crate) const HOLD_TOLERANCE_PX: i32 = 2;
 const HOLD_POLL: Duration = Duration::from_millis(30);
 /// 守的總時間上限。
 pub(crate) const HOLD_MAX_MS: u64 = 1500;
-/// 至少守這麼久……
+/// 到這個時間為止從來沒有不一致，就當作這台電腦沒有東西在搬，直接結束。
+/// 實測搬動最晚出現在顯示後約 125 ms。
+pub(crate) const HOLD_UNMOVED_MS: u64 = 250;
+/// 被搬過的話：至少守這麼久……
 pub(crate) const HOLD_MIN_MS: u64 = 600;
 /// ……而且最近這麼久都沒有不一致，才算穩定。
 pub(crate) const HOLD_QUIET_MS: u64 = 300;
@@ -170,20 +173,33 @@ pub(crate) fn needs_fix(actual: RECT, target: RECT) -> bool {
     d(actual.left, target.left) || d(actual.top, target.top) || d(actual.right, target.right) || d(actual.bottom, target.bottom)
 }
 
-/// 穩定了嗎：已經守了 `elapsed_ms`，距離最後一次發現不一致過了 `since_mismatch_ms`
-/// （從沒不一致過就傳 `elapsed_ms`）。
-pub(crate) fn is_stable(elapsed_ms: u64, since_mismatch_ms: u64) -> bool {
-    elapsed_ms >= HOLD_MIN_MS && since_mismatch_ms >= HOLD_QUIET_MS
+/// 可以停止守了嗎：已經守了 `elapsed_ms`；`since_mismatch_ms` 是距離最後一次發現不一致多久，
+/// 從沒不一致過是 None。
+pub(crate) fn is_stable(elapsed_ms: u64, since_mismatch_ms: Option<u64>) -> bool {
+    match since_mismatch_ms {
+        None => elapsed_ms >= HOLD_UNMOVED_MS,
+        Some(quiet) => elapsed_ms >= HOLD_MIN_MS && quiet >= HOLD_QUIET_MS,
+    }
 }
 
-fn left_button_down() -> bool {
-    // 最高位元 = 正按著
-    unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 }
+/// 使用者是不是正在拖動／縮放**這個**視窗。
+/// 不能只看滑鼠左鍵有沒有按著：守位置時視窗是全透明的、滑鼠點不到它，使用者在別的地方點一下
+/// 也會讓守位置多等好幾百毫秒（2026-12-02 用 restore_check 重現：沒被搬也要 700～950 ms）。
+fn user_is_moving(h: HWND) -> bool {
+    unsafe {
+        let tid = GetWindowThreadProcessId(h, None);
+        if tid == 0 {
+            return false;
+        }
+        let mut gui = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        GetGUIThreadInfo(tid, &mut gui).is_ok() && gui.flags.0 & GUI_INMOVESIZE.0 != 0 && gui.hwndMoveSize == h
+    }
 }
 
 /// 守位置：只對一般狀態做（最大化／最小化跳過）。每 30 ms 讀實際矩形，不對就用
-/// `SetWindowPos`（不啟用、不動前後順序）放回；使用者按著滑鼠左鍵時不搶，改成再等；
-/// 視窗不見就結束。最多 1.5 秒，至少 0.6 秒且連續 0.3 秒沒有不一致就提早結束。
+/// `SetWindowPos`（不啟用、不動前後順序）放回；使用者正在拖／縮放這個視窗時不搶，改成再等；
+/// 視窗不見就結束。前 0.25 秒從來沒有不一致就結束；有過的話最多 1.5 秒，
+/// 至少 0.6 秒且連續 0.3 秒沒有不一致才提早結束。
 /// 呼叫端要在視窗還是全透明時呼叫，這樣被搬走的那幾十毫秒使用者看不到。
 pub fn hold(hwnd: Hwnd, target: Placement) {
     if target.state != ShowState::Normal || target.width <= 0 || target.height <= 0 {
@@ -191,7 +207,7 @@ pub fn hold(hwnd: Hwnd, target: Placement) {
     }
     let want = screen_rect(target);
     let start = Instant::now();
-    let mut last_mismatch = start;
+    let mut last_mismatch: Option<Instant> = None;
     loop {
         if !is_window_alive(hwnd) {
             return;
@@ -200,9 +216,9 @@ pub fn hold(hwnd: Hwnd, target: Placement) {
         if elapsed.as_millis() as u64 >= HOLD_MAX_MS {
             return;
         }
-        if left_button_down() {
-            // 使用者可能正在拖視窗：不搶，並且把這段時間當成「還不穩定」
-            last_mismatch = Instant::now();
+        if user_is_moving(hwnd.to_win()) {
+            // 使用者正在拖視窗：不搶，並且把這段時間當成「還不穩定」
+            last_mismatch = Some(Instant::now());
         } else {
             let _dpi = DpiScope::physical();
             let h = hwnd.to_win();
@@ -211,7 +227,7 @@ pub fn hold(hwnd: Hwnd, target: Placement) {
                 return;
             }
             if needs_fix(cur, want) {
-                last_mismatch = Instant::now();
+                last_mismatch = Some(Instant::now());
                 unsafe {
                     let _ = SetWindowPos(
                         h,
@@ -223,7 +239,7 @@ pub fn hold(hwnd: Hwnd, target: Placement) {
                         SWP_NOACTIVATE | SWP_NOZORDER,
                     );
                 }
-            } else if is_stable(elapsed.as_millis() as u64, last_mismatch.elapsed().as_millis() as u64) {
+            } else if is_stable(elapsed.as_millis() as u64, last_mismatch.map(|t| t.elapsed().as_millis() as u64)) {
                 return;
             }
         }
@@ -311,13 +327,19 @@ mod tests {
     }
 
     #[test]
-    fn stable_needs_min_time_and_quiet_time() {
-        assert!(!is_stable(0, 0));
-        assert!(!is_stable(599, 599), "還不到最短時間");
-        assert!(is_stable(600, 600));
-        assert!(!is_stable(900, 299), "最近 300 ms 內才又不一致過");
-        assert!(is_stable(900, 300));
-        assert!(!is_stable(500, 500));
+    fn never_moved_ends_at_250ms() {
+        assert!(!is_stable(0, None));
+        assert!(!is_stable(249, None));
+        assert!(is_stable(250, None));
+    }
+
+    #[test]
+    fn once_moved_needs_min_time_and_quiet_time() {
+        assert!(!is_stable(250, Some(125)), "被搬過就不能在 250 ms 結束");
+        assert!(!is_stable(599, Some(474)), "還不到最短時間");
+        assert!(is_stable(600, Some(475)));
+        assert!(!is_stable(900, Some(299)), "最近 300 ms 內才又不一致過");
+        assert!(is_stable(900, Some(300)));
     }
 
     #[test]
