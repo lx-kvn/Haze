@@ -82,6 +82,11 @@ pub fn is_window_alive(hwnd: Hwnd) -> bool {
     hwnd.0 != 0 && unsafe { IsWindow(Some(hwnd.to_win())).as_bool() }
 }
 
+/// 視窗還在而且看得見（最小化也算看得見）
+pub fn is_window_shown(hwnd: Hwnd) -> bool {
+    is_window_alive(hwnd) && unsafe { windows::Win32::UI::WindowsAndMessaging::IsWindowVisible(hwnd.to_win()).as_bool() }
+}
+
 /// 視窗所屬的 pid。視窗不存在時回 None。
 pub(crate) fn window_pid(hwnd: HWND) -> Option<u32> {
     let mut pid = 0u32;

@@ -1,6 +1,7 @@
 //! 純邏輯，不呼叫 Windows。全部要有單元測試。
 pub mod blur;
 pub mod credential;
+pub mod lock_prep;
 pub mod lock_store;
 pub mod paths;
 pub mod profile;

@@ -11,22 +11,23 @@ use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::logic::credential::CredentialStore;
+use crate::logic::lock_prep::{Observation, Phase, Preparing, Step};
 use crate::logic::registry::LockId;
 use crate::logic::settings::Settings;
 use crate::gate::{Adapter, CardId, CardView, Effect, Gate, Purpose, RequestId};
 use crate::logic::throttle::Throttle;
 use crate::logic::{blur, paths, profile};
-use crate::model::{ColorScheme, Hwnd, RgbaImage, TitleDisclosure, VeilStyle};
+use crate::model::{ColorScheme, Hwnd, LockProfile, RgbaImage, TitleDisclosure, VeilStyle};
 use crate::ui::settings::{SettingsHooks, SettingsWindow};
 use crate::ui::standin::{StandIn, StandInAction, StandInParams};
 use crate::ui::unlock::{Card, UnlockAction, UnlockParams, UnlockPurpose, UnlockWindow};
 use crate::ui::{onboarding, settings as settings_ui, toast, tray_menu};
 use crate::win::audio::AudioGuard;
 use crate::win::hello::{self, HelloAvailability, HelloResult};
-use crate::win::lock::{self, GuardOutcome, LockError, Locks};
+use crate::win::lock::{self, CannotHide, GuardOutcome, Locks};
 use crate::win::stealth::{self, GuardEvent, StealthGuard};
 use crate::win::system::{self, SystemEvent, SystemHost};
-use crate::win::window_info::{self, NotLockable};
+use crate::win::window_info::{self, NotLockable, WindowInfo};
 use crate::win::account::{self, AccountResult};
 use crate::win::{appinfo, autostart, instance};
 
@@ -95,6 +96,9 @@ pub fn run() {
         gate: Gate::new(RealAdapter, throttle),
         registry: Locks::new(guard, audio, paths::registry_file()),
         stand_ins: HashMap::new(),
+        preparing: Preparing::default(),
+        prep_timer: slint::Timer::default(),
+        quitting: false,
         unlock_window: None,
         settings_window: None,
         onboarding: None,
@@ -183,6 +187,12 @@ struct App {
     /// 欄位名沿用 `registry`，讓 C1 動的區段（`self.registry.len()` 等）不用跟著改。
     registry: Locks,
     stand_ins: HashMap<LockId, StandIn>,
+    /// 準備中的上鎖：替身還透明或剛變不透明、真視窗還沒藏。**不是鎖**，不在清單也不在 `stand_ins`
+    preparing: Preparing<PendingLock>,
+    /// 有準備中的上鎖時每 15 ms 推進一次
+    prep_timer: slint::Timer,
+    /// 正在結束 Haze：不再接受上鎖
+    quitting: bool,
     unlock_window: Option<OpenUnlock>,
     settings_window: Option<SettingsWindow>,
     onboarding: Option<onboarding::Onboarding>,
@@ -192,6 +202,18 @@ struct App {
     /// 關卡裡那份的鏡像，只給上鎖時建替身讀（見 set_hello_available）
     hello_available: bool,
 }
+
+/// 準備中的一筆上鎖。
+struct PendingLock {
+    id: LockId,
+    info: WindowInfo,
+    profile: LockProfile,
+    stand_in: StandIn,
+    phase: Phase,
+    started: Instant,
+}
+
+const PREP_TICK: Duration = Duration::from_millis(15);
 
 impl App {
     // ───────────────────────── 啟動 ─────────────────────────
@@ -248,7 +270,7 @@ impl App {
     fn set_scheme(&mut self, scheme: ColorScheme) {
         self.scheme = scheme;
         toast::set_scheme(scheme);
-        for s in self.stand_ins.values() {
+        for s in self.all_stand_ins() {
             s.set_scheme(scheme, self.settings.colors);
         }
         if let Some(u) = &self.unlock_window {
@@ -264,7 +286,7 @@ impl App {
 
     fn set_reduce_motion(&mut self, on: bool) {
         self.reduce_motion = on;
-        for s in self.stand_ins.values() {
+        for s in self.all_stand_ins() {
             s.set_reduce_motion(on);
         }
         if let Some(u) = &self.unlock_window {
@@ -290,11 +312,21 @@ impl App {
 
     // ───────────────────────── 上鎖 ─────────────────────────
 
-    fn is_stand_in(&self, hwnd: Hwnd) -> bool {
-        self.stand_ins.values().any(|s| s.hwnd() == Some(hwnd))
+    /// 鎖住的和準備中的替身
+    fn all_stand_ins(&self) -> impl Iterator<Item = &StandIn> {
+        self.stand_ins.values().chain(self.preparing.values().map(|p| &p.stand_in))
     }
 
+    fn is_stand_in(&self, hwnd: Hwnd) -> bool {
+        self.all_stand_ins().any(|s| s.hwnd() == Some(hwnd))
+    }
+
+    /// 上鎖的第一段：拍畫面、開透明替身。真視窗這時還看得見；
+    /// 之後由 [`App::tick_preparing`] 推進到藏起來為止。
     fn lock_foreground(&mut self) {
+        if self.quitting {
+            return;
+        }
         let Some(fg) = window_info::foreground_window() else { return };
         // 已經是替身：不做任何事，也不提示（ADR-0015）
         if self.is_stand_in(fg) {
@@ -314,7 +346,7 @@ impl App {
                 return;
             }
         };
-        if self.is_stand_in(info.hwnd) || self.registry.by_target(info.hwnd).is_some() {
+        if self.is_stand_in(info.hwnd) || self.registry.by_target(info.hwnd).is_some() || self.preparing.contains(info.hwnd) {
             return;
         }
 
@@ -330,51 +362,120 @@ impl App {
             None
         };
 
-        // 藏起 → 守 → 開替身 → 靜音 → 記進清單，整串在 win::lock；替身是 Slint 視窗，只能在這裡建
-        let mut created: Option<StandIn> = None;
-        let result: Result<LockId, LockError<String>> = self.registry.lock(&info, profile, |id| {
-            let (title, icon) = match profile.title {
-                TitleDisclosure::AppName => (appinfo::display_name(&info.exe_path), appinfo::icon(&info.exe_path, 32)),
-                TitleDisclosure::OriginalTitle => (info.title.clone(), appinfo::window_icon(info.hwnd, 32)),
-                TitleDisclosure::Locked => ("已鎖定".to_string(), Some(system::tray_icon_image(32, false))),
-            };
-            let params = StandInParams {
-                title,
-                icon,
-                frost,
-                style: profile.veil,
-                colors: self.settings.colors,
-                scheme: self.scheme,
-                reduce_motion: self.reduce_motion,
-                placement: info.placement,
-                hello_available: self.hello_available,
-            };
-            let stand_in = StandIn::create(params, move |action| with_app(move |app| app.on_stand_in(id, action)))
-                .map_err(|e| e.to_string())?;
-            let hwnd = stand_in.hwnd();
-            created = Some(stand_in);
-            Ok(hwnd)
-        });
-        match result {
-            Ok(id) => {
-                if let Some(s) = created {
-                    self.stand_ins.insert(id, s);
+        let id = self.registry.next_id();
+        let (title, icon) = match profile.title {
+            TitleDisclosure::AppName => (appinfo::display_name(&info.exe_path), appinfo::icon(&info.exe_path, 32)),
+            TitleDisclosure::OriginalTitle => (info.title.clone(), appinfo::window_icon(info.hwnd, 32)),
+            TitleDisclosure::Locked => ("已鎖定".to_string(), Some(system::tray_icon_image(32, false))),
+        };
+        let params = StandInParams {
+            title,
+            icon,
+            frost,
+            style: profile.veil,
+            colors: self.settings.colors,
+            scheme: self.scheme,
+            reduce_motion: self.reduce_motion,
+            placement: info.placement,
+            hello_available: self.hello_available,
+        };
+        let started = Instant::now();
+        let stand_in = match StandIn::create_hidden(params, move |action| with_app(move |app| app.on_stand_in(id, action))) {
+            Ok(s) => s,
+            // 真視窗還沒藏，跳提示就好
+            Err(e) => return self.stand_in_failed(&e.to_string()),
+        };
+        let target = info.hwnd;
+        let pending = PendingLock { id, info, profile, stand_in, phase: Phase::default(), started };
+        // 前面查過 contains，這裡一定收得下
+        let _ = self.preparing.insert(target, pending);
+        if !self.prep_timer.running() {
+            self.prep_timer.start(slint::TimerMode::Repeated, PREP_TICK, || with_app(|app| app.tick_preparing()));
+        }
+    }
+
+    fn stand_in_failed(&self, reason: &str) {
+        eprintln!("Haze：替身建立失敗：{reason}");
+        toast::show("這個視窗鎖不起來", self.reduce_motion);
+    }
+
+    /// 推進每一筆準備中的上鎖（步驟和時間見 `logic::lock_prep`）。
+    fn tick_preparing(&mut self) {
+        for target in self.preparing.targets() {
+            let Some(p) = self.preparing.get_mut(target) else { continue };
+            if p.phase == Phase::Settling {
+                p.stand_in.hold_initial();
+            }
+            let started = p.started;
+            let since_start = |t: Instant| t.saturating_duration_since(started).as_millis() as u64;
+            let step = p.phase.step(Observation {
+                now_ms: since_start(Instant::now()),
+                target_ok: window_info::is_window_shown(target),
+                ready_ms: p.stand_in.ready_at().map(since_start),
+                moved_ms: p.stand_in.moved_at().map(since_start),
+            });
+            match step {
+                Step::Wait => {}
+                Step::Repaint => p.stand_in.repaint(),
+                Step::Reveal => p.stand_in.reveal(),
+                Step::Commit => {
+                    if let Some(p) = self.preparing.remove(target) {
+                        self.commit_lock(p);
+                    }
                 }
+                Step::DropTargetGone => {
+                    if let Some(p) = self.preparing.remove(target) {
+                        p.stand_in.discard();
+                    }
+                }
+                Step::DropStandInFailed => {
+                    if let Some(p) = self.preparing.remove(target) {
+                        p.stand_in.discard();
+                        self.stand_in_failed("等不到視窗");
+                    }
+                }
+            }
+        }
+        if self.preparing.is_empty() {
+            self.prep_timer.stop();
+        }
+    }
+
+    /// 替身已經不透明蓋在上面：藏真視窗、記進清單、馬上存檔。
+    fn commit_lock(&mut self, p: PendingLock) {
+        match self.registry.lock(p.id, &p.info, p.profile, p.stand_in.hwnd()) {
+            Ok(()) => {
+                self.stand_ins.insert(p.id, p.stand_in);
                 self.save_registry();
+                // 藏之前的那一瞬間使用者可能又點到別處：焦點最後要在替身
+                if let Some(s) = self.stand_ins.get(&p.id) {
+                    s.take_focus();
+                }
                 self.update_tray_tooltip();
             }
-            Err(LockError::CannotHide) => toast::show("這個視窗鎖不起來", self.reduce_motion),
-            Err(LockError::StandIn(e)) => {
-                // 真視窗已經放回去了
-                eprintln!("Haze：替身建立失敗：{e}");
+            Err(CannotHide) => {
+                p.stand_in.discard();
                 toast::show("這個視窗鎖不起來", self.reduce_motion);
             }
         }
     }
 
+    /// 取消所有準備中的上鎖（全部解鎖、結束 Haze）：真視窗沒藏過，丟掉替身就好。
+    fn cancel_preparing(&mut self) {
+        for p in self.preparing.take_all() {
+            p.stand_in.discard();
+        }
+        self.prep_timer.stop();
+    }
+
     // ───────────────────────── 替身 ─────────────────────────
 
     fn on_stand_in(&mut self, id: LockId, action: StandInAction) {
+        // 準備中的替身還不是鎖：什麼都不做，叫出來的卡片收回去（不然會留下「解鎖後關閉」卻沒人記得）
+        if let Some(p) = self.preparing.values().find(|p| p.id == id) {
+            p.stand_in.hide_card();
+            return;
+        }
         let card = CardId::StandIn(id);
         self.attach_stand_in(id);
         let effect = match action {
@@ -523,6 +624,7 @@ impl App {
     }
 
     fn unlock_all(&mut self) {
+        self.cancel_preparing();
         let ids: Vec<LockId> = self.registry.iter().map(|e| e.id).collect();
         for id in ids {
             self.unlock(id, false);
@@ -548,6 +650,10 @@ impl App {
     // ───────────────────────── 獨立解鎖視窗 ─────────────────────────
 
     fn open_unlock_window(&mut self, purpose: UnlockPurpose) {
+        // 一按全部解鎖／結束就取消準備中的，不能在使用者打密碼時才自己藏起來
+        if purpose != UnlockPurpose::ResetPassword {
+            self.cancel_preparing();
+        }
         if let Some(u) = &self.unlock_window {
             if u.purpose == purpose {
                 u.window.bring_to_front();
@@ -632,6 +738,8 @@ impl App {
     }
 
     fn quit(&mut self) {
+        self.quitting = true;
+        self.cancel_preparing();
         tray_menu::close();
         self.quit_when_unlocked(Instant::now() + Duration::from_secs(10));
     }
@@ -698,7 +806,7 @@ impl App {
             self.apply_hotkeys(false);
         }
         if colors_changed {
-            for s in self.stand_ins.values() {
+            for s in self.all_stand_ins() {
                 s.set_scheme(self.scheme, self.settings.colors);
             }
         }
