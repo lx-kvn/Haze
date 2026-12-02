@@ -153,21 +153,21 @@ export component TrayMenuWindow inherits Window {
         }
         MenuSeparator { }
         MenuItem {
-            text: "全部解鎖";
+            text: @tr("全部解鎖");
             enabled: root.can-unlock-all;
             highlighted: root.selected == 0;
             hover(h) => { if (h) { root.selected = 0; } else if (root.selected == 0) { root.selected = -1; } }
             activated => { root.action(0); }
         }
         MenuItem {
-            text: "設定…";
+            text: @tr("設定…");
             highlighted: root.selected == 1;
             hover(h) => { if (h) { root.selected = 1; } else if (root.selected == 1) { root.selected = -1; } }
             activated => { root.action(1); }
         }
         MenuSeparator { }
         MenuItem {
-            text: "結束 Haze";
+            text: @tr("結束 Haze");
             highlighted: root.selected == 2;
             hover(h) => { if (h) { root.selected = 2; } else if (root.selected == 2) { root.selected = -1; } }
             activated => { root.action(2); }

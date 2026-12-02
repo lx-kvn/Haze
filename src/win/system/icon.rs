@@ -4,10 +4,7 @@
 //! 顏色選中等亮度的藍，深色、淺色工作列上都看得清楚；鑰匙孔是白色。
 //! 提示版本在右下角加橘色圓點，圓點周圍把鎖頭挖空一圈，跟鎖頭分得開。
 
-use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateBitmap, CreateDIBSection, DIB_RGB_COLORS, DeleteObject,
-};
-use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, HICON, ICONINFO};
+use windows::Win32::UI::WindowsAndMessaging::HICON;
 
 const LOCK_RGB: [f32; 3] = [76.0, 110.0, 245.0]; // #4C6EF5
 const KEY_RGB: [f32; 3] = [255.0, 255.0, 255.0];
@@ -89,45 +86,7 @@ pub fn render(size: u32, warning: bool) -> Vec<u8> {
 
 /// 做成 HICON（32 位元帶 alpha）。用完要 DestroyIcon。
 pub fn make_hicon(size: u32, warning: bool) -> Option<HICON> {
-    let rgba = render(size, warning);
-    unsafe {
-        let info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: size as i32,
-                biHeight: -(size as i32),
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut bits = std::ptr::null_mut();
-        let color = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0).ok()?;
-        if bits.is_null() {
-            let _ = DeleteObject(color.into());
-            return None;
-        }
-        // RGBA → BGRA；圖示的 alpha 是未預乘的
-        let dst = std::slice::from_raw_parts_mut(bits as *mut u8, rgba.len());
-        for (d, s) in dst.chunks_exact_mut(4).zip(rgba.chunks_exact(4)) {
-            d.copy_from_slice(&[s[2], s[1], s[0], s[3]]);
-        }
-        // 全 0 的遮罩：透明度完全由 alpha 決定
-        let mask_bytes = vec![0u8; (size.div_ceil(16) * 2 * size) as usize];
-        let mask = CreateBitmap(size as i32, size as i32, 1, 1, Some(mask_bytes.as_ptr().cast()));
-        let icon = CreateIconIndirect(&ICONINFO {
-            fIcon: true.into(),
-            xHotspot: 0,
-            yHotspot: 0,
-            hbmMask: mask,
-            hbmColor: color,
-        });
-        let _ = DeleteObject(color.into());
-        let _ = DeleteObject(mask.into());
-        icon.ok()
-    }
+    crate::win::taskbar::hicon_from_rgba(size, size, &render(size, warning))
 }
 
 #[cfg(test)]

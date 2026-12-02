@@ -25,6 +25,8 @@ pub struct Settings {
     /// 預設 true（ADR-0013）
     pub autostart: bool,
     pub onboarding_done: bool,
+    /// 介面語言（src/i18n.rs）；預設跟著 Windows
+    pub language: crate::i18n::LanguageSetting,
 }
 
 impl Default for Settings {
@@ -37,6 +39,7 @@ impl Default for Settings {
             unlock_all_hotkey: Hotkey::DEFAULT_UNLOCK_ALL,
             autostart: true,
             onboarding_done: false,
+            language: crate::i18n::LanguageSetting::System,
         }
     }
 }
@@ -127,6 +130,7 @@ mod tests {
             unlock_all_hotkey: Hotkey { modifiers: 3, vk: 0x42 },
             autostart: false,
             onboarding_done: true,
+            language: crate::i18n::LanguageSetting::En,
         };
         s.save(&p).unwrap();
         assert_eq!(Settings::load(&p), s);

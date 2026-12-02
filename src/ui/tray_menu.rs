@@ -29,8 +29,8 @@ pub enum TrayAction {
 /// 選單最上方那行字。
 pub fn header_text(lock_count: usize) -> String {
     match lock_count {
-        0 => "目前沒有鎖住的視窗".to_string(),
-        n => format!("已鎖定 {n} 個視窗"),
+        0 => crate::i18n::tr("目前沒有鎖住的視窗"),
+        n => crate::i18n::trn("已鎖定 {n} 個視窗", "已鎖定 {n} 個視窗", n as i64, &[]),
     }
 }
 

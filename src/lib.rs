@@ -4,6 +4,7 @@
 
 pub mod app;
 pub mod gate;
+pub mod i18n;
 pub mod logic;
 pub mod model;
 pub mod ui;

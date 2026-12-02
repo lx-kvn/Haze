@@ -1,0 +1,379 @@
+# Haze 的英文翻譯。原文（msgid）是繁體中文，就是程式碼裡 @tr("…")、tr("…") 寫的那句。
+# 改了程式碼裡的中文，這裡的 msgid 也要跟著改，不然會顯示中文原文（cargo test 的 i18n 測試會抓出來）。
+# 不分 context：同一句中文在每個畫面都翻成同一句。見 src/i18n.rs。
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# ───────── 小提示、工作列提示（src/app.rs） ─────────
+
+msgid "上鎖和全部解鎖的快捷鍵被其他程式佔用了，請到設定換一組"
+msgstr "Another app is using the Lock and Unlock All shortcuts. Pick new ones in Settings."
+
+msgid "上鎖的快捷鍵被其他程式佔用了，請到設定換一組"
+msgstr "Another app is using the Lock shortcut. Pick a new one in Settings."
+
+msgid "全部解鎖的快捷鍵被其他程式佔用了，請到設定換一組"
+msgstr "Another app is using the Unlock All shortcut. Pick a new one in Settings."
+
+msgid "Haze：已鎖定 {n} 個視窗"
+msgid_plural "Haze：已鎖定 {n} 個視窗"
+msgstr[0] "Haze: {n} window locked"
+msgstr[1] "Haze: {n} windows locked"
+
+msgid "（快捷鍵被佔用）"
+msgstr " (shortcut unavailable)"
+
+msgid "請先設定主密碼，才能上鎖"
+msgstr "Set a master password before locking windows"
+
+msgid "已鎖定"
+msgstr "Locked"
+
+msgid "已經有一個設定新主密碼的視窗開著了"
+msgstr "A new-password window is already open"
+
+msgid "主密碼已經更新"
+msgstr "Master password updated"
+
+msgid "請先完成或關掉設定新主密碼的視窗"
+msgstr "Finish or close the new-password window first"
+
+msgid "目前沒有鎖住的視窗"
+msgstr "No windows are locked"
+
+msgid "開機自動啟動設定失敗"
+msgstr "Couldn’t change Start at Sign-in"
+
+msgid "現在忙不過來，請再按一次"
+msgstr "Haze is busy. Please try again."
+
+msgid "密碼存不進去：{}"
+msgstr "Couldn’t save the password: {}"
+
+msgid "桌面不能上鎖"
+msgstr "The desktop can’t be locked"
+
+msgid "工作列不能上鎖"
+msgstr "The taskbar can’t be locked"
+
+msgid "開始選單不能上鎖"
+msgstr "The Start menu can’t be locked"
+
+msgid "Windows 本身的介面不能上鎖"
+msgstr "Windows system UI can’t be locked"
+
+msgid "Haze 不能鎖定自己"
+msgstr "Haze can’t lock itself"
+
+msgid "這個視窗用系統管理員權限開啟，Haze 目前無法鎖定它"
+msgstr "This window runs as administrator, so Haze can’t lock it yet"
+
+# ───────── 驗證（src/gate.rs、src/win/account.rs） ─────────
+
+msgid "確認是你本人，以重設 Haze 主密碼"
+msgstr "Confirm it’s you to reset your Haze master password"
+
+msgid "驗證身分以解鎖 Haze"
+msgstr "Verify your identity to unlock Haze"
+
+msgid "這台電腦目前不能用 Windows Hello，請改用主密碼"
+msgstr "Windows Hello isn’t available on this PC. Use your master password instead."
+
+msgid "PIN 或密碼不對"
+msgstr "Incorrect PIN or password"
+
+msgid "這不是目前登入 Windows 的帳號"
+msgstr "That isn’t the account currently signed in to Windows"
+
+msgid "叫不出 Windows 的驗證視窗，請再試一次"
+msgstr "Couldn’t open the Windows sign-in prompt. Please try again."
+
+msgid "請用登入 Windows 的方式確認是你本人，PIN 或帳號密碼都可以。選「使用其他帳號」的話，帳號請打完整的 email，密碼要打帳號密碼。"
+msgstr "Confirm it’s you the way you sign in to Windows — a PIN or your account password. If you choose “Use a different account”, enter your full email address and your account password."
+
+# ───────── 設定頁（src/ui/settings.rs、ui/settings.slint） ─────────
+
+msgid "空白鍵"
+msgstr "Space"
+
+msgid "按鍵 {}"
+msgstr "Key {}"
+
+msgid "{} 不能當快捷鍵：要搭配 Ctrl、Alt 或 Win 其中一個，不然打字時會被搶走。"
+msgstr "{} can’t be a shortcut. Add Ctrl, Alt, or Win so it doesn’t fire while you type."
+
+msgid "{} 已經是「{}」的快捷鍵了，請換一組。"
+msgstr "{} is already the shortcut for “{}”. Pick another one."
+
+msgid "{} 已經被別的程式用走了，請換一組。原本的快捷鍵照常可以用。"
+msgstr "Another app is already using {}. Pick another one — your current shortcut still works."
+
+msgid "請按下新的組合鍵"
+msgstr "Press the new shortcut"
+
+msgid "Haze 設定"
+msgstr "Haze Settings"
+
+msgid "上鎖"
+msgstr "Lock"
+
+msgid "遮罩樣式"
+msgstr "Cover style"
+
+msgid "霧化"
+msgstr "Frosted"
+
+msgid "純色"
+msgstr "Solid"
+
+msgid "把上鎖那一刻的畫面糊掉，再蓋一層半透明色。看得出輪廓，看不出內容。"
+msgstr "Blurs the window as it was when locked and adds a translucent tint. You can see shapes, not content."
+
+msgid "整塊換成不透明的純色，什麼都看不到。"
+msgstr "Replaces the window with an opaque color. Nothing shows through."
+
+msgid "聲音"
+msgstr "Sound"
+
+msgid "不處理"
+msgstr "Leave on"
+
+msgid "靜音"
+msgstr "Mute"
+
+msgid "選「靜音」時，安靜的是整個程式，不是只有那個視窗。例如鎖住一個 Chrome 視窗，所有 Chrome 視窗都會沒有聲音，等最後一個被鎖的 Chrome 視窗解鎖後才恢復。"
+msgstr "Mute silences the whole app, not just that window. Lock one Chrome window and every Chrome window goes quiet until the last locked one is unlocked."
+
+msgid "標題顯示"
+msgstr "Title"
+
+msgid "程式名稱"
+msgstr "App name"
+
+msgid "只顯示程式名稱和圖示，例如「Google Chrome」，看不出你在做什麼。"
+msgstr "Shows only the app’s name and icon, like “Google Chrome”, so no one can tell what you were doing."
+
+msgid "原始標題"
+msgstr "Original title"
+
+msgid "顯示上鎖那一刻的視窗標題，之後不會更新。標題常常就有機密，例如信件主旨。"
+msgstr "Shows the window title from the moment it was locked; it won’t update. Titles often contain private details, like an email subject."
+
+msgid "一律顯示「已鎖定」，連在用哪個程式都不透露。"
+msgstr "Always shows “Locked”, without revealing which app it is."
+
+msgid "標題會出現在替身視窗、工作列和 Alt+Tab。"
+msgstr "The title appears on the cover window, the taskbar, and in Alt+Tab."
+
+msgid "遮罩顏色"
+msgstr "Cover colors"
+
+msgid "淺色模式・純色"
+msgstr "Light mode · Solid"
+
+msgid "淺色模式・霧化疊色"
+msgstr "Light mode · Frosted tint"
+
+msgid "深色模式・純色"
+msgstr "Dark mode · Solid"
+
+msgid "深色模式・霧化疊色"
+msgstr "Dark mode · Frosted tint"
+
+msgid "回復預設顏色"
+msgstr "Restore default colors"
+
+msgid "遮罩會跟著 Windows 的淺色、深色模式換色。色碼格式是 #RRGGBB；霧化疊色多兩碼透明度，例如 #FFFFFF8C（00 全透明、FF 不透明）。"
+msgstr "Covers follow Windows light and dark mode. Colors use #RRGGBB; frosted tints add two digits of opacity, like #FFFFFF8C (00 is clear, FF is opaque)."
+
+msgid "快捷鍵"
+msgstr "Shortcuts"
+
+msgid "點一下再按新的組合鍵，按 Esc 取消。要搭配 Ctrl、Alt 或 Win 其中一個。"
+msgstr "Click, then press the new shortcut. Press Esc to cancel. Include Ctrl, Alt, or Win."
+
+msgid "一般"
+msgstr "General"
+
+msgid "Haze 平常待在右下角的系統匣，需要時按快捷鍵就能上鎖。"
+msgstr "Haze waits in the notification area so a shortcut can lock a window anytime."
+
+msgid "語言"
+msgstr "Language"
+
+msgid "跟隨系統"
+msgstr "System"
+
+msgid "變更前要先驗證身分。"
+msgstr "You’ll verify your identity before changing it."
+
+msgid "變更主密碼…"
+msgstr "Change Master Password…"
+
+msgid "設定"
+msgstr "Settings"
+
+# ───────── 系統匣選單（src/ui/tray_menu.rs、ui/tray-menu.slint） ─────────
+
+msgid "已鎖定 {n} 個視窗"
+msgid_plural "已鎖定 {n} 個視窗"
+msgstr[0] "{n} window locked"
+msgstr[1] "{n} windows locked"
+
+msgid "全部解鎖"
+msgstr "Unlock All"
+
+msgid "設定…"
+msgstr "Settings…"
+
+msgid "結束 Haze"
+msgstr "Quit Haze"
+
+# ───────── 解鎖（src/ui/unlock.rs、ui/standin.slint、ui/unlock-card.slint） ─────────
+
+msgid "驗證身分後，會解開目前鎖定的 {n} 個視窗。"
+msgid_plural "驗證身分後，會解開目前鎖定的 {n} 個視窗。"
+msgstr[0] "After you verify, {n} locked window will be unlocked."
+msgstr[1] "After you verify, all {n} locked windows will be unlocked."
+
+msgid "驗證身分後，會解開所有鎖定中的視窗。"
+msgstr "After you verify, all locked windows will be unlocked."
+
+msgid "驗證身分後，會解開所有視窗並結束 Haze。"
+msgstr "After you verify, all windows will be unlocked and Haze will quit."
+
+msgid "變更主密碼"
+msgstr "Change Master Password"
+
+msgid "先輸入目前的主密碼，或用 Windows Hello 確認。"
+msgstr "Enter your current master password, or confirm with Windows Hello."
+
+msgid "按一下或直接輸入密碼來解鎖"
+msgstr "Click or start typing your password to unlock"
+
+msgid "解鎖後會關閉這個視窗"
+msgstr "This window will close after you unlock"
+
+msgid "輸入主密碼解鎖"
+msgstr "Enter your master password to unlock"
+
+msgid "重設主密碼"
+msgstr "Reset Master Password"
+
+msgid "先確認是你本人，再設定新的主密碼。"
+msgstr "Confirm it’s you, then set a new master password."
+
+msgid "請在 {} 後再試，或使用 Windows Hello"
+msgstr "Try again in {}, or use Windows Hello"
+
+msgid "錯誤太多次，請在 {} 後再試"
+msgstr "Too many attempts. Try again in {}"
+
+msgid "主密碼"
+msgstr "Master password"
+
+msgid "使用 Windows Hello"
+msgstr "Use Windows Hello"
+
+msgid "用 Windows Hello 確認"
+msgstr "Confirm with Windows Hello"
+
+msgid "用 Windows 登入方式確認（PIN 或密碼）"
+msgstr "Confirm with your Windows sign-in (PIN or password)"
+
+msgid "都不行的話：用工作管理員結束 Haze，鎖住的視窗會自動回來。"
+msgstr "If neither works, end Haze in Task Manager — locked windows come back on their own."
+
+msgid "返回"
+msgstr "Back"
+
+msgid "忘記密碼？"
+msgstr "Forgot password?"
+
+msgid "取消"
+msgstr "Cancel"
+
+# ───────── 自繪外框（ui/chrome.slint） ─────────
+
+msgid "最小化"
+msgstr "Minimize"
+
+msgid "還原"
+msgstr "Restore"
+
+msgid "最大化"
+msgstr "Maximize"
+
+msgid "關閉"
+msgstr "Close"
+
+# ───────── 第一次設定（ui/onboarding.slint） ─────────
+
+msgid "歡迎使用 Haze"
+msgstr "Welcome to Haze"
+
+msgid "至少要 4 個字元。"
+msgstr "Use at least 4 characters."
+
+msgid "兩次輸入的密碼不一樣。"
+msgstr "The passwords don’t match."
+
+msgid "按一下快捷鍵，就把目前的視窗鎖起來。\n要用主密碼或 Windows Hello 才能再打開。"
+msgstr "Press a shortcut to lock the window you’re using.\nOnly your master password or Windows Hello opens it again."
+
+msgid "上鎖目前的視窗"
+msgstr "Lock the current window"
+
+msgid "設定新的主密碼"
+msgstr "Set a New Master Password"
+
+msgid "設定主密碼"
+msgstr "Set a Master Password"
+
+msgid "之後所有被鎖的視窗都用新密碼解開，舊密碼不能再用。"
+msgstr "From now on, locked windows open with the new password. The old one stops working."
+
+msgid "所有被鎖的視窗都用這組密碼解開，也可以改用 Windows Hello。"
+msgstr "This password unlocks every locked window. You can also use Windows Hello."
+
+msgid "再輸入一次"
+msgstr "Enter it again"
+
+msgid "正在儲存…"
+msgstr "Saving…"
+
+msgid "開機時自動啟動"
+msgstr "Start at sign-in"
+
+msgid "Haze 平常待在右下角的系統匣。\n開機就啟動，需要時按快捷鍵才一定有反應。\n預設是開著的，可以在這裡關掉，之後也能在設定裡改。"
+msgstr "Haze waits in the notification area.\nStarting at sign-in makes sure the shortcut always works.\nIt’s on by default — turn it off here, or change it later in Settings."
+
+msgid "開機時自動啟動 Haze"
+msgstr "Start Haze at sign-in"
+
+msgid "設定完成"
+msgstr "You’re All Set"
+
+msgid "隨時按下面的快捷鍵，就能鎖住目前的視窗。\n點右下角系統匣的 Haze 圖示，可以全部解鎖或打開設定。"
+msgstr "Press the shortcut below anytime to lock the current window.\nClick the Haze icon in the notification area to unlock all or open Settings."
+
+msgid "全部解鎖是 Win + Alt + U"
+msgstr "Unlock All is Win + Alt + U"
+
+msgid "上一步"
+msgstr "Back"
+
+msgid "儲存"
+msgstr "Save"
+
+msgid "開始設定"
+msgstr "Get Started"
+
+msgid "開始使用"
+msgstr "Start Using Haze"
+
+msgid "繼續"
+msgstr "Continue"

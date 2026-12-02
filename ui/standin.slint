@@ -34,6 +34,9 @@ export component StandInWindow inherits Window {
     out property <bool> card-shown;
     // 0 = 解鎖，1 = 解鎖後關閉真視窗（按叉叉／Alt+F4 叫出來的）
     out property <int> card-purpose;
+    // 卡片完整放得下需要的視窗大小（含上方標題區和四周留白）。視窗比這個小時，Rust 在卡片出現前暫時把替身撐大。
+    out property <length> card-need-width: card.width + 32px;
+    out property <length> card-need-height: card.height + Theme.title-height + 16px;
 
     callback minimize-clicked();
     callback toggle-maximize-clicked();
@@ -44,6 +47,13 @@ export component StandInWindow inherits Window {
     callback forgot-account();
     // 卡片被收起來了（Esc）。app 用來把「解鎖後關閉」的意圖放掉
     callback card-hidden();
+    // 卡片要出現了／開著時大小變了（忘記密碼模式）：Rust 看視窗夠不夠大
+    callback card-will-show();
+    changed card-need-height => {
+        if (root.card-shown) {
+            root.card-will-show();
+        }
+    }
     callback is-printable(string) -> bool;
 
     public function show-card(purpose: int) {
@@ -55,6 +65,7 @@ export component StandInWindow inherits Window {
             root.card-purpose = purpose;
         }
         if (!root.card-shown) {
+            root.card-will-show();
             root.card-shown = true;
         }
         card.focus-field();
@@ -85,7 +96,7 @@ export component StandInWindow inherits Window {
     icon: root.app-icon;
     default-font-family: Theme.font-family;
     background: root.frosted ? Theme.background : root.solid-color;
-    // 替身要跟真視窗一樣大，不設最小尺寸（卡片放不下就被裁掉）
+    // 替身要跟真視窗一樣大，不設最小尺寸。卡片放不下時由 Rust 暫時撐大（card-need-width／height）
     min-width: 1px;
     min-height: 1px;
 
@@ -168,7 +179,7 @@ export component StandInWindow inherits Window {
                 }
             }
             Text {
-                text: "已鎖定";
+                text: @tr("已鎖定");
                 font-size: Theme.font-title;
                 font-weight: 600;
                 letter-spacing: Theme.tracking-title;
@@ -176,7 +187,7 @@ export component StandInWindow inherits Window {
                 horizontal-alignment: center;
             }
             Text {
-                text: "按一下或直接輸入密碼來解鎖";
+                text: @tr("按一下或直接輸入密碼來解鎖");
                 font-size: Theme.font-subhead;
                 letter-spacing: Theme.tracking-caption;
                 color: Theme.secondary-label;
@@ -196,7 +207,7 @@ export component StandInWindow inherits Window {
             interactive: root.card-shown;
 
             heading: root.app-title;
-            message: root.card-purpose == 1 ? "解鎖後會關閉這個視窗" : "輸入主密碼解鎖";
+            message: root.card-purpose == 1 ? @tr("解鎖後會關閉這個視窗") : @tr("輸入主密碼解鎖");
             hello-available: root.hello-available;
             forgot-mode <=> root.forgot-mode;
             cancel-available: root.card-purpose == 1;

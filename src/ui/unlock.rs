@@ -132,17 +132,18 @@ pub struct UnlockWindow {
     ui: UnlockUi,
 }
 
-fn texts(purpose: UnlockPurpose, lock_count: Option<usize>) -> (&'static str, String) {
+fn texts(purpose: UnlockPurpose, lock_count: Option<usize>) -> (String, String) {
+    use crate::i18n::{tr, trn};
     match purpose {
         UnlockPurpose::UnlockAll => (
-            "全部解鎖",
+            tr("全部解鎖"),
             match lock_count {
-                Some(n) => format!("驗證身分後，會解開目前鎖定的 {n} 個視窗。"),
-                None => "驗證身分後，會解開所有鎖定中的視窗。".into(),
+                Some(n) => trn("驗證身分後，會解開目前鎖定的 {n} 個視窗。", "驗證身分後，會解開目前鎖定的 {n} 個視窗。", n as i64, &[]),
+                None => tr("驗證身分後，會解開所有鎖定中的視窗。"),
             },
         ),
-        UnlockPurpose::ExitHaze => ("結束 Haze", "驗證身分後，會解開所有視窗並結束 Haze。".into()),
-        UnlockPurpose::ResetPassword => ("變更主密碼", "先輸入目前的主密碼，或用 Windows Hello 確認。".into()),
+        UnlockPurpose::ExitHaze => (tr("結束 Haze"), tr("驗證身分後，會解開所有視窗並結束 Haze。")),
+        UnlockPurpose::ResetPassword => (tr("變更主密碼"), tr("先輸入目前的主密碼，或用 Windows Hello 確認。")),
     }
 }
 

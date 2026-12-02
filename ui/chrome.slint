@@ -105,7 +105,7 @@ export component WindowControls inherits HorizontalLayout {
 
     if root.show-min-max: ChromeButton {
         window-active: root.window-active;
-        accessible-name: "最小化";
+        accessible-name: @tr("最小化");
         icon: "M 1 5.5 L 9 5.5";
         clicked => {
             root.minimize();
@@ -115,7 +115,7 @@ export component WindowControls inherits HorizontalLayout {
         window-active: root.window-active;
         ext-hover: root.max-hover;
         ext-pressed: root.max-pressed;
-        accessible-name: root.maximized ? "還原" : "最大化";
+        accessible-name: root.maximized ? @tr("還原") : @tr("最大化");
         icon: root.maximized
             // 還原：前面一個方塊 + 後面露出的一角
             ? "M 2.6 3 L 6.4 3 Q 7.5 3 7.5 4.1 L 7.5 7.9 Q 7.5 9 6.4 9 L 2.6 9 Q 1.5 9 1.5 7.9 L 1.5 4.1 Q 1.5 3 2.6 3 Z M 3.5 1 L 7.4 1 Q 9 1 9 2.6 L 9 6.5"
@@ -128,7 +128,7 @@ export component WindowControls inherits HorizontalLayout {
     ChromeButton {
         danger: true;
         window-active: root.window-active;
-        accessible-name: "關閉";
+        accessible-name: @tr("關閉");
         icon: "M 1.8 1.8 L 8.2 8.2 M 8.2 1.8 L 1.8 8.2";
         clicked => {
             root.close();

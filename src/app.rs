@@ -4,6 +4,7 @@
 //! - UI 回呼用 [`with_app`] 進來；如果剛好正在處理別的事（借用中），就排到下一輪再做，避免重複借用。
 //! - 背景執行緒（守衛、聲音、系統、Hello）用 [`post`] 轉回主執行緒。
 
+use crate::i18n::{tr, trf, trn};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -69,6 +70,7 @@ pub fn run() {
     lock::recover_after_crash(&paths::registry_file());
 
     let settings = Settings::load(&paths::settings_file());
+    crate::i18n::init(settings.language);
     let credentials = CredentialStore::load(&paths::credential_file());
     let throttle = Throttle::load(&paths::throttle_file());
     let scheme = system::current_scheme();
@@ -232,20 +234,21 @@ impl App {
         self.host.set_tray_warning(!ok);
         if !ok && announce {
             let which = match (status.lock_ok, status.unlock_all_ok) {
-                (false, false) => "上鎖和全部解鎖的快捷鍵",
-                (false, true) => "上鎖的快捷鍵",
-                _ => "全部解鎖的快捷鍵",
+                (false, false) => tr("上鎖和全部解鎖的快捷鍵被其他程式佔用了，請到設定換一組"),
+                (false, true) => tr("上鎖的快捷鍵被其他程式佔用了，請到設定換一組"),
+                _ => tr("全部解鎖的快捷鍵被其他程式佔用了，請到設定換一組"),
             };
-            toast::show(&format!("{which}被其他程式佔用了，請到設定換一組"), self.reduce_motion);
+            toast::show(&which, self.reduce_motion);
         }
         self.update_tray_tooltip();
     }
 
     fn update_tray_tooltip(&self) {
         let n = self.registry.len();
-        let mut text = if n == 0 { "Haze".to_string() } else { format!("Haze：已鎖定 {n} 個視窗") };
+        let mut text =
+            if n == 0 { "Haze".to_string() } else { trn("Haze：已鎖定 {n} 個視窗", "Haze：已鎖定 {n} 個視窗", n as i64, &[]) };
         if !self.hotkeys_ok() {
-            text.push_str("（快捷鍵被佔用）");
+            text.push_str(&tr("（快捷鍵被佔用）"));
         }
         self.host.set_tray_tooltip(&text);
     }
@@ -333,7 +336,7 @@ impl App {
             return;
         }
         if !self.credentials.is_configured() {
-            toast::show("請先設定主密碼，才能上鎖", self.reduce_motion);
+            toast::show(&tr("請先設定主密碼，才能上鎖"), self.reduce_motion);
             self.open_onboarding();
             return;
         }
@@ -341,7 +344,7 @@ impl App {
             Ok(info) => info,
             Err(reason) => {
                 if let Some(text) = not_lockable_text(reason) {
-                    toast::show(text, self.reduce_motion);
+                    toast::show(&text, self.reduce_motion);
                 }
                 return;
             }
@@ -366,7 +369,7 @@ impl App {
         let (title, icon) = match profile.title {
             TitleDisclosure::AppName => (appinfo::display_name(&info.exe_path), appinfo::icon(&info.exe_path, 32)),
             TitleDisclosure::OriginalTitle => (info.title.clone(), appinfo::window_icon(info.hwnd, 32)),
-            TitleDisclosure::Locked => ("已鎖定".to_string(), Some(system::tray_icon_image(32, false))),
+            TitleDisclosure::Locked => (tr("已鎖定"), Some(system::tray_icon_image(32, false))),
         };
         let params = StandInParams {
             title,
@@ -562,14 +565,14 @@ impl App {
             }
             Effect::ResetBusy => {
                 // 已經有一個設定新密碼的視窗開著：說一聲並叫到前面，不要默默不做事（B8）
-                toast::show("已經有一個設定新主密碼的視窗開著了", self.reduce_motion);
+                toast::show(&tr("已經有一個設定新主密碼的視窗開著了"), self.reduce_motion);
                 self.focus_setup_window();
             }
             Effect::ResetSaved(purpose) => {
                 if let Some(p) = purpose {
                     self.run_purpose(p);
                 }
-                toast::show("主密碼已經更新", self.reduce_motion);
+                toast::show(&tr("主密碼已經更新"), self.reduce_motion);
             }
         }
     }
@@ -657,7 +660,7 @@ impl App {
         }
         // 設定新密碼中：解鎖視窗讓位著，叫它回來又會蓋住設定視窗
         if self.gate.is_resetting() && self.onboarding.is_some() {
-            toast::show("請先完成或關掉設定新主密碼的視窗", self.reduce_motion);
+            toast::show(&tr("請先完成或關掉設定新主密碼的視窗"), self.reduce_motion);
             self.focus_setup_window();
             return;
         }
@@ -670,7 +673,7 @@ impl App {
             self.dismiss_unlock_window();
         }
         if purpose == UnlockPurpose::UnlockAll && self.registry.is_empty() {
-            toast::show("目前沒有鎖住的視窗", self.reduce_motion);
+            toast::show(&tr("目前沒有鎖住的視窗"), self.reduce_motion);
             return;
         }
         if !self.credentials.is_configured() {
@@ -795,7 +798,7 @@ impl App {
             if let Some(w) = &self.settings_window {
                 w.set_autostart(actual);
             }
-            toast::show("開機自動啟動設定失敗", self.reduce_motion);
+            toast::show(&tr("開機自動啟動設定失敗"), self.reduce_motion);
         }
     }
 
@@ -803,6 +806,7 @@ impl App {
         let hotkeys_changed =
             new.lock_hotkey != self.settings.lock_hotkey || new.unlock_all_hotkey != self.settings.unlock_all_hotkey;
         let colors_changed = new.colors != self.settings.colors;
+        let language_changed = new.language != self.settings.language;
         self.settings = new;
         // 登錄檔才是開機自動啟動的實際狀態：寫入失敗的值不能存進設定（B5）
         self.settings.autostart = autostart::is_enabled();
@@ -816,6 +820,11 @@ impl App {
             for s in self.all_stand_ins() {
                 s.set_scheme(self.scheme, self.settings.colors);
             }
+        }
+        if language_changed {
+            // 畫面上 @tr 的字立刻換；Rust 組好的字：工作列提示現在重組，替身的「已鎖定」標題等下次上鎖才換
+            crate::i18n::init(self.settings.language);
+            self.update_tray_tooltip();
         }
     }
 
@@ -852,14 +861,14 @@ impl App {
             return;
         }
         let on_password = |pw: String| -> Result<(), String> {
-            let mut result = Err("現在忙不過來，請再按一次".to_string());
+            let mut result = Err(tr("現在忙不過來，請再按一次"));
             APP.with(|cell| {
                 if let Ok(mut guard) = cell.try_borrow_mut() {
                     if let Some(app) = guard.as_mut() {
                         result = app
                             .credentials
                             .set_password(&paths::credential_file(), &pw)
-                            .map_err(|e| format!("密碼存不進去：{e}"));
+                            .map_err(|e| trf("密碼存不進去：{}", &[&e]));
                     }
                 }
             });
@@ -918,8 +927,8 @@ impl App {
 }
 
 /// 不能鎖時的提示文字（ADR-0015）。None = 不提示。
-fn not_lockable_text(reason: NotLockable) -> Option<&'static str> {
-    Some(match reason {
+fn not_lockable_text(reason: NotLockable) -> Option<String> {
+    Some(tr(match reason {
         NotLockable::Desktop => "桌面不能上鎖",
         NotLockable::Taskbar => "工作列不能上鎖",
         NotLockable::StartMenu => "開始選單不能上鎖",
@@ -927,7 +936,7 @@ fn not_lockable_text(reason: NotLockable) -> Option<&'static str> {
         NotLockable::Haze => "Haze 不能鎖定自己",
         NotLockable::Elevated => "這個視窗用系統管理員權限開啟，Haze 目前無法鎖定它",
         NotLockable::Invalid => return None,
-    })
+    }))
 }
 
 /// 拍下來的畫面包含 Win11 左、右、下看不見的縮放邊框（黑色），裁掉才不會在模糊底圖邊緣變成暗邊。

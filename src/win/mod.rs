@@ -10,4 +10,5 @@ pub mod placement;
 pub mod snap;
 pub mod stealth;
 pub mod system;
+pub mod taskbar;
 pub mod window_info;

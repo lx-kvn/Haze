@@ -211,8 +211,8 @@ export component UnlockCard inherits Rectangle {
     callback forgot-account();
     callback cancel();
 
-    property <string> shown-heading: root.forgot-mode ? "重設主密碼" : root.heading;
-    property <string> shown-message: root.forgot-mode ? "先確認是你本人，再設定新的主密碼。" : root.message;
+    property <string> shown-heading: root.forgot-mode ? @tr("重設主密碼") : root.heading;
+    property <string> shown-message: root.forgot-mode ? @tr("先確認是你本人，再設定新的主密碼。") : root.message;
     property <bool> actions-enabled: root.interactive && !root.busy && !root.unlocked;
 
     public function focus-field() {
@@ -289,16 +289,29 @@ export component UnlockCard inherits Rectangle {
     }
 
     property <string> wait-clock: floor(root.wait-seconds / 60) + ":" + (mod(root.wait-seconds, 60) < 10 ? "0" : "") + mod(root.wait-seconds, 60);
-    property <string> wait-text: root.hello-available ? "請在 " + root.wait-clock + " 後再試，或使用 Windows Hello" : "錯誤太多次，請在 " + root.wait-clock + " 後再試";
+    property <string> wait-text: root.hello-available ? @tr("請在 {} 後再試，或使用 Windows Hello", root.wait-clock) : @tr("錯誤太多次，請在 {} 後再試", root.wait-clock);
 
-    // ── 陰影：幾層半透明圓角方塊（CPU 繪圖沒有 drop-shadow） ──
-    for i in (root.plain ? 0 : 7): Rectangle {
-        x: -(i + 1) * 2.5px;
-        y: -(i + 1) * 2.5px + 8px;
-        width: root.width + (i + 1) * 5px;
-        height: root.height + (i + 1) * 5px;
-        border-radius: Theme.radius-card + (i + 1) * 2.5px;
-        background: Theme.dark ? #00000012 : #00000006;
+    // ── 陰影：光從正上方打下來（apple-design §12；2026-12-02 使用者回饋：舊的一圈深色光暈很醜） ──
+    // CPU 繪圖沒有 drop-shadow，用幾層很淡的圓角方塊疊出模糊感：
+    // - 主陰影：越外層往下偏得越多、往兩側和下方擴散，上緣幾乎都藏在卡片底下，看起來是「往下飄」
+    // - 接觸陰影：貼著卡片、只往下 1px，讓卡片邊緣有落地感
+    // 每層只有 1.5%～3% 黑，疊起來中間最濃、往外慢慢淡掉，最濃處淺色約 12%、深色約 26%。
+    for i in (root.plain ? 0 : 8): Rectangle {
+        property <length> spread: (i + 1) * 3px;
+        x: -self.spread;
+        y: 6px + (i + 1) * 1.5px - self.spread * 0.5;
+        width: root.width + self.spread * 2;
+        height: root.height + self.spread * 1.5;
+        border-radius: Theme.radius-card + self.spread;
+        background: Theme.shadow-layer;
+    }
+    if !root.plain: Rectangle {
+        x: -0.5px;
+        y: 1px;
+        width: root.width + 1px;
+        height: root.height + 0.5px;
+        border-radius: Theme.radius-card + 0.5px;
+        background: Theme.shadow-contact;
     }
 
     if !root.plain: Rectangle {
@@ -406,7 +419,7 @@ export component UnlockCard inherits Rectangle {
                     read-only: root.busy;
                     selection-background-color: Theme.accent.with-alpha(0.35);
                     selection-foreground-color: Theme.label;
-                    accessible-label: "主密碼";
+                    accessible-label: @tr("主密碼");
                     accepted => {
                         root.submit();
                     }
@@ -421,7 +434,7 @@ export component UnlockCard inherits Rectangle {
                     height: parent.height;
                     vertical-alignment: center;
                     visible: field.text == "";
-                    text: "主密碼";
+                    text: @tr("主密碼");
                     font-size: Theme.font-body;
                     color: Theme.tertiary-label;
                     overflow: elide;
@@ -486,7 +499,7 @@ export component UnlockCard inherits Rectangle {
         }
 
         if root.hello-available && !root.forgot-mode: CardButton {
-            text: "使用 Windows Hello";
+            text: @tr("使用 Windows Hello");
             hello-icon: true;
             enabled: root.actions-enabled;
             clicked => {
@@ -498,7 +511,7 @@ export component UnlockCard inherits Rectangle {
         if root.forgot-mode: VerticalLayout {
             spacing: 8px;
             if root.hello-available: CardButton {
-                text: "用 Windows Hello 確認";
+                text: @tr("用 Windows Hello 確認");
                 hello-icon: true;
                 enabled: root.actions-enabled;
                 clicked => {
@@ -506,14 +519,14 @@ export component UnlockCard inherits Rectangle {
                 }
             }
             CardButton {
-                text: "用 Windows 登入方式確認（PIN 或密碼）";
+                text: @tr("用 Windows 登入方式確認（PIN 或密碼）");
                 enabled: root.actions-enabled;
                 clicked => {
                     root.forgot-account();
                 }
             }
             Text {
-                text: "都不行的話：用工作管理員結束 Haze，鎖住的視窗會自動回來。";
+                text: @tr("都不行的話：用工作管理員結束 Haze，鎖住的視窗會自動回來。");
                 font-size: Theme.font-caption;
                 letter-spacing: Theme.tracking-caption;
                 color: Theme.tertiary-label;
@@ -527,7 +540,7 @@ export component UnlockCard inherits Rectangle {
             alignment: center;
             spacing: 20px;
             if root.forgot-available: LinkButton {
-                text: root.forgot-mode ? "返回" : "忘記密碼？";
+                text: root.forgot-mode ? @tr("返回") : @tr("忘記密碼？");
                 color: root.forgot-mode ? Theme.secondary-label : Theme.accent;
                 enabled: root.actions-enabled;
                 clicked => {
@@ -538,7 +551,7 @@ export component UnlockCard inherits Rectangle {
                 }
             }
             if root.cancel-available: LinkButton {
-                text: "取消";
+                text: @tr("取消");
                 color: Theme.secondary-label;
                 enabled: root.actions-enabled;
                 clicked => {

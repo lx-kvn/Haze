@@ -249,8 +249,8 @@ impl<A: Adapter> Gate<A> {
     /// 叫出 Hello。`forgot` = 在「忘記密碼？」畫面按的（確認本人後設新密碼）。等待期間照常可用（ADR-0016）。
     pub fn request_hello(&mut self, id: CardId, forgot: bool) {
         let kind = if forgot { Kind::ForgotHello } else { Kind::Hello };
-        let message = if forgot { "確認是你本人，以重設 Haze 主密碼" } else { "驗證身分以解鎖 Haze" };
-        self.request(id, kind, |adapter, req, hwnd| adapter.request_hello(req, hwnd, message));
+        let message = crate::i18n::tr(if forgot { "確認是你本人，以重設 Haze 主密碼" } else { "驗證身分以解鎖 Haze" });
+        self.request(id, kind, |adapter, req, hwnd| adapter.request_hello(req, hwnd, &message));
     }
 
     /// 用 Windows 帳號密碼確認本人。帳號密碼是猜得到的東西，錯誤等待期間不給試（ADR-0016）。
@@ -306,7 +306,7 @@ impl<A: Adapter> Gate<A> {
             }
             HelloResult::Unavailable => {
                 self.set_hello_available(false);
-                view.set_error("這台電腦目前不能用 Windows Hello，請改用主密碼");
+                view.set_error(&crate::i18n::tr("這台電腦目前不能用 Windows Hello，請改用主密碼"));
                 Effect::None
             }
         }
@@ -320,14 +320,14 @@ impl<A: Adapter> Gate<A> {
                 self.succeed();
                 self.pass(id, epoch, purpose, true)
             }
-            AccountResult::WrongCredentials => self.account_failed(&view, "PIN 或密碼不對"),
-            AccountResult::NotCurrentUser => self.account_failed(&view, "這不是目前登入 Windows 的帳號"),
+            AccountResult::WrongCredentials => self.account_failed(&view, &crate::i18n::tr("PIN 或密碼不對")),
+            AccountResult::NotCurrentUser => self.account_failed(&view, &crate::i18n::tr("這不是目前登入 Windows 的帳號")),
             AccountResult::Canceled => {
                 view.focus();
                 Effect::None
             }
             AccountResult::Failed => {
-                view.set_error("叫不出 Windows 的驗證視窗，請再試一次");
+                view.set_error(&crate::i18n::tr("叫不出 Windows 的驗證視窗，請再試一次"));
                 Effect::None
             }
         }

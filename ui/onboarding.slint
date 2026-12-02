@@ -120,7 +120,7 @@ component Page inherits Rectangle {
 }
 
 export component OnboardingWindow inherits Window {
-    title: root.reset-mode ? "重設主密碼" : "歡迎使用 Haze";
+    title: root.reset-mode ? @tr("重設主密碼") : @tr("歡迎使用 Haze");
     width: 560px;
     height: 520px;
     default-font-family: Theme.font-family;
@@ -151,8 +151,8 @@ export component OnboardingWindow inherits Window {
         && root.confirm != root.password
         && root.confirm.character-count >= root.password.character-count;
     property <bool> password-ok: root.password.character-count >= 4 && root.confirm == root.password;
-    property <string> hint: root.too-short ? "至少要 4 個字元。"
-        : root.mismatch ? "兩次輸入的密碼不一樣。"
+    property <string> hint: root.too-short ? @tr("至少要 4 個字元。")
+        : root.mismatch ? @tr("兩次輸入的密碼不一樣。")
         : root.password-error;
 
     property <bool> can-continue:
@@ -218,13 +218,13 @@ export component OnboardingWindow inherits Window {
                 width: root.page-width;
                 active: root.page == 0;
                 icon: 0;
-                heading: "歡迎使用 Haze";
-                body: "按一下快捷鍵，就把目前的視窗鎖起來。\n要用主密碼或 Windows Hello 才能再打開。";
+                heading: @tr("歡迎使用 Haze");
+                body: @tr("按一下快捷鍵，就把目前的視窗鎖起來。\n要用主密碼或 Windows Hello 才能再打開。");
                 VerticalLayout {
                     spacing: 10px;
                     KeycapRow { keys: ["Win", "Alt", "L"]; large: true; }
                     Text {
-                        text: "上鎖目前的視窗";
+                        text: @tr("上鎖目前的視窗");
                         font-size: Theme.font-caption;
                         color: Theme.secondary-label;
                         horizontal-alignment: center;
@@ -238,15 +238,15 @@ export component OnboardingWindow inherits Window {
                 width: root.page-width;
                 active: root.page == 1;
                 icon: 4;
-                heading: root.reset-mode ? "設定新的主密碼" : "設定主密碼";
-                body: root.reset-mode ? "之後所有被鎖的視窗都用新密碼解開，舊密碼不能再用。" : "所有被鎖的視窗都用這組密碼解開，也可以改用 Windows Hello。";
+                heading: root.reset-mode ? @tr("設定新的主密碼") : @tr("設定主密碼");
+                body: root.reset-mode ? @tr("之後所有被鎖的視窗都用新密碼解開，舊密碼不能再用。") : @tr("所有被鎖的視窗都用這組密碼解開，也可以改用 Windows Hello。");
                 VerticalLayout {
                     padding-left: 40px;
                     padding-right: 40px;
                     spacing: 10px;
                     pw1 := TextField {
                         password: true;
-                        placeholder: "主密碼";
+                        placeholder: @tr("主密碼");
                         text <=> root.password;
                         enabled: !root.busy;
                         error: root.too-short;
@@ -254,7 +254,7 @@ export component OnboardingWindow inherits Window {
                     }
                     pw2 := TextField {
                         password: true;
-                        placeholder: "再輸入一次";
+                        placeholder: @tr("再輸入一次");
                         text <=> root.confirm;
                         enabled: !root.busy;
                         error: root.mismatch;
@@ -262,7 +262,7 @@ export component OnboardingWindow inherits Window {
                     }
                     Text {
                         height: 18px;
-                        text: root.busy ? "正在儲存…" : root.hint;
+                        text: root.busy ? @tr("正在儲存…") : root.hint;
                         font-size: Theme.font-caption;
                         color: root.busy ? Theme.secondary-label : Theme.destructive;
                         horizontal-alignment: center;
@@ -276,14 +276,14 @@ export component OnboardingWindow inherits Window {
                 width: root.page-width;
                 active: root.page == 2;
                 icon: 3;
-                heading: "開機時自動啟動";
-                body: "Haze 平常待在右下角的系統匣。\n開機就啟動，需要時按快捷鍵才一定有反應。\n預設是開著的，可以在這裡關掉，之後也能在設定裡改。";
+                heading: @tr("開機時自動啟動");
+                body: @tr("Haze 平常待在右下角的系統匣。\n開機就啟動，需要時按快捷鍵才一定有反應。\n預設是開著的，可以在這裡關掉，之後也能在設定裡改。");
                 HorizontalLayout {
                     padding-left: 60px;
                     padding-right: 60px;
                     FormGroup {
                         FormRow {
-                            title: "開機時自動啟動 Haze";
+                            title: @tr("開機時自動啟動 Haze");
                             Toggle { checked <=> root.autostart; }
                         }
                     }
@@ -296,13 +296,13 @@ export component OnboardingWindow inherits Window {
                 width: root.page-width;
                 active: root.page == 3;
                 icon: 2;
-                heading: "設定完成";
-                body: "隨時按下面的快捷鍵，就能鎖住目前的視窗。\n點右下角系統匣的 Haze 圖示，可以全部解鎖或打開設定。";
+                heading: @tr("設定完成");
+                body: @tr("隨時按下面的快捷鍵，就能鎖住目前的視窗。\n點右下角系統匣的 Haze 圖示，可以全部解鎖或打開設定。");
                 VerticalLayout {
                     spacing: 10px;
                     KeycapRow { keys: ["Win", "Alt", "L"]; large: true; }
                     Text {
-                        text: "全部解鎖是 Win + Alt + U";
+                        text: @tr("全部解鎖是 Win + Alt + U");
                         font-size: Theme.font-caption;
                         color: Theme.secondary-label;
                         horizontal-alignment: center;
@@ -339,7 +339,7 @@ export component OnboardingWindow inherits Window {
             x: 24px;
             width: self.min-width;
             y: (parent.height - self.height) / 2;
-            text: "上一步";
+            text: @tr("上一步");
             kind: "plain";
             clicked => { root.page -= 1; }
         }
@@ -349,7 +349,7 @@ export component OnboardingWindow inherits Window {
             width: self.min-width;
             min-w: 96px;
             kind: "primary";
-            text: root.reset-mode ? "儲存" : root.page == 0 ? "開始設定" : root.page == 3 ? "開始使用" : "繼續";
+            text: root.reset-mode ? @tr("儲存") : root.page == 0 ? @tr("開始設定") : root.page == 3 ? @tr("開始使用") : @tr("繼續");
             enabled: root.can-continue;
             clicked => { root.go-next(); }
         }

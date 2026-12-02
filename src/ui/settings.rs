@@ -9,6 +9,7 @@
 //!
 //! 對外約定見 docs/architecture.md。
 
+use crate::i18n::LanguageSetting;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -151,6 +152,11 @@ impl Inner {
         ui.set_lock_keys(keys_model(s.lock_hotkey));
         ui.set_unlock_keys(keys_model(s.unlock_all_hotkey));
         ui.set_autostart(s.autostart);
+        ui.set_language(match s.language {
+            LanguageSetting::System => 0,
+            LanguageSetting::ZhTw => 1,
+            LanguageSetting::En => 2,
+        });
     }
 
     /// 顏色：色塊一定更新；`with_text` 時連輸入框的文字也換（重設、第一次打開）。
@@ -193,6 +199,21 @@ impl Inner {
             with(&w, |me| {
                 me.settings.borrow_mut().global.veil = if i == 0 { VeilStyle::Frosted } else { VeilStyle::Solid };
                 me.save();
+            })
+        });
+        let w = weak.clone();
+        ui.on_language_picked(move |i| {
+            with(&w, |me| {
+                let lang = match i {
+                    1 => LanguageSetting::ZhTw,
+                    2 => LanguageSetting::En,
+                    _ => LanguageSetting::System,
+                };
+                me.settings.borrow_mut().language = lang;
+                // 先換語言再存：快捷鍵的按鍵名稱（例如「空白鍵」）是 Rust 組的，換完重推一次
+                crate::i18n::init(lang);
+                me.save();
+                me.push_all();
             })
         });
         let w = weak.clone();
@@ -358,7 +379,7 @@ impl Inner {
                     let s = self.settings.borrow();
                     if which == 1 { (s.lock_hotkey, s.unlock_all_hotkey) } else { (s.unlock_all_hotkey, s.lock_hotkey) }
                 };
-                let other_name = if which == 1 { "全部解鎖" } else { "上鎖" };
+                let other_name = crate::i18n::tr(if which == 1 { "全部解鎖" } else { "上鎖" });
                 match check_hotkey(hk, own, other, |h| (self.hooks.try_hotkey)(h)) {
                     Ok(changed) => {
                         self.set_error(which, String::new());
@@ -380,7 +401,7 @@ impl Inner {
                             self.save();
                         }
                     }
-                    Err(p) => self.set_error(which, problem_text(p, hk, other_name)),
+                    Err(p) => self.set_error(which, problem_text(p, hk, &other_name)),
                 }
             }
         }
@@ -435,7 +456,7 @@ fn vk_name(vk: u32) -> String {
         0x0D => "Enter",
         0x13 => "Pause",
         0x14 => "Caps Lock",
-        0x20 => "空白鍵",
+        0x20 => return crate::i18n::tr("空白鍵"),
         0x21 => "Page Up",
         0x22 => "Page Down",
         0x23 => "End",
@@ -472,7 +493,7 @@ fn vk_name(vk: u32) -> String {
         0x30..=0x39 | 0x41..=0x5A => char::from_u32(vk).map(String::from).unwrap_or_default(),
         0x60..=0x69 => format!("Num {}", vk - 0x60),
         0x70..=0x87 => format!("F{}", vk - 0x70 + 1),
-        _ => format!("按鍵 {vk:#04X}"),
+        _ => crate::i18n::trf("按鍵 {}", &[&format!("{vk:#04X}")]),
     }
 }
 
@@ -513,10 +534,10 @@ fn problem_text(p: HotkeyProblem, hk: Hotkey, other_name: &str) -> String {
     let combo = hotkey_keys(hk).join(" + ");
     match p {
         HotkeyProblem::NeedModifier => {
-            format!("{combo} 不能當快捷鍵：要搭配 Ctrl、Alt 或 Win 其中一個，不然打字時會被搶走。")
+            crate::i18n::trf("{} 不能當快捷鍵：要搭配 Ctrl、Alt 或 Win 其中一個，不然打字時會被搶走。", &[&combo])
         }
-        HotkeyProblem::Duplicate => format!("{combo} 已經是「{other_name}」的快捷鍵了，請換一組。"),
-        HotkeyProblem::Taken => format!("{combo} 已經被別的程式用走了，請換一組。原本的快捷鍵照常可以用。"),
+        HotkeyProblem::Duplicate => crate::i18n::trf("{} 已經是「{}」的快捷鍵了，請換一組。", &[&combo, &other_name]),
+        HotkeyProblem::Taken => crate::i18n::trf("{} 已經被別的程式用走了，請換一組。原本的快捷鍵照常可以用。", &[&combo]),
     }
 }
 

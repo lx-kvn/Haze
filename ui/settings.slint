@@ -219,7 +219,7 @@ component HotkeyRow inherits VerticalLayout {
                 visible: root.recording && root.live-keys.length == 0;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                text: "請按下新的組合鍵";
+                text: @tr("請按下新的組合鍵");
                 font-size: 13px;
                 color: Theme.accent;
             }
@@ -242,7 +242,7 @@ component HotkeyRow inherits VerticalLayout {
 }
 
 export component SettingsWindow inherits Window {
-    title: "Haze 設定";
+    title: @tr("Haze 設定");
     preferred-width: 620px;
     preferred-height: 720px;
     min-width: 480px;
@@ -282,6 +282,7 @@ export component SettingsWindow inherits Window {
 
     // ── 一般 ──
     in-out property <bool> autostart;
+    in-out property <int> language;       // 0 跟隨系統、1 繁體中文、2 English
 
     callback veil-picked(int);
     callback audio-picked(int);
@@ -290,6 +291,7 @@ export component SettingsWindow inherits Window {
     callback reset-colors();
     callback record-clicked(int);         // 1 上鎖、2 全部解鎖
     callback autostart-toggled(bool);
+    callback language-picked(int);
     callback change-password();
 
     callback minimize-clicked();
@@ -322,14 +324,14 @@ export component SettingsWindow inherits Window {
             spacing: 8px;
 
             // ── 上鎖 ──
-            FormSectionTitle { text: "上鎖"; }
+            FormSectionTitle { text: @tr("上鎖"); }
             FormGroup {
                 // 遮罩樣式：兩張預覽，點了就選
                 VerticalLayout {
                     padding: 16px;
                     spacing: 14px;
                     Text {
-                        text: "遮罩樣式";
+                        text: @tr("遮罩樣式");
                         font-size: Theme.font-body;
                         color: Theme.label;
                     }
@@ -338,14 +340,14 @@ export component SettingsWindow inherits Window {
                         spacing: 28px;
                         VeilTile {
                             frosted: true;
-                            label: "霧化";
+                            label: @tr("霧化");
                             selected: root.veil-style == 0;
                             tint: Theme.dark ? root.frost-dark : root.frost-light;
                             picked => { root.veil-style = 0; root.veil-picked(0); }
                         }
                         VeilTile {
                             frosted: false;
-                            label: "純色";
+                            label: @tr("純色");
                             selected: root.veil-style == 1;
                             tint: Theme.dark ? root.solid-dark : root.solid-light;
                             picked => { root.veil-style = 1; root.veil-picked(1); }
@@ -354,15 +356,15 @@ export component SettingsWindow inherits Window {
                     FormFootnote {
                         horizontal-alignment: center;
                         text: root.veil-style == 0
-                            ? "把上鎖那一刻的畫面糊掉，再蓋一層半透明色。看得出輪廓，看不出內容。"
-                            : "整塊換成不透明的純色，什麼都看不到。";
+                            ? @tr("把上鎖那一刻的畫面糊掉，再蓋一層半透明色。看得出輪廓，看不出內容。")
+                            : @tr("整塊換成不透明的純色，什麼都看不到。");
                     }
                 }
                 FormSeparator { }
                 FormRow {
-                    title: "聲音";
+                    title: @tr("聲音");
                     Segmented {
-                        items: ["不處理", "靜音"];
+                        items: [@tr("不處理"), @tr("靜音")];
                         segment-width: 72px;
                         selected <=> root.audio;
                         picked(i) => { root.audio-picked(i); }
@@ -374,42 +376,42 @@ export component SettingsWindow inherits Window {
                         x: 16px;
                         y: 0;
                         width: parent.width - 32px;
-                        text: "選「靜音」時，安靜的是整個程式，不是只有那個視窗。例如鎖住一個 Chrome 視窗，所有 Chrome 視窗都會沒有聲音，等最後一個被鎖的 Chrome 視窗解鎖後才恢復。";
+                        text: @tr("選「靜音」時，安靜的是整個程式，不是只有那個視窗。例如鎖住一個 Chrome 視窗，所有 Chrome 視窗都會沒有聲音，等最後一個被鎖的 Chrome 視窗解鎖後才恢復。");
                     }
                 }
             }
 
             Rectangle { height: 4px; }
-            FormSectionTitle { text: "標題顯示"; }
+            FormSectionTitle { text: @tr("標題顯示"); }
             FormGroup {
                 ChoiceRow {
-                    title: "程式名稱";
-                    detail: "只顯示程式名稱和圖示，例如「Google Chrome」，看不出你在做什麼。";
+                    title: @tr("程式名稱");
+                    detail: @tr("只顯示程式名稱和圖示，例如「Google Chrome」，看不出你在做什麼。");
                     selected: root.title-mode == 0;
                     picked => { root.title-mode = 0; root.title-picked(0); }
                 }
                 FormSeparator { }
                 ChoiceRow {
-                    title: "原始標題";
-                    detail: "顯示上鎖那一刻的視窗標題，之後不會更新。標題常常就有機密，例如信件主旨。";
+                    title: @tr("原始標題");
+                    detail: @tr("顯示上鎖那一刻的視窗標題，之後不會更新。標題常常就有機密，例如信件主旨。");
                     selected: root.title-mode == 1;
                     picked => { root.title-mode = 1; root.title-picked(1); }
                 }
                 FormSeparator { }
                 ChoiceRow {
-                    title: "已鎖定";
-                    detail: "一律顯示「已鎖定」，連在用哪個程式都不透露。";
+                    title: @tr("已鎖定");
+                    detail: @tr("一律顯示「已鎖定」，連在用哪個程式都不透露。");
                     selected: root.title-mode == 2;
                     picked => { root.title-mode = 2; root.title-picked(2); }
                 }
             }
-            FormFootnote { text: "標題會出現在替身視窗、工作列和 Alt+Tab。"; }
+            FormFootnote { text: @tr("標題會出現在替身視窗、工作列和 Alt+Tab。"); }
 
             Rectangle { height: 4px; }
-            FormSectionTitle { text: "遮罩顏色"; }
+            FormSectionTitle { text: @tr("遮罩顏色"); }
             FormGroup {
                 ColorRow {
-                    title: "淺色模式・純色";
+                    title: @tr("淺色模式・純色");
                     swatch: root.solid-light;
                     hex <=> root.hex-solid-light;
                     error: root.err-solid-light;
@@ -417,7 +419,7 @@ export component SettingsWindow inherits Window {
                 }
                 FormSeparator { }
                 ColorRow {
-                    title: "淺色模式・霧化疊色";
+                    title: @tr("淺色模式・霧化疊色");
                     swatch: root.frost-light;
                     hex <=> root.hex-frost-light;
                     error: root.err-frost-light;
@@ -425,7 +427,7 @@ export component SettingsWindow inherits Window {
                 }
                 FormSeparator { }
                 ColorRow {
-                    title: "深色模式・純色";
+                    title: @tr("深色模式・純色");
                     swatch: root.solid-dark;
                     hex <=> root.hex-solid-dark;
                     error: root.err-solid-dark;
@@ -433,7 +435,7 @@ export component SettingsWindow inherits Window {
                 }
                 FormSeparator { }
                 ColorRow {
-                    title: "深色模式・霧化疊色";
+                    title: @tr("深色模式・霧化疊色");
                     swatch: root.frost-dark;
                     hex <=> root.hex-frost-dark;
                     error: root.err-frost-dark;
@@ -445,7 +447,7 @@ export component SettingsWindow inherits Window {
                     padding-right: 10px;
                     alignment: end;
                     PushButton {
-                        text: "回復預設顏色";
+                        text: @tr("回復預設顏色");
                         kind: "plain";
                         enabled: !root.colors-default;
                         clicked => { root.reset-colors(); }
@@ -453,14 +455,14 @@ export component SettingsWindow inherits Window {
                 }
             }
             FormFootnote {
-                text: "遮罩會跟著 Windows 的淺色、深色模式換色。色碼格式是 #RRGGBB；霧化疊色多兩碼透明度，例如 #FFFFFF8C（00 全透明、FF 不透明）。";
+                text: @tr("遮罩會跟著 Windows 的淺色、深色模式換色。色碼格式是 #RRGGBB；霧化疊色多兩碼透明度，例如 #FFFFFF8C（00 全透明、FF 不透明）。");
             }
 
             Rectangle { height: 4px; }
-            FormSectionTitle { text: "快捷鍵"; }
+            FormSectionTitle { text: @tr("快捷鍵"); }
             FormGroup {
                 HotkeyRow {
-                    title: "上鎖目前的視窗";
+                    title: @tr("上鎖目前的視窗");
                     keys: root.lock-keys;
                     recording: root.recording == 1;
                     live-keys: root.live-keys;
@@ -469,7 +471,7 @@ export component SettingsWindow inherits Window {
                 }
                 FormSeparator { }
                 HotkeyRow {
-                    title: "全部解鎖";
+                    title: @tr("全部解鎖");
                     keys: root.unlock-keys;
                     recording: root.recording == 2;
                     live-keys: root.live-keys;
@@ -477,14 +479,14 @@ export component SettingsWindow inherits Window {
                     clicked => { root.record-clicked(2); }
                 }
             }
-            FormFootnote { text: "點一下再按新的組合鍵，按 Esc 取消。要搭配 Ctrl、Alt 或 Win 其中一個。"; }
+            FormFootnote { text: @tr("點一下再按新的組合鍵，按 Esc 取消。要搭配 Ctrl、Alt 或 Win 其中一個。"); }
 
             Rectangle { height: 4px; }
-            FormSectionTitle { text: "一般"; }
+            FormSectionTitle { text: @tr("一般"); }
             FormGroup {
                 FormRow {
-                    title: "開機時自動啟動";
-                    detail: "Haze 平常待在右下角的系統匣，需要時按快捷鍵就能上鎖。";
+                    title: @tr("開機時自動啟動");
+                    detail: @tr("Haze 平常待在右下角的系統匣，需要時按快捷鍵就能上鎖。");
                     Toggle {
                         checked <=> root.autostart;
                         toggled(on) => { root.autostart-toggled(on); }
@@ -492,10 +494,21 @@ export component SettingsWindow inherits Window {
                 }
                 FormSeparator { }
                 FormRow {
-                    title: "主密碼";
-                    detail: "變更前要先驗證身分。";
+                    title: @tr("語言");
+                    // 語言名稱用該語言自己的寫法，不翻譯（看不懂目前語言的人也找得到自己的語言）
+                    Segmented {
+                        items: [@tr("跟隨系統"), "繁體中文", "English"];
+                        segment-width: 88px;
+                        selected <=> root.language;
+                        picked(i) => { root.language-picked(i); }
+                    }
+                }
+                FormSeparator { }
+                FormRow {
+                    title: @tr("主密碼");
+                    detail: @tr("變更前要先驗證身分。");
                     PushButton {
-                        text: "變更主密碼…";
+                        text: @tr("變更主密碼…");
                         clicked => { root.change-password(); }
                     }
                 }
@@ -521,7 +534,7 @@ export component SettingsWindow inherits Window {
         Text {
             x: max(24px, (root.width - 560px) / 2);
             y: (parent.height - self.height) / 2;
-            text: "設定";
+            text: @tr("設定");
             font-size: Theme.font-title;
             font-weight: 700;
             letter-spacing: -0.3px;

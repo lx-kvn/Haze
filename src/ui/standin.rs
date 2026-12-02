@@ -19,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::StandInWindow as StandInUi;
 use super::chrome::{self, ChromeEvent, ChromeOptions};
 pub use super::unlock::Card;
-use crate::win::placement;
+use crate::win::{placement, taskbar};
 use crate::model::{ColorScheme, Hwnd, Placement, Rgba, RgbaImage, ShowState, VeilColors, VeilStyle};
 
 pub struct StandInParams {
@@ -72,6 +72,13 @@ struct Inner {
     ready_at: Cell<Option<Instant>>,
     /// 最後一次發現被搬走（並放回去）的時間
     moved_at: Cell<Option<Instant>>,
+    /// 工作列圖示（被鎖程式的圖示）；替身關掉後才銷毀
+    icon: Option<RgbaImage>,
+    taskbar_icons: std::cell::RefCell<Option<taskbar::WindowIcons>>,
+    /// 卡片放不下而暫時撐大：(撐大前的位置大小, 撐大後的位置大小)。收回卡片時縮回去。
+    grown: Cell<Option<(Placement, Placement)>>,
+    /// 卡片收回後等淡出完再縮回去的計時器（中途又叫出卡片就取消）
+    shrink_timer: slint::Timer,
 }
 
 pub struct StandIn {
@@ -103,6 +110,10 @@ impl StandIn {
             guard_until: Cell::new(None),
             ready_at: Cell::new(None),
             moved_at: Cell::new(None),
+            icon: params.icon.clone().filter(|i| i.width > 0 && i.height > 0),
+            taskbar_icons: std::cell::RefCell::new(None),
+            grown: Cell::new(None),
+            shrink_timer: slint::Timer::default(),
         });
         let on_action: Rc<dyn Fn(StandInAction)> = Rc::new(on_action);
 
@@ -129,7 +140,25 @@ impl StandIn {
             let f = on_action.clone();
             ui.on_forgot_account(move || f(StandInAction::ForgotWithAccount));
             let f = on_action.clone();
-            ui.on_card_hidden(move || f(StandInAction::CardHidden));
+            let inner2 = inner.clone();
+            ui.on_card_hidden(move || {
+                // 等卡片淡出（Theme.fade = 200 ms）再縮回去，不然卡片會在淡出途中被切掉
+                let weak = Rc::downgrade(&inner2);
+                inner2.shrink_timer.start(slint::TimerMode::SingleShot, Duration::from_millis(230), move || {
+                    if let Some(inner) = weak.upgrade() {
+                        shrink_back(&inner);
+                    }
+                });
+                f(StandInAction::CardHidden);
+            });
+            let weak = ui.as_weak();
+            let inner2 = inner.clone();
+            ui.on_card_will_show(move || {
+                if let Some(ui) = weak.upgrade() {
+                    inner2.shrink_timer.stop();
+                    grow_for_card(&ui, &inner2);
+                }
+            });
             ui.on_is_printable(|t| is_printable(&t));
 
             let weak = ui.as_weak();
@@ -173,6 +202,7 @@ impl StandIn {
                 match ev {
                     ChromeEvent::Ready(h) => {
                         inner2.hwnd.set(Some(h));
+                        apply_taskbar_look(&inner2, h);
                         place(h, inner2.initial);
                         inner2.guard_until.set(Some(Instant::now() + PLACEMENT_GUARD));
                         inner2.ready_at.set(Some(Instant::now()));
@@ -261,9 +291,13 @@ impl StandIn {
         let _ = self.ui.hide();
     }
 
-    /// 替身目前的位置大小（解鎖時真視窗要放到這裡）
+    /// 替身目前的位置大小（解鎖時真視窗要放到這裡）。為了放卡片暫時撐大的話，回撐大前的大小（跟著使用者拖過的位移走）。
     pub fn placement(&self) -> Placement {
-        self.hwnd().and_then(read_placement).unwrap_or_else(|| self.inner.last.get())
+        let now = self.hwnd().and_then(read_placement).unwrap_or_else(|| self.inner.last.get());
+        match self.inner.grown.get() {
+            Some((before, after)) => unshrunk(before, after, now),
+            None => now,
+        }
     }
 
     pub fn set_scheme(&self, scheme: ColorScheme, colors: VeilColors) {
@@ -335,6 +369,18 @@ impl StandIn {
     }
 }
 
+/// 工作列上顯示被鎖程式的圖示，而且自己一個按鈕（見 `win::taskbar`）
+fn apply_taskbar_look(inner: &Inner, h: Hwnd) {
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if let Err(e) = taskbar::set_own_group(h, &format!("Haze.StandIn.{}.{n}", std::process::id())) {
+        eprintln!("Haze：替身的工作列分組設定失敗：{e}");
+    }
+    if let Some(icon) = inner.icon.as_ref() {
+        *inner.taskbar_icons.borrow_mut() = taskbar::set_window_icon(h, icon);
+    }
+}
+
 fn close_requested(ui: &StandInUi, f: &Rc<dyn Fn(StandInAction)>) {
     if ui.get_unlocked() {
         return;
@@ -361,6 +407,11 @@ const PLACEMENT_GUARD: Duration = Duration::from_millis(1500);
 fn report_placement(inner: &Inner, f: &Rc<dyn Fn(StandInAction)>) {
     let Some(h) = inner.hwnd.get() else { return };
     let Some(p) = read_placement(h) else { return };
+    // 為了放卡片暫時撐大的大小不算數：回報撐大前的大小（加上使用者拖過的位移）
+    let p = match inner.grown.get() {
+        Some((before, after)) => unshrunk(before, after, p),
+        None => p,
+    };
     if inner.guard_until.get().is_some_and(|t| Instant::now() < t) {
         if p != inner.initial {
             inner.moved_at.set(Some(Instant::now()));
@@ -372,6 +423,76 @@ fn report_placement(inner: &Inner, f: &Rc<dyn Fn(StandInAction)>) {
     if inner.last.replace(p) != p {
         f(StandInAction::PlacementChanged(p));
     }
+}
+
+// ───────────────────────── 卡片放不下時暫時撐大 ─────────────────────────
+// 2026-12-02 使用者回饋：替身視窗不夠寬高時，解鎖卡片被邊緣切掉、看不完整。
+// 做法：卡片出現前比較視窗和卡片需要的大小，不夠就以視窗中心往外撐大（夾在螢幕工作區域內），
+// 卡片收回去（淡出完）再縮回原本大小；解鎖時真視窗放回的是撐大前的大小。
+
+fn grow_for_card(ui: &StandInUi, inner: &Inner) {
+    let Some(h) = inner.hwnd.get() else { return };
+    let Some(now) = read_placement(h) else { return };
+    if now.state != ShowState::Normal {
+        return;
+    }
+    let s = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(h.to_win()) }.max(96) as f32 / 96.0;
+    let need = ((ui.get_card_need_width() * s).ceil() as i32, (ui.get_card_need_height() * s).ceil() as i32);
+    let Some(next) = grow_to_fit(now, need, work_area_of(h)) else { return };
+    // 已經撐大過（卡片開著時又變高）：保留最早的「撐大前」
+    let before = match inner.grown.get() {
+        Some((before, after)) => unshrunk(before, after, now),
+        None => now,
+    };
+    inner.grown.set(Some((before, next)));
+    placement::apply(h, next, stand_in_cmd(ShowState::Normal));
+}
+
+fn shrink_back(inner: &Inner) {
+    let Some((before, after)) = inner.grown.take() else { return };
+    let Some(h) = inner.hwnd.get() else { return };
+    let Some(now) = read_placement(h) else { return };
+    if now.state != ShowState::Normal {
+        return;
+    }
+    let p = unshrunk(before, after, now);
+    placement::apply(h, p, stand_in_cmd(ShowState::Normal));
+    inner.last.set(p);
+}
+
+fn work_area_of(h: Hwnd) -> windows::Win32::Foundation::RECT {
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
+    unsafe {
+        let mon = MonitorFromWindow(h.to_win(), MONITOR_DEFAULTTONEAREST);
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let _ = GetMonitorInfoW(mon, &mut mi);
+        mi.rcWork
+    }
+}
+
+/// 視窗放不下 `need`（實體像素）時，以中心往外撐大到剛好放得下、夾在工作區域內。放得下就回 None。
+fn grow_to_fit(p: Placement, need: (i32, i32), work: windows::Win32::Foundation::RECT) -> Option<Placement> {
+    if p.width >= need.0 && p.height >= need.1 {
+        return None;
+    }
+    let ww = work.right - work.left;
+    let wh = work.bottom - work.top;
+    let w = p.width.max(need.0).min(ww.max(p.width));
+    let h = p.height.max(need.1).min(wh.max(p.height));
+    let mut x = p.x - (w - p.width) / 2;
+    let mut y = p.y - (h - p.height) / 2;
+    if w <= ww {
+        x = x.clamp(work.left, work.right - w);
+    }
+    if h <= wh {
+        y = y.clamp(work.top, work.bottom - h);
+    }
+    Some(Placement { x, y, width: w, height: h, state: ShowState::Normal })
+}
+
+/// 撐大前的大小，加上撐大後被使用者拖動的位移
+fn unshrunk(before: Placement, after: Placement, now: Placement) -> Placement {
+    Placement { x: before.x + (now.x - after.x), y: before.y + (now.y - after.y), ..before }
 }
 
 fn is_printable(t: &str) -> bool {
@@ -466,6 +587,43 @@ fn place(h: Hwnd, p: Placement) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn work() -> windows::Win32::Foundation::RECT {
+        windows::Win32::Foundation::RECT { left: 0, top: 0, right: 1920, bottom: 1040 }
+    }
+
+    fn pl(x: i32, y: i32, w: i32, h: i32) -> Placement {
+        Placement { x, y, width: w, height: h, state: ShowState::Normal }
+    }
+
+    #[test]
+    fn big_enough_window_is_not_grown() {
+        assert_eq!(grow_to_fit(pl(100, 100, 800, 600), (400, 400), work()), None);
+    }
+
+    #[test]
+    fn small_window_grows_around_its_center() {
+        let g = grow_to_fit(pl(500, 500, 200, 100), (400, 300), work()).unwrap();
+        assert_eq!(g, pl(400, 400, 400, 300));
+    }
+
+    #[test]
+    fn grown_window_stays_on_screen() {
+        // 貼著左上角的小視窗：往外撐會跑出螢幕，夾回工作區域內
+        let g = grow_to_fit(pl(0, 0, 200, 100), (400, 300), work()).unwrap();
+        assert_eq!(g, pl(0, 0, 400, 300));
+        let g = grow_to_fit(pl(1800, 1000, 100, 40), (400, 300), work()).unwrap();
+        assert_eq!(g, pl(1520, 740, 400, 300));
+    }
+
+    #[test]
+    fn shrink_back_follows_user_drag() {
+        let before = pl(500, 500, 200, 100);
+        let after = pl(400, 400, 400, 300);
+        // 撐大後被拖到右邊 50、下面 20
+        let now = pl(450, 420, 400, 300);
+        assert_eq!(unshrunk(before, after, now), pl(550, 520, 200, 100));
+    }
 
     #[test]
     fn printable_keys() {

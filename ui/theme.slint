@@ -18,6 +18,9 @@ export global Theme {
     out property <color> material: dark ? #2C2C2EE6 : #FFFFFFE0;
     out property <color> material-border: dark ? #FFFFFF1F : #0000001A;
     out property <color> shadow: dark ? #00000080 : #00000033;
+    // 浮起來的卡片：主陰影每一層的顏色（疊 8 層）、貼邊的接觸陰影（見 unlock-card.slint）
+    out property <color> shadow-layer: dark ? #00000009 : #00000004;
+    out property <color> shadow-contact: dark ? #00000038 : #0000000F;
 
     // ── 字型 ──
     out property <string> font-family: "Segoe UI Variable Text";
