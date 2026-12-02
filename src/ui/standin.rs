@@ -282,7 +282,7 @@ fn close_requested(ui: &StandInUi, f: &Rc<dyn Fn(StandInAction)>) {
 }
 
 /// 替身剛出現的這段時間，位置大小被改掉就放回上鎖時的位置。
-/// 實測：這台電腦的 PowerToys 會把新視窗搬到螢幕正中間（實驗 04 也遇過），替身就不在真視窗原本的位置了。
+/// 實測：這台電腦的 MyDockFinder（仿 Mac 的 Dock 工具）會把新出現的視窗搬到螢幕正中間（2026-12-02 確認；之前誤認為是 PowerToys），替身就不在真視窗原本的位置了。
 const PLACEMENT_GUARD: Duration = Duration::from_millis(1500);
 
 fn report_placement(inner: &Inner, f: &Rc<dyn Fn(StandInAction)>) {

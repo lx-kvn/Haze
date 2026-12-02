@@ -185,7 +185,7 @@ impl UnlockWindow {
 
         let opts = ChromeOptions { buttons: ChromeButtons::Close, resizable: false, ..ChromeOptions::default() };
         let weak = ui.as_weak();
-        // 剛出現的這段時間，被別的程式（例如 PowerToys）搬走或被最小尺寸撐高，就重新置中
+        // 剛出現的這段時間，被別的程式（例如 MyDockFinder）搬走或被最小尺寸撐高，就重新置中
         let guard_until: std::cell::Cell<Option<std::time::Instant>> = std::cell::Cell::new(None);
         chrome::install_with_events(ui.window(), opts, move |ev| {
             let Some(ui) = weak.upgrade() else { return };
