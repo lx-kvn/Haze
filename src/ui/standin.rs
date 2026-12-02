@@ -336,6 +336,12 @@ impl StandIn {
         Some(if self.ui.get_card_purpose() == 1 { CardPurpose::UnlockAndClose } else { CardPurpose::Unlock })
     }
 
+    /// 控制台用：只把鎖頭切成打開／關上的樣子（播解鎖動畫），不關視窗。
+    #[doc(hidden)]
+    pub fn preview_unlocked(&self, on: bool) {
+        self.ui.set_unlocked(on);
+    }
+
     pub fn card(&self) -> Card {
         Card::StandIn(self.ui.as_weak())
     }

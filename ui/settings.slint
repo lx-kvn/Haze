@@ -332,12 +332,49 @@ export component SettingsWindow inherits Window {
     changed dark-mode => { Palette.color-scheme = root.dark-mode ? ColorScheme.dark : ColorScheme.light; }
 
     // ── 內容 ──
+    // ── 滾輪 ──
+    // Slint 把滾輪一格當 60 邏輯像素，比 Windows 其他程式（瀏覽器、檔案總管一格約 100）少很多，
+    // 2026-12-02 使用者覺得「捲起來卡卡的」。這裡自己接滾輪：一格 = 100 × (系統「一次捲動幾行」/ 3)，
+    // Rust 依系統設定算好 wheel-scale；捲動用不彈跳的曲線滑過去，連續轉的時候目標往前累加、不會一頓一頓。
+    in property <float> wheel-scale: 100 / 60;
+    property <length> smooth-y;
+    property <length> target-y;
+    property <bool> snap;
+    animate smooth-y {
+        duration: root.snap || Theme.reduce-motion ? 0ms : 200ms;
+        easing: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    changed smooth-y => {
+        sv.content-y = root.smooth-y;
+    }
+    public function wheel(dy: length) {
+        // 拖過捲軸、或 Rust 直接設過位置：從現在的位置開始算
+        if (abs(sv.content-y - root.smooth-y) > 1px) {
+            root.snap = true;
+            root.smooth-y = sv.content-y;
+            root.target-y = sv.content-y;
+            root.snap = false;
+        }
+        root.target-y = max(min(0px, root.target-y + dy * root.wheel-scale), min(0px, sv.visible-height - content.preferred-height));
+        root.smooth-y = root.target-y;
+    }
+
     sv := ScrollView {
         x: 0;
         y: root.title-height;
         width: root.width;
         height: root.height - root.title-height;
         content-height: content.preferred-height;
+
+        // 墊在內容底下接滾輪（上面的元件不處理滾輪，會落到這裡；ScrollView 自己就不會用預設的一格 60）
+        TouchArea {
+            width: sv.visible-width;
+            height: max(content.preferred-height, sv.visible-height);
+            scroll-event(e) => {
+                root.wheel(e.delta-y);
+                accept
+            }
+        }
 
         content := VerticalLayout {
             width: sv.visible-width;
@@ -364,7 +401,7 @@ export component SettingsWindow inherits Window {
                         spacing: 28px;
                         VeilTile {
                             frosted: true;
-                            label: @tr("霧化");
+                            label: @tr("模糊");
                             selected: root.veil-style == 0;
                             tint: Theme.dark ? root.frost-dark : root.frost-light;
                             picked => { root.veil-style = 0; root.veil-picked(0); }
@@ -380,7 +417,7 @@ export component SettingsWindow inherits Window {
                     FormFootnote {
                         horizontal-alignment: center;
                         text: root.veil-style == 0
-                            ? @tr("把上鎖那一刻的畫面糊掉，再蓋一層半透明色。看得出輪廓，看不出內容。")
+                            ? @tr("將上鎖時的畫面模糊，只看得到輪廓，無法看清楚內容。")
                             : @tr("整塊換成不透明的純色，什麼都看不到。");
                     }
                 }
@@ -410,21 +447,21 @@ export component SettingsWindow inherits Window {
             FormGroup {
                 ChoiceRow {
                     title: @tr("程式名稱");
-                    detail: @tr("只顯示程式名稱和圖示，例如「Google Chrome」，看不出你在做什麼。");
+                    detail: @tr("只顯示程式名稱和圖示，例如「Google Chrome」。");
                     selected: root.title-mode == 0;
                     picked => { root.title-mode = 0; root.title-picked(0); }
                 }
                 FormSeparator { }
                 ChoiceRow {
                     title: @tr("原始標題");
-                    detail: @tr("顯示上鎖那一刻的視窗標題，之後不會更新。標題常常就有機密，例如信件主旨。");
+                    detail: @tr("顯示上鎖時的視窗標題，若鎖定期間標題有變動，程式不會自動更新。標題經常有重要或機密內容，例如信件主旨等，請小心使用。");
                     selected: root.title-mode == 1;
                     picked => { root.title-mode = 1; root.title-picked(1); }
                 }
                 FormSeparator { }
                 ChoiceRow {
                     title: @tr("已鎖定");
-                    detail: @tr("一律顯示「已鎖定」，連在用哪個程式都不透露。");
+                    detail: @tr("只顯示「已鎖定」，不顯示已鎖定視窗的任何資訊。");
                     selected: root.title-mode == 2;
                     picked => { root.title-mode = 2; root.title-picked(2); }
                 }
@@ -443,7 +480,7 @@ export component SettingsWindow inherits Window {
                 }
                 FormSeparator { }
                 ColorRow {
-                    title: @tr("淺色模式・霧化疊色");
+                    title: @tr("淺色模式・模糊疊色");
                     swatch: root.frost-light;
                     hex <=> root.hex-frost-light;
                     error: root.err-frost-light;
@@ -459,7 +496,7 @@ export component SettingsWindow inherits Window {
                 }
                 FormSeparator { }
                 ColorRow {
-                    title: @tr("深色模式・霧化疊色");
+                    title: @tr("深色模式・模糊疊色");
                     swatch: root.frost-dark;
                     hex <=> root.hex-frost-dark;
                     error: root.err-frost-dark;
@@ -479,7 +516,7 @@ export component SettingsWindow inherits Window {
                 }
             }
             FormFootnote {
-                text: @tr("遮罩會跟著 Windows 的淺色、深色模式換色。色碼格式是 #RRGGBB；霧化疊色多兩碼透明度，例如 #FFFFFF8C（00 全透明、FF 不透明）。");
+                text: @tr("遮罩會跟著 Windows 的淺色、深色模式換色。色碼格式是 #RRGGBB；模糊疊色多兩碼透明度，例如 #FFFFFF8C（00 全透明、FF 不透明）。");
             }
 
             Rectangle { height: 4px; }

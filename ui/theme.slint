@@ -8,8 +8,11 @@ export global Theme {
     out property <color> background: dark ? #1C1C1E : #F2F2F7;
     out property <color> elevated: dark ? #2C2C2E : #FFFFFF;
     out property <color> label: dark ? #FFFFFF : #000000;
-    out property <color> secondary-label: dark ? #EBEBF599 : #3C3C4399;
-    out property <color> tertiary-label: dark ? #EBEBF54D : #3C3C434D;
+    // 次要、第三級文字：比 Apple 系統色深一些（2026-12-02 使用者回饋淺色卡片上「都不行的話…」幾乎看不到）。
+    // Apple 的值（60%／30%）是給不透明的白底用的；Haze 的卡片是半透明材質、底下還有模糊畫面，對比會再掉。
+    // 調整後白底上：次要約 6:1、第三級約 4.5:1（WCAG AA 小字標準）。
+    out property <color> secondary-label: dark ? #EBEBF5B3 : #3C3C43C7;
+    out property <color> tertiary-label: dark ? #EBEBF580 : #3C3C43B0;
     out property <color> separator: dark ? #54545899 : #3C3C4349;
     out property <color> fill: dark ? #7878805C : #78788033;
     out property <color> accent: dark ? #0A84FF : #007AFF;

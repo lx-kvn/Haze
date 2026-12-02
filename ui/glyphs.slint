@@ -1,48 +1,69 @@
 import { Theme } from "theme.slint";
 
-// 鎖頭：使用者自己畫的（Affinity，原稿在 D:\Github\Haze_專案\素材\Locked_light.svg／Locked_dark.svg，兩個只差顏色）。
-// 2026-12-02 換上。形狀轉成路徑（座標已經套好原稿的變形、裁到外框 590.4 × 719.5），顏色由程式決定，深淺色共用一份。
+// 鎖頭：使用者自己畫的（Affinity，原稿 D:\Github\Haze_專案\素材\Locked.svg）。
+// 2026-12-02 第二版：鎖環是一整條連續曲線（第一版是半圓 + 兩塊分開的方塊，縮小時接縫會出錯）。
+// 座標已經套好原稿的變形、裁到外框 590.4 × 719.5；顏色由程式給，深淺色共用一份。
 // 寬高比約 0.82，放的時候照這個比例（例如 22 × 27）比較不會變形。
-// open = 解鎖成功時鎖環（弧線 + 兩隻腳）往上抬。
+//
+// 解鎖動畫（open = true，使用者描述、參考 Apple 的鎖頭）：
+// 鎖環以右腳（插在鎖身裡那端）為軸往右（順時針）轉起來，左腳離開鎖身；只往上抬一點點，右腳要一直插在鎖身裡（抬太多會像鎖環斷掉）；鎖身稍微往左移。
+// CPU 繪圖不能旋轉圖形，所以每一幀用旋轉後的座標重畫鎖環的路徑。
 export component LockShape {
     in property <bool> open;
     in property <color> color: Theme.label;
     width: 22px;
     height: 27px;
 
-    // 鎖環：弧線（描邊 65，跟原稿一樣）+ 兩隻腳（填色）
-    shackle := Rectangle {
-        x: 0;
-        y: root.open ? -root.height * 0.18 : 0px;
-        animate y {
-            duration: Theme.spring;
-            easing: cubic-bezier(0.22, 1, 0.36, 1);
+    // 鎖環轉幾度、抬多高（原稿座標單位）、鎖身往左移多少
+    property <angle> turn: root.open ? 24deg : 0deg;
+    property <float> lift: root.open ? 16 : 0;
+    property <float> shift: root.open ? -24 : 0;
+    animate turn, lift, shift {
+        duration: Theme.reduce-motion ? 0ms : 520ms;
+        easing: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    // 旋轉軸：右腳底端（在鎖身裡面）
+    property <float> px: 466.6;
+    property <float> py: 300.2;
+    pure function rx(x: float, y: float) -> float {
+        root.px + (x - root.px) * cos(root.turn) - (y - root.py) * sin(root.turn)
+    }
+    pure function ry(x: float, y: float) -> float {
+        root.py + (x - root.px) * sin(root.turn) + (y - root.py) * cos(root.turn) - root.lift
+    }
+
+    // 鎖環：畫的範圍比圖示大一圈，轉出去的部分才不會被切掉
+    Path {
+        x: -root.width * 0.3;
+        y: -root.height * 0.3;
+        width: root.width * 1.6;
+        height: root.height * 1.6;
+        viewbox-x: -177.1;
+        viewbox-y: -215.9;
+        viewbox-width: 944.6;
+        viewbox-height: 1151.2;
+        fill: transparent;
+        stroke: root.color;
+        stroke-width: root.width * 65 / 590.4;
+        MoveTo { x: root.rx(123.8, 300.2); y: root.ry(123.8, 300.2); }
+        LineTo { x: root.rx(123.8, 224.4); y: root.ry(123.8, 224.4); }
+        CubicTo {
+            control-1-x: root.rx(123.8, 111.7); control-1-y: root.ry(123.8, 111.7);
+            control-2-x: root.rx(197.1, 32.5); control-2-y: root.ry(197.1, 32.5);
+            x: root.rx(295.2, 32.5); y: root.ry(295.2, 32.5);
         }
-        width: root.width;
-        height: root.height;
-        Path {
-            width: root.width;
-            height: root.height;
-            viewbox-width: 590.4;
-            viewbox-height: 719.5;
-            commands: "M 123.8 227.8 C 123.8 -32.6 466.6 -32.6 466.6 227.8";
-            fill: transparent;
-            stroke: root.color;
-            stroke-width: root.width * 65 / 590.4;
+        CubicTo {
+            control-1-x: root.rx(390.9, 32.5); control-1-y: root.ry(390.9, 32.5);
+            control-2-x: root.rx(466.6, 109.0); control-2-y: root.ry(466.6, 109.0);
+            x: root.rx(466.6, 227.8); y: root.ry(466.6, 227.8);
         }
-        Path {
-            width: root.width;
-            height: root.height;
-            viewbox-width: 590.4;
-            viewbox-height: 719.5;
-            commands: "M 91.3 224.4 L 156.3 224.4 L 156.3 300.2 L 91.3 300.2 Z M 434.1 224.4 L 499.1 224.4 L 499.1 300.2 L 434.1 300.2 Z";
-            fill: root.color;
-            stroke: transparent;
-        }
+        LineTo { x: root.rx(466.6, 300.2); y: root.ry(466.6, 300.2); }
     }
 
     // 鎖身
     Path {
+        x: root.width * root.shift / 590.4;
         width: root.width;
         height: root.height;
         viewbox-width: 590.4;

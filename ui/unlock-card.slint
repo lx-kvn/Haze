@@ -517,7 +517,7 @@ export component UnlockCard inherits Rectangle {
                 }
             }
             CardButton {
-                text: @tr("用 Windows 登入方式確認（PIN 或密碼）");
+                text: @tr("用 PIN 或 Windows 密碼確認");
                 enabled: root.actions-enabled;
                 clicked => {
                     root.forgot-account();

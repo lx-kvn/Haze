@@ -67,6 +67,7 @@ pub fn open(current: &Settings, hooks: SettingsHooks, scheme: ColorScheme, reduc
     w.set_reduce_motion(reduce_motion);
     w.inner.push_all();
     w.inner.wire(Rc::downgrade(&w.inner));
+    w.inner.ui.set_wheel_scale(wheel_scale());
 
     // 自繪外框（ADR-0009）：不用系統標題列。2026-12-02 裝上：之前系統標題列和自己畫的標題同時出現，
     // 而且系統那條不跟著 Haze 的深淺色走。要在 show 之前裝（實驗 04）。
@@ -139,6 +140,12 @@ impl SettingsWindow {
 
     pub fn window(&self) -> &slint::Window {
         self.inner.ui.window()
+    }
+
+    /// 模擬滾輪往下轉 `notches` 格（Slint 一格 = 60），走跟真的滾輪一樣的路。只給控制台用。
+    #[doc(hidden)]
+    pub fn preview_wheel(&self, notches: f32) {
+        self.inner.ui.invoke_wheel(-60.0 * notches);
     }
 
     /// 往下捲 `y` 個邏輯像素。只給展示程式截圖用。
@@ -480,6 +487,19 @@ pub(crate) fn hotkey_keys(h: Hotkey) -> Vec<String> {
     v
 }
 
+/// 滾輪一格要捲幾倍的 Slint 預設距離（60）：Windows 其他程式一格約 100 邏輯像素，再乘上系統設定的「一次捲動幾行」/ 3。
+fn wheel_scale() -> f32 {
+    use windows::Win32::UI::WindowsAndMessaging::{SPI_GETWHEELSCROLLLINES, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW};
+    let mut lines: u32 = 3;
+    let ok = unsafe {
+        SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, Some(&mut lines as *mut u32 as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0))
+    }
+    .is_ok();
+    // 0xFFFFFFFF = 「一次捲一頁」，當成很多行
+    let lines = if !ok { 3 } else if lines == u32::MAX { 12 } else { lines.clamp(1, 30) };
+    (100.0 / 60.0) * lines as f32 / 3.0
+}
+
 fn vk_name(vk: u32) -> String {
     let named = match vk {
         0x08 => "Backspace",
@@ -657,8 +677,19 @@ mod recorder {
     /// 開始錄：只在 `owner` 是前景視窗時吃按鍵，一離開就取消。
     pub(super) fn start(owner: HWND, on_event: impl Fn(Event) + 'static) {
         stop();
-        let hook = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc_), None, 0) };
-        let Ok(hook) = hook else { return };
+        // 帶自己的模組代碼：有些環境傳空的會掛不上（2026-12-02 控制台按了沒反應，懷疑是這個）。
+        // 掛不上要講出來，不然畫面停在「請按下新的組合鍵」、怎麼按都沒反應。
+        let module = unsafe { windows::Win32::System::LibraryLoader::GetModuleHandleW(None) }.ok().map(|m| m.into());
+        let hook = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc_), module, 0) };
+        let hook = match hook {
+            Ok(h) => h,
+            Err(e) => {
+                eprintln!("Haze：快捷鍵錄製掛不上鍵盤攔截：{e}");
+                on_event(Event::Cancel);
+                return;
+            }
+        };
+        eprintln!("Haze：快捷鍵錄製開始");
         STATE.with(|s| *s.borrow_mut() = Some(State { hook, owner, on_event: Box::new(on_event) }));
     }
 
@@ -755,6 +786,7 @@ mod recorder {
                 && !injected
             {
                 if unsafe { GetForegroundWindow() } != owner {
+                    eprintln!("Haze：快捷鍵錄製取消：前景視窗不是設定頁");
                     post(Event::Cancel);
                     return unsafe { CallNextHookEx(None, code, wparam, lparam) };
                 }

@@ -124,14 +124,14 @@ msgstr "Lock"
 msgid "遮罩樣式"
 msgstr "Cover style"
 
-msgid "霧化"
-msgstr "Frosted"
+msgid "模糊"
+msgstr "Blurred"
 
 msgid "純色"
 msgstr "Solid"
 
-msgid "把上鎖那一刻的畫面糊掉，再蓋一層半透明色。看得出輪廓，看不出內容。"
-msgstr "Blurs the window as it was when locked and adds a translucent tint. You can see shapes, not content."
+msgid "將上鎖時的畫面模糊，只看得到輪廓，無法看清楚內容。"
+msgstr "Blurs the window as it was when locked. Only shapes show through, not content."
 
 msgid "整塊換成不透明的純色，什麼都看不到。"
 msgstr "Replaces the window with an opaque color. Nothing shows through."
@@ -154,17 +154,17 @@ msgstr "Title"
 msgid "程式名稱"
 msgstr "App name"
 
-msgid "只顯示程式名稱和圖示，例如「Google Chrome」，看不出你在做什麼。"
-msgstr "Shows only the app’s name and icon, like “Google Chrome”, so no one can tell what you were doing."
+msgid "只顯示程式名稱和圖示，例如「Google Chrome」。"
+msgstr "Shows only the app’s name and icon, like “Google Chrome”."
 
 msgid "原始標題"
 msgstr "Original title"
 
-msgid "顯示上鎖那一刻的視窗標題，之後不會更新。標題常常就有機密，例如信件主旨。"
-msgstr "Shows the window title from the moment it was locked; it won’t update. Titles often contain private details, like an email subject."
+msgid "顯示上鎖時的視窗標題，若鎖定期間標題有變動，程式不會自動更新。標題經常有重要或機密內容，例如信件主旨等，請小心使用。"
+msgstr "Shows the window title from when it was locked. It won’t update if the title changes. Titles often contain private details, like an email subject — use with care."
 
-msgid "一律顯示「已鎖定」，連在用哪個程式都不透露。"
-msgstr "Always shows “Locked”, without revealing which app it is."
+msgid "只顯示「已鎖定」，不顯示已鎖定視窗的任何資訊。"
+msgstr "Shows only “Locked”, with no information about the locked window."
 
 msgid "標題會出現在替身視窗、工作列和 Alt+Tab。"
 msgstr "The title appears on the cover window, the taskbar, and in Alt+Tab."
@@ -175,20 +175,20 @@ msgstr "Cover colors"
 msgid "淺色模式・純色"
 msgstr "Light mode · Solid"
 
-msgid "淺色模式・霧化疊色"
-msgstr "Light mode · Frosted tint"
+msgid "淺色模式・模糊疊色"
+msgstr "Light mode · Blur tint"
 
 msgid "深色模式・純色"
 msgstr "Dark mode · Solid"
 
-msgid "深色模式・霧化疊色"
-msgstr "Dark mode · Frosted tint"
+msgid "深色模式・模糊疊色"
+msgstr "Dark mode · Blur tint"
 
 msgid "回復預設顏色"
 msgstr "Restore default colors"
 
-msgid "遮罩會跟著 Windows 的淺色、深色模式換色。色碼格式是 #RRGGBB；霧化疊色多兩碼透明度，例如 #FFFFFF8C（00 全透明、FF 不透明）。"
-msgstr "Covers follow Windows light and dark mode. Colors use #RRGGBB; frosted tints add two digits of opacity, like #FFFFFF8C (00 is clear, FF is opaque)."
+msgid "遮罩會跟著 Windows 的淺色、深色模式換色。色碼格式是 #RRGGBB；模糊疊色多兩碼透明度，例如 #FFFFFF8C（00 全透明、FF 不透明）。"
+msgstr "Covers follow Windows light and dark mode. Colors use #RRGGBB; blur tints add two digits of opacity, like #FFFFFF8C (00 is clear, FF is opaque)."
 
 msgid "快捷鍵"
 msgstr "Shortcuts"
@@ -291,8 +291,8 @@ msgstr "Use Windows Hello"
 msgid "用 Windows Hello 確認"
 msgstr "Confirm with Windows Hello"
 
-msgid "用 Windows 登入方式確認（PIN 或密碼）"
-msgstr "Confirm with your Windows sign-in (PIN or password)"
+msgid "用 PIN 或 Windows 密碼確認"
+msgstr "Confirm with your PIN or Windows password"
 
 msgid "都不行的話：用工作管理員結束 Haze，鎖住的視窗會自動回來。"
 msgstr "If neither works, end Haze in Task Manager — locked windows come back on their own."

@@ -77,6 +77,8 @@ slint::slint! {
                             Button { text: "倒數 30 秒"; clicked => { root.act("wait"); } }
                             Button { text: "忙碌 3 秒"; clicked => { root.act("busy"); } }
                             Button { text: "成功淡出"; clicked => { root.act("success"); } }
+                            Button { text: "鎖頭打開"; clicked => { root.act("open-lock"); } }
+                            Button { text: "鎖頭關上"; clicked => { root.act("close-lock"); } }
                             Button { text: "關掉全部替身"; clicked => { root.act("close-standins"); } }
                         }
                     }
@@ -850,7 +852,15 @@ fn act(what: &str) {
         "motion" => set_reduce_motion(!g.reduce_motion.get()),
         "lang" => next_language(),
         "light" => set_scheme(ColorScheme::Light),
+        // 只播鎖頭打開／關上的動畫（不關替身），看解鎖動畫用
+        "open-lock" => with_last(|_, s| s.preview_unlocked(true)),
+        "close-lock" => with_last(|_, s| s.preview_unlocked(false)),
         "dark" => set_scheme(ColorScheme::Dark),
+        s if s.starts_with("wheel:") => {
+            if let (Some(w), Ok(n)) = (g.settings.borrow().as_ref(), s[6..].parse::<f32>()) {
+                w.preview_wheel(n);
+            }
+        }
         s if s.starts_with("scroll:") => {
             if let (Some(w), Ok(y)) = (g.settings.borrow().as_ref(), s[7..].parse::<f32>()) {
                 w.preview_scroll(y);
