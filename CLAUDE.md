@@ -38,6 +38,8 @@ Haze 是一個 Windows 桌面工具：按快捷鍵就把目前焦點中的視窗
 - 程式是 library（`src/lib.rs`）加很薄的進入點（`src/main.rs`）；examples 用 `use haze::...`，不要用 `#[path]` 把原始碼抄進去。
 - **實測一律用測試資料夾**：`pwsh -File tools/run-test-haze.ps1`，資料放在 `D:\Github\Haze_專案\haze-test-data`，不碰使用者真正的 `%APPDATA%\Haze`。`-Fresh` 清掉測試資料、重跑第一次設定。
 - **第一次設定的「開機自動啟動」實測時要關掉**，不然會把測試版 exe 寫進 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`（2026-12-01 發生過）。測完用 `reg query` 確認沒有 `Haze` 這個值。
+- **看畫面用畫面控制台**：`cargo run --example gallery`，按代號叫出各畫面各狀態（假資料、不鎖視窗）。正式程式不留遙控入口（避免後門），見 `docs/ui-design-2026-12-02.md`。
+- **介面文字要包 `tr`／`@tr`，同時改 `translations/en/LC_MESSAGES/haze.po`**（ADR-0018），不然 `cargo test` 會失敗。
 - **測試視窗用 `tools/test-window.ps1`**（A、B 兩個，假的機密內容，有「自己叫出來」「跳對話框」按鈕），不要拿使用者的程式。它是不懂螢幕縮放的舊式程式，剛好能測 DPI 問題。
 - **需要拿使用者的程式實測時**（例如 Chrome，實驗 09）：先問過；請使用者開新視窗、只放公開網頁；不截那個程式的畫面、不讀標題，用 `tools/locked-state.ps1` 只讀看不看得見、透明度、位置大小；畫面正不正常靠使用者目視。
 - 上鎖、解鎖時的位置大小會寫到測試資料夾的 `err.log`（`Haze：上鎖`／`Haze：解鎖`），追「解鎖後視窗變小」用。

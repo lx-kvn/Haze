@@ -1,0 +1,664 @@
+//! 畫面控制台：一個控制面板，按一下就把 Haze 的某個畫面（某個狀態）叫出來，用來看畫面、回報哪裡要改。
+//!
+//! ```powershell
+//! $env:CARGO_TARGET_DIR = 'D:/Github/Haze_專案/cargo-target-app'
+//! cargo run --example gallery
+//! ```
+//!
+//! 為什麼是另外一支程式、不是讓正式的 Haze 可以被遙控（2026-12-02 跟使用者討論的結論）：
+//! - 正式的 Haze.exe 完全沒有「從外面叫出某個畫面」的入口，也就沒有可以被別的程式利用的後門。
+//! - 這支是 examples，只在開發時編譯，不會出現在發行的 exe 裡。它直接呼叫 `haze::ui` 裡跟正式程式同一份的畫面程式碼，
+//!   所以看到的就是正式畫面；只是資料是假的（假的霧化底圖、假的程式圖示），也不會真的鎖任何視窗。
+//!
+//! 每個畫面有一個代號（例如 S3、U1、T2），回報問題時講代號就好。
+//! 替身的密碼是 `haze`；打錯 1～4 次晃動，第 5 次開始倒數（示範 10 秒）。Windows Hello 是假的，轉一下就算通過。
+
+use haze::model::{ColorScheme, Placement, RgbaImage, ShowState, VeilColors, VeilStyle};
+use haze::ui::onboarding::{self, Onboarding, OnboardingMode};
+use haze::ui::settings::{self, SettingsWindow};
+use haze::ui::standin::{CardPurpose, StandIn, StandInAction, StandInParams};
+use haze::ui::unlock::{UnlockAction, UnlockParams, UnlockPurpose, UnlockWindow};
+use haze::ui::{self as hui, tray_menu};
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::time::Duration;
+
+use slint::ComponentHandle;
+
+slint::slint! {
+    import { Button, VerticalBox, HorizontalBox, GroupBox, ScrollView } from "std-widgets.slint";
+
+    component Row inherits HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+    }
+
+    export component GalleryPanel inherits Window {
+        title: "Haze 畫面控制台（開發用）";
+        in property <string> status;
+        in property <string> appearance;
+        callback act(string);
+        preferred-width: 720px;
+        preferred-height: 760px;
+
+        ScrollView {
+            VerticalBox {
+                Text {
+                    text: "按一下就叫出那個畫面。回報要改的地方時講代號（例如 S3）就好。替身密碼 haze，Hello 是假的。";
+                    wrap: word-wrap;
+                }
+                GroupBox {
+                    title: "S 替身（新開一個；卡片操作作用在最後開的那個）";
+                    VerticalLayout {
+                        spacing: 6px;
+                        Row {
+                            Button { text: "S1 霧化 820×560"; clicked => { root.act("S1"); } }
+                            Button { text: "S2 純色 560×440"; clicked => { root.act("S2"); } }
+                            Button { text: "S3 小視窗 300×220"; clicked => { root.act("S3"); } }
+                            Button { text: "S4 很小 180×120"; clicked => { root.act("S4"); } }
+                            Button { text: "S5 已鎖定標題"; clicked => { root.act("S5"); } }
+                        }
+                        Row {
+                            Button { text: "叫出卡片"; clicked => { root.act("card"); } }
+                            Button { text: "解鎖後關閉"; clicked => { root.act("card-close"); } }
+                            Button { text: "收回卡片"; clicked => { root.act("hide"); } }
+                            Button { text: "忘記密碼"; clicked => { root.act("forgot"); } }
+                        }
+                        Row {
+                            Button { text: "晃動"; clicked => { root.act("shake"); } }
+                            Button { text: "錯誤訊息"; clicked => { root.act("error"); } }
+                            Button { text: "倒數 30 秒"; clicked => { root.act("wait"); } }
+                            Button { text: "忙碌 3 秒"; clicked => { root.act("busy"); } }
+                            Button { text: "成功淡出"; clicked => { root.act("success"); } }
+                            Button { text: "關掉全部替身"; clicked => { root.act("close-standins"); } }
+                        }
+                    }
+                }
+                GroupBox {
+                    title: "U 獨立解鎖視窗";
+                    Row {
+                        Button { text: "U1 全部解鎖"; clicked => { root.act("U1"); } }
+                        Button { text: "U2 結束 Haze"; clicked => { root.act("U2"); } }
+                        Button { text: "U3 重設主密碼"; clicked => { root.act("U3"); } }
+                    }
+                }
+                GroupBox {
+                    title: "T 小提示（文字每按一次換一則）";
+                    Row {
+                        Button { text: "T1 浮在最後開的替身裡"; clicked => { root.act("T1"); } }
+                        Button { text: "T2 浮在控制台裡"; clicked => { root.act("T2"); } }
+                        Button { text: "T3 沒有視窗（螢幕下方）"; clicked => { root.act("T3"); } }
+                    }
+                }
+                GroupBox {
+                    title: "M 系統匣選單、P 設定頁、O 第一次設定";
+                    VerticalLayout {
+                        spacing: 6px;
+                        Row {
+                            Button { text: "M1 沒有鎖住"; clicked => { root.act("M1"); } }
+                            Button { text: "M2 鎖了 2 個"; clicked => { root.act("M2"); } }
+                            Button { text: "P1 設定頁"; clicked => { root.act("P1"); } }
+                        }
+                        Row {
+                            Button { text: "O0 歡迎"; clicked => { root.act("O0"); } }
+                            Button { text: "O1"; clicked => { root.act("O1"); } }
+                            Button { text: "O2"; clicked => { root.act("O2"); } }
+                            Button { text: "O3"; clicked => { root.act("O3"); } }
+                            Button { text: "O4"; clicked => { root.act("O4"); } }
+                            Button { text: "OR 重設密碼模式"; clicked => { root.act("OR"); } }
+                        }
+                    }
+                }
+                GroupBox {
+                    title: "外觀（已開的畫面跟著切）";
+                    Row {
+                        Button { text: "深淺色"; clicked => { root.act("scheme"); } }
+                        Button { text: "減少動態效果"; clicked => { root.act("motion"); } }
+                        Button { text: "語言"; clicked => { root.act("lang"); } }
+                        Button { text: "關掉全部畫面"; clicked => { root.act("close-all"); } }
+                    }
+                }
+                Text { text: root.appearance; color: #888; }
+                Text { text: root.status; color: #888; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+struct Gallery {
+    panel: slint::Weak<GalleryPanel>,
+    scheme: Cell<ColorScheme>,
+    reduce_motion: Cell<bool>,
+    standins: RefCell<Vec<(String, StandIn)>>,
+    unlock: RefCell<Option<UnlockWindow>>,
+    settings: RefCell<Option<SettingsWindow>>,
+    onboarding: RefCell<Option<Onboarding>>,
+    failures: Cell<u32>,
+    toast_no: Cell<usize>,
+    /// 新替身的位置要錯開一點
+    open_count: Cell<i32>,
+}
+
+thread_local! {
+    static G: RefCell<Option<Rc<Gallery>>> = const { RefCell::new(None) };
+}
+
+fn gal() -> Rc<Gallery> {
+    G.with(|g| g.borrow().clone().expect("gallery"))
+}
+
+fn status(text: &str) {
+    println!("{text}");
+    if let Some(p) = gal().panel.upgrade() {
+        p.set_status(text.into());
+    }
+}
+
+fn refresh_appearance() {
+    let g = gal();
+    let text = format!(
+        "目前：{}、減少動態效果{}、語言 {}",
+        if g.scheme.get() == ColorScheme::Dark { "深色" } else { "淺色" },
+        if g.reduce_motion.get() { "開" } else { "關" },
+        haze::i18n::current().label(),
+    );
+    if let Some(p) = g.panel.upgrade() {
+        p.set_appearance(text.into());
+    }
+}
+
+fn scale() -> f32 {
+    unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() as f32 / 96.0 }
+}
+
+// ───────────────────────── 替身 ─────────────────────────
+
+fn open_standin(code: &str) {
+    let g = gal();
+    let s = scale();
+    let (w, h, style, title, icon) = match code {
+        "S1" => (820.0, 560.0, VeilStyle::Frosted, "記事本", true),
+        "S2" => (560.0, 440.0, VeilStyle::Solid, "記事本", true),
+        "S3" => (300.0, 220.0, VeilStyle::Frosted, "小算盤", true),
+        "S4" => (180.0, 120.0, VeilStyle::Frosted, "便利貼", true),
+        _ => (640.0, 460.0, VeilStyle::Frosted, "", false),
+    };
+    // S5：標題顯示選「已鎖定」時的樣子（跟正式程式一樣用翻譯過的字）
+    let title = if code == "S5" { haze::i18n::tr("已鎖定") } else { title.to_string() };
+    let (pw, ph) = ((w * s) as i32, (h * s) as i32);
+    let n = g.open_count.get();
+    g.open_count.set(n + 1);
+    let off = (n % 6) as f32 * 36.0 * s;
+    let placement = Placement {
+        x: (120.0 * s + off) as i32,
+        y: (80.0 * s + off) as i32,
+        width: pw,
+        height: ph,
+        state: ShowState::Normal,
+    };
+    let dark = g.scheme.get() == ColorScheme::Dark;
+    let tag = code.to_string();
+    let result = StandIn::create(
+        StandInParams {
+            title,
+            icon: icon.then(|| fake_icon((32.0 * s).round() as u32)),
+            frost: (style == VeilStyle::Frosted).then(|| fake_frost(pw as u32, ph as u32, dark)),
+            style,
+            colors: VeilColors::default(),
+            scheme: g.scheme.get(),
+            reduce_motion: g.reduce_motion.get(),
+            placement,
+            hello_available: true,
+        },
+        move |a| on_standin_action(&tag, a),
+    );
+    match result {
+        Ok(si) => {
+            g.standins.borrow_mut().push((code.to_string(), si));
+            status(&format!("{code} 開好了"));
+        }
+        Err(e) => status(&format!("{code} 開不起來：{e}")),
+    }
+}
+
+fn with_last(f: impl FnOnce(&str, &StandIn)) {
+    let g = gal();
+    let list = g.standins.borrow();
+    match list.last() {
+        Some((code, s)) => f(code, s),
+        None => status("還沒有替身，先按 S1～S5 開一個"),
+    }
+}
+
+fn take_standin(code: &str) -> Option<StandIn> {
+    let g = gal();
+    let mut list = g.standins.borrow_mut();
+    let i = list.iter().rposition(|(c, _)| c == code)?;
+    Some(list.remove(i).1)
+}
+
+fn card_of(code: &str) -> Option<hui::standin::Card> {
+    gal().standins.borrow().iter().rev().find(|(c, _)| c == code).map(|(_, s)| s.card())
+}
+
+fn on_standin_action(code: &str, a: StandInAction) {
+    let code = code.to_string();
+    match a {
+        StandInAction::UnlockWithPassword(p) => {
+            let Some(card) = card_of(&code) else { return };
+            card.set_busy(true);
+            slint::Timer::single_shot(Duration::from_millis(500), move || {
+                if p == "haze" {
+                    gal().failures.set(0);
+                    status(&format!("{code}：密碼正確，淡出"));
+                    if let Some(s) = take_standin(&code) {
+                        s.close();
+                    }
+                } else {
+                    let n = gal().failures.get() + 1;
+                    gal().failures.set(n);
+                    if n >= 5 {
+                        status(&format!("{code}：第 {n} 次錯，倒數 10 秒"));
+                        card.set_wait(Some(Duration::from_secs(10)));
+                    } else {
+                        status(&format!("{code}：第 {n} 次錯，晃動"));
+                        card.shake_and_clear();
+                    }
+                }
+            });
+        }
+        StandInAction::UnlockWithHello => {
+            let Some(card) = card_of(&code) else { return };
+            card.set_busy(true);
+            status(&format!("{code}：假的 Windows Hello…"));
+            slint::Timer::single_shot(Duration::from_millis(1200), move || {
+                if let Some(s) = take_standin(&code) {
+                    s.close();
+                }
+            });
+        }
+        StandInAction::ForgotWithHello | StandInAction::ForgotWithAccount => status(&format!("{code}：忘記密碼（控制台裡不做事）")),
+        StandInAction::CloseRequested => status(&format!("{code}：按了叉叉，卡片改成「解鎖後關閉」")),
+        StandInAction::CardHidden => status(&format!("{code}：卡片收起來了")),
+        StandInAction::PlacementChanged(p) => println!("{code} 位置：{p:?}"),
+    }
+}
+
+// ───────────────────────── 獨立解鎖視窗 ─────────────────────────
+
+fn open_unlock(purpose: UnlockPurpose) {
+    let g = gal();
+    if let Some(w) = g.unlock.borrow_mut().take() {
+        w.dismiss();
+    }
+    let w = UnlockWindow::open(
+        UnlockParams {
+            purpose,
+            scheme: g.scheme.get(),
+            reduce_motion: g.reduce_motion.get(),
+            hello_available: true,
+            lock_count: Some(2),
+        },
+        |a| {
+            let g = gal();
+            let card = g.unlock.borrow().as_ref().map(|w| w.card());
+            match a {
+                UnlockAction::Cancel => {
+                    if let Some(w) = g.unlock.borrow_mut().take() {
+                        w.dismiss();
+                    }
+                }
+                UnlockAction::Password(p) => {
+                    let Some(card) = card else { return };
+                    card.set_busy(true);
+                    slint::Timer::single_shot(Duration::from_millis(500), move || {
+                        if p == "haze" {
+                            if let Some(w) = gal().unlock.borrow_mut().take() {
+                                w.close();
+                            }
+                        } else {
+                            card.shake_and_clear();
+                        }
+                    });
+                }
+                UnlockAction::Hello => {
+                    let Some(card) = card else { return };
+                    card.set_busy(true);
+                    slint::Timer::single_shot(Duration::from_millis(1200), || {
+                        if let Some(w) = gal().unlock.borrow_mut().take() {
+                            w.close();
+                        }
+                    });
+                }
+                UnlockAction::ForgotWithHello | UnlockAction::ForgotWithAccount => status("忘記密碼（控制台裡不做事）"),
+            }
+        },
+    );
+    match w {
+        Ok(w) => *g.unlock.borrow_mut() = Some(w),
+        Err(e) => status(&format!("解鎖視窗開不起來：{e}")),
+    }
+}
+
+// ───────────────────────── 小提示 ─────────────────────────
+
+fn toast(code: &str) {
+    let g = gal();
+    let texts = [
+        haze::i18n::tr("Haze 不能鎖定自己"),
+        haze::i18n::tr("桌面不能上鎖"),
+        haze::i18n::tr("這個視窗用系統管理員權限開啟，Haze 目前無法鎖定它"),
+        haze::i18n::tr("目前沒有鎖住的視窗"),
+    ];
+    let n = g.toast_no.get();
+    g.toast_no.set(n + 1);
+    let text = &texts[n % texts.len()];
+    let anchor = match code {
+        "T1" => g.standins.borrow().last().and_then(|(_, s)| s.hwnd()),
+        "T2" => g.panel.upgrade().and_then(|p| hui::chrome::hwnd_of(p.window())).or_else(panel_hwnd),
+        _ => None,
+    };
+    if code == "T1" && anchor.is_none() {
+        status("還沒有替身，先按 S1～S5 開一個");
+        return;
+    }
+    if code == "T3" {
+        // 指定一個不存在的視窗 = 沒有可以浮的視窗，退回螢幕下方
+        hui::toast::show_in(text, Some(haze::model::Hwnd(1)), g.reduce_motion.get());
+    } else {
+        hui::toast::show_in(text, anchor, g.reduce_motion.get());
+    }
+    status(&format!("{code}：{text}"));
+}
+
+/// 控制台自己的視窗代碼（它不是 Haze 的視窗，chrome 沒裝在它身上）
+fn panel_hwnd() -> Option<haze::model::Hwnd> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let p = gal().panel.upgrade()?;
+    let handle = p.window().window_handle();
+    let h = handle.window_handle().ok()?;
+    match h.as_raw() {
+        RawWindowHandle::Win32(w) => Some(haze::model::Hwnd(w.hwnd.get())),
+        _ => None,
+    }
+}
+
+// ───────────────────────── 系統匣選單、設定頁、第一次設定 ─────────────────────────
+
+fn open_tray(count: usize) {
+    let g = gal();
+    let area = tray_menu::win::work_area_at(tray_menu::win::cursor_pos());
+    let (_, _, r, b) = area.work;
+    let at = (r - (40.0 * area.scale) as i32, b + (20.0 * area.scale) as i32);
+    tray_menu::show(at, count, g.scheme.get(), g.reduce_motion.get(), |a| {
+        status(&format!("系統匣選單：{a:?}"));
+        if a == tray_menu::TrayAction::Settings {
+            open_settings();
+        }
+    });
+}
+
+fn open_settings() {
+    let g = gal();
+    if let Some(w) = g.settings.borrow().as_ref() {
+        w.show();
+        return;
+    }
+    let hooks = settings::SettingsHooks {
+        on_save: Box::new(|s| println!("[設定] 存檔 {s:?}")),
+        try_hotkey: Box::new(|_| true),
+        on_change_password: Box::new(|| status("設定頁：變更主密碼（控制台裡不做事）")),
+        on_autostart: Box::new(|on| status(&format!("設定頁：開機自動啟動 {on}（控制台裡不做事）"))),
+        on_closed: Box::new(|| {
+            slint::Timer::single_shot(Duration::ZERO, || {
+                gal().settings.borrow_mut().take();
+            });
+        }),
+    };
+    let w = settings::open(&settings::Settings::default(), hooks, g.scheme.get(), g.reduce_motion.get());
+    *g.settings.borrow_mut() = Some(w);
+}
+
+fn open_onboarding(mode: OnboardingMode, page: Option<i32>) {
+    let g = gal();
+    if let Some(o) = g.onboarding.borrow_mut().take() {
+        o.close();
+    }
+    let ob = onboarding::run(
+        mode,
+        g.scheme.get(),
+        g.reduce_motion.get(),
+        |_| {
+            std::thread::sleep(Duration::from_millis(250));
+            Ok(())
+        },
+        |r| {
+            status(&format!("第一次設定結束：{r:?}"));
+            slint::Timer::single_shot(Duration::ZERO, || {
+                gal().onboarding.borrow_mut().take();
+            });
+        },
+    );
+    if let Some(p) = page {
+        ob.preview_page(p);
+    }
+    *g.onboarding.borrow_mut() = Some(ob);
+}
+
+// ───────────────────────── 外觀 ─────────────────────────
+
+fn set_scheme(scheme: ColorScheme) {
+    let g = gal();
+    g.scheme.set(scheme);
+    for (_, s) in g.standins.borrow().iter() {
+        s.set_scheme(scheme, VeilColors::default());
+    }
+    if let Some(w) = g.unlock.borrow().as_ref() {
+        w.set_scheme(scheme);
+    }
+    if let Some(w) = g.settings.borrow().as_ref() {
+        w.set_scheme(scheme);
+    }
+    if let Some(o) = g.onboarding.borrow().as_ref() {
+        o.set_scheme(scheme);
+    }
+    hui::toast::set_scheme(scheme);
+    refresh_appearance();
+}
+
+fn set_reduce_motion(on: bool) {
+    let g = gal();
+    g.reduce_motion.set(on);
+    for (_, s) in g.standins.borrow().iter() {
+        s.set_reduce_motion(on);
+    }
+    if let Some(w) = g.unlock.borrow().as_ref() {
+        w.set_reduce_motion(on);
+    }
+    if let Some(w) = g.settings.borrow().as_ref() {
+        w.set_reduce_motion(on);
+    }
+    if let Some(o) = g.onboarding.borrow().as_ref() {
+        o.set_reduce_motion(on);
+    }
+    refresh_appearance();
+}
+
+fn next_language() {
+    use haze::i18n::Language;
+    let all = Language::ALL;
+    let cur = haze::i18n::current();
+    let i = all.iter().position(|l| *l == cur).unwrap_or(0);
+    let next = all[(i + 1) % all.len()];
+    haze::i18n::set_language(next);
+    refresh_appearance();
+    status("語言換了：已開著的畫面會跟著換字；Rust 那邊組好的字（標題、提示）要重開那個畫面才會換");
+}
+
+fn close_all() {
+    let g = gal();
+    for (_, s) in g.standins.borrow_mut().drain(..) {
+        s.discard();
+    }
+    if let Some(w) = g.unlock.borrow_mut().take() {
+        w.dismiss();
+    }
+    if let Some(w) = g.settings.borrow_mut().take() {
+        w.close();
+    }
+    if let Some(o) = g.onboarding.borrow_mut().take() {
+        o.close();
+    }
+    tray_menu::close();
+}
+
+fn act(what: &str) {
+    let g = gal();
+    match what {
+        "S1" | "S2" | "S3" | "S4" | "S5" => open_standin(what),
+        "card" => with_last(|_, s| s.show_card(CardPurpose::Unlock)),
+        "card-close" => with_last(|_, s| s.show_card(CardPurpose::UnlockAndClose)),
+        "hide" => with_last(|_, s| s.hide_card()),
+        "forgot" => with_last(|_, s| {
+            s.show_card(CardPurpose::Unlock);
+            s.card().set_forgot_mode(true);
+        }),
+        "shake" => with_last(|_, s| {
+            s.show_card(CardPurpose::Unlock);
+            s.card().shake_and_clear();
+        }),
+        "error" => with_last(|_, s| {
+            s.show_card(CardPurpose::Unlock);
+            s.card().set_error(&haze::i18n::tr("Windows Hello 沒有通過，再試一次或輸入主密碼"));
+        }),
+        "wait" => with_last(|_, s| {
+            s.show_card(CardPurpose::Unlock);
+            s.card().set_wait(Some(Duration::from_secs(30)));
+        }),
+        "busy" => with_last(|_, s| {
+            s.show_card(CardPurpose::Unlock);
+            s.card().set_wait(None);
+            s.card().set_busy(true);
+            let c = s.card();
+            slint::Timer::single_shot(Duration::from_secs(3), move || c.set_busy(false));
+        }),
+        "success" => {
+            let last = g.standins.borrow_mut().pop();
+            if let Some((_, s)) = last {
+                s.close();
+            }
+        }
+        "close-standins" => {
+            for (_, s) in g.standins.borrow_mut().drain(..) {
+                s.discard();
+            }
+        }
+        "U1" => open_unlock(UnlockPurpose::UnlockAll),
+        "U2" => open_unlock(UnlockPurpose::ExitHaze),
+        "U3" => open_unlock(UnlockPurpose::ResetPassword),
+        "T1" | "T2" | "T3" => toast(what),
+        "M1" => open_tray(0),
+        "M2" => open_tray(2),
+        "P1" => open_settings(),
+        "O0" | "O1" | "O2" | "O3" | "O4" => open_onboarding(OnboardingMode::FirstRun, what[1..].parse().ok()),
+        "OR" => open_onboarding(OnboardingMode::Reset, None),
+        "scheme" => set_scheme(if g.scheme.get() == ColorScheme::Dark { ColorScheme::Light } else { ColorScheme::Dark }),
+        "motion" => set_reduce_motion(!g.reduce_motion.get()),
+        "lang" => next_language(),
+        "close-all" => close_all(),
+        _ => {}
+    }
+}
+
+// ───────────────────────── 假資料 ─────────────────────────
+
+/// 模擬「拍下來再模糊」的畫面：柔和漸層 + 幾團大色塊。只模糊、沒疊色（疊色是 standin 的事）。不拍使用者螢幕。
+fn fake_frost(w: u32, h: u32, dark: bool) -> RgbaImage {
+    let mut px = vec![0u8; (w * h * 4) as usize];
+    let (top, bottom): ([f32; 3], [f32; 3]) =
+        if dark { ([0.16, 0.19, 0.27], [0.22, 0.16, 0.24]) } else { ([0.86, 0.91, 0.97], [0.97, 0.91, 0.94]) };
+    let blobs: [(f32, f32, f32, [f32; 3], f32); 3] = [
+        (0.18, 0.30, 0.42, [0.30, 0.52, 1.0], 0.55),
+        (0.78, 0.18, 0.38, [1.0, 0.45, 0.62], 0.50),
+        (0.62, 0.78, 0.40, [0.30, 0.85, 0.62], 0.45),
+    ];
+    for y in 0..h {
+        for x in 0..w {
+            let fx = x as f32 / w as f32;
+            let fy = y as f32 / h as f32;
+            let t = (fx * 0.35 + fy * 0.65).clamp(0.0, 1.0);
+            let mut c = [0.0f32; 3];
+            for i in 0..3 {
+                c[i] = top[i] + (bottom[i] - top[i]) * t;
+            }
+            for (bx, by, r, col, a) in blobs {
+                let dx = (fx - bx) * w as f32 / h as f32;
+                let dy = fy - by;
+                let k = a * (-(dx * dx + dy * dy) / (r * r) * 2.2).exp() * if dark { 0.55 } else { 1.0 };
+                for i in 0..3 {
+                    c[i] = c[i] * (1.0 - k) + col[i] * k;
+                }
+            }
+            let o = ((y * w + x) * 4) as usize;
+            for i in 0..3 {
+                px[o + i] = (c[i].clamp(0.0, 1.0) * 255.0).round() as u8;
+            }
+            px[o + 3] = 255;
+        }
+    }
+    RgbaImage { width: w, height: h, pixels: px }
+}
+
+/// 假的程式圖示：橘色圓角方塊 + 三條白線（跟 Haze 的藍色鎖頭分得出來，看工作列圖示有沒有換掉用）
+fn fake_icon(size: u32) -> RgbaImage {
+    let mut px = vec![0u8; (size * size * 4) as usize];
+    let s = size as f32;
+    for y in 0..size {
+        for x in 0..size {
+            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let r = s * 0.22;
+            let (cx, cy) = (fx.clamp(r, s - r), fy.clamp(r, s - r));
+            let d = ((fx - cx).powi(2) + (fy - cy).powi(2)).sqrt();
+            let a = (r - d + 0.5).clamp(0.0, 1.0);
+            let o = ((y * size + x) * 4) as usize;
+            let line = ((fy / s * 4.0).fract() - 0.5).abs() < 0.08 && fx > s * 0.25 && fx < s * 0.75 && fy > s * 0.25;
+            let (cr, cg, cb) = if line { (255, 255, 255) } else { (0xFF, 0x95, 0x00) };
+            px[o] = cr;
+            px[o + 1] = cg;
+            px[o + 2] = cb;
+            px[o + 3] = (a * 255.0) as u8;
+        }
+    }
+    RgbaImage { width: size, height: size, pixels: px }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // 固定用 CPU 繪圖（ADR-0007）
+    if std::env::var_os("SLINT_BACKEND").is_none() {
+        slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select()?;
+    }
+    haze::i18n::init(haze::i18n::LanguageSetting::System);
+    let panel = GalleryPanel::new()?;
+    panel.on_act(|w| act(&w));
+    let scheme = haze::win::system::current_scheme();
+    G.with(|g| {
+        *g.borrow_mut() = Some(Rc::new(Gallery {
+            panel: panel.as_weak(),
+            scheme: Cell::new(scheme),
+            reduce_motion: Cell::new(haze::win::system::reduce_motion()),
+            standins: RefCell::new(Vec::new()),
+            unlock: RefCell::new(None),
+            settings: RefCell::new(None),
+            onboarding: RefCell::new(None),
+            failures: Cell::new(0),
+            toast_no: Cell::new(0),
+            open_count: Cell::new(0),
+        }))
+    });
+    hui::toast::set_scheme(scheme);
+    refresh_appearance();
+    panel.show()?;
+    slint::run_event_loop_until_quit()?;
+    Ok(())
+}
