@@ -198,6 +198,8 @@ fn set_ex_style(h: HWND, ex: u32) -> windows::core::Result<()> {
 }
 
 /// 讓視窗變全透明（ADR-0002 第 1 步），回傳原本的狀態。
+/// 有些視窗不讓人加 `WS_EX_LAYERED`（一般的 WPF 視窗），這種就不改透明度、照樣算成功，
+/// 之後只靠 `SW_HIDE` 和守衛。
 pub(crate) fn make_transparent(h: HWND) -> windows::core::Result<HiddenState> {
     let ex = ex_style(h);
     let layered = ex & WS_EX_LAYERED.0 != 0;
@@ -218,6 +220,10 @@ pub(crate) fn make_transparent(h: HWND) -> windows::core::Result<HiddenState> {
             }
         } else {
             set_ex_style(h, ex | WS_EX_LAYERED.0)?;
+            // 被拔掉時系統不回錯誤，要讀回來才知道
+            if ex_style(h) & WS_EX_LAYERED.0 == 0 {
+                return Ok(state);
+            }
             if let Err(e) = SetLayeredWindowAttributes(h, COLORREF(0), 0, LWA_ALPHA) {
                 let _ = set_ex_style(h, ex_style(h) & !WS_EX_LAYERED.0);
                 return Err(e);
@@ -359,6 +365,11 @@ pub fn request_close(hwnd: Hwnd) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::Foundation::LRESULT;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_WNDPROC, STYLESTRUCT, WM_STYLECHANGING, WS_POPUP,
+    };
+    use windows::core::w;
 
     #[test]
     fn bgra_becomes_rgba_with_opaque_alpha() {
@@ -382,6 +393,45 @@ mod tests {
             pixels: vec![0, 0, 0, 255, 0, 1, 0, 255],
         };
         assert!(!is_all_black(&not_black));
+    }
+
+    /// 跟一般的 WPF 視窗一樣：有人要加 `WS_EX_LAYERED` 時偷偷拿掉，而且不回報錯誤。
+    unsafe extern "system" fn strip_layered(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+        if msg == WM_STYLECHANGING && w.0 as i32 == GWL_EXSTYLE.0 {
+            unsafe { (*(l.0 as *mut STYLESTRUCT)).styleNew &= !WS_EX_LAYERED.0 };
+        }
+        unsafe { DefWindowProcW(h, msg, w, l) }
+    }
+
+    #[test]
+    fn window_that_refuses_layered_is_still_hidden() {
+        unsafe {
+            let h = CreateWindowExW(
+                Default::default(),
+                w!("STATIC"),
+                w!("Haze test"),
+                WS_POPUP,
+                0,
+                0,
+                10,
+                10,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+            SetWindowLongPtrW(h, GWLP_WNDPROC, strip_layered as *const () as isize);
+            let _ = ShowWindow(h, SW_SHOWNA);
+            let hwnd = Hwnd(h.0 as _);
+
+            let state = hide(hwnd).expect("加不上透明也要藏得起來");
+            assert!(!IsWindowVisible(h).as_bool());
+            assert!(!state.original_layered);
+            assert_eq!(state.original_alpha, None);
+
+            let _ = DestroyWindow(h);
+        }
     }
 
     #[test]
