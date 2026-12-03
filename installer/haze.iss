@@ -4,7 +4,9 @@
 ; 重要（見 docs/release.md）：
 ; - 裝在使用者自己的資料夾、不要系統管理員權限：Haze 本來就用一般權限跑，開機自動啟動也寫在 HKCU。
 ; - 絕對不能讓安裝程式強制關掉 Haze（CloseApplications=no）：被鎖住的視窗要等 Haze 重開才會還原，
-;   解除安裝後 Haze 不會再開，那些視窗就回不來了。改用 AppMutex 偵測，請使用者從系統匣「結束 Haze」。
+;   解除安裝後 Haze 不會再開，那些視窗就回不來了。
+; - Haze 在跑的話，用具名事件請 Haze 自己走「結束 Haze」（驗證 → 全部解鎖 → 結束），等它結束再繼續；
+;   使用者取消或舊版 Haze 收不到，就跳說明（[Code] 的 AskHazeToQuit）。名字要跟 src/win/instance.rs 一樣。
 
 #ifndef AppVersion
   #error 要帶版本號：/DAppVersion=x.y.z
@@ -34,8 +36,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
-; 同一個登入工作階段只能有一個 Haze（src/win/instance.rs）；在跑的話請使用者自己結束。
-AppMutex=Local\Haze-SingleInstance-6f1c2e9a-4b7d-4d35-9a0e-8c3f5b21d7e4
+; 不用 AppMutex：內建的檢查只會說「程式在執行」，Haze 改成自己處理（[Code]），見檔案開頭。
 CloseApplications=no
 RestartApplications=no
 LicenseFile=..\LICENSE
@@ -55,6 +56,8 @@ VersionInfoDescription=Haze Setup
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+en.HazeStillRunningUninstall=Haze is still running, so it hasn't been uninstalled.%n%nHaze has to quit first, so that any locked windows come back. Click Retry and verify in Haze's window, or quit Haze from its tray icon (Quit Haze) and then click Retry.
+en.HazeStillRunningSetup=Haze is still running, so Setup can't continue.%n%nHaze has to quit first, so that any locked windows come back. Quit Haze from its tray icon (Quit Haze), then click Back and Next to try again.
 en.DeleteDataPrompt=Also delete Haze's settings and master password?%n%n(%1)%n%nChoose No to keep them for a future reinstall.
 
 [Files]
@@ -69,8 +72,78 @@ Filename: "{app}\Haze.exe"; Description: "{cm:LaunchProgram,Haze}"; Flags: nowai
 
 [Code]
 const
+  HazeMutex = 'Local\Haze-SingleInstance-6f1c2e9a-4b7d-4d35-9a0e-8c3f5b21d7e4';
+  HazeExitRequest = 'Local\Haze-RequestExit-6f1c2e9a-4b7d-4d35-9a0e-8c3f5b21d7e4';
+  HazeExitCancelled = 'Local\Haze-ExitCancelled-6f1c2e9a-4b7d-4d35-9a0e-8c3f5b21d7e4';
+  EVENT_MODIFY_STATE = $0002;
+  SYNCHRONIZE = $00100000;
+  ASFW_ANY = $FFFFFFFF;
+  WaitLimitMs = 600000;  { 最多等 10 分鐘：使用者要打密碼或用 Windows Hello }
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
+
+function OpenEvent(dwDesiredAccess: DWORD; bInheritHandle: BOOL; lpName: String): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(hEvent: THandle): BOOL;
+  external 'SetEvent@kernel32.dll stdcall';
+function ResetEvent(hEvent: THandle): BOOL;
+  external 'ResetEvent@kernel32.dll stdcall';
+function WaitForSingleObject(hHandle: THandle; dwMilliseconds: DWORD): DWORD;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(hObject: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+function AllowSetForegroundWindow(dwProcessId: DWORD): BOOL;
+  external 'AllowSetForegroundWindow@user32.dll stdcall';
+
+function HazeRunning(): Boolean;
+begin
+  Result := CheckForMutexes(HazeMutex);
+end;
+
+{ 請 Haze 走「結束 Haze」，等它真的結束。回傳 True = Haze 已經不在跑了。
+  使用者在 Haze 的驗證視窗按取消、或是舊版 Haze 沒有這兩個事件，就回 False。 }
+function AskHazeToQuit(): Boolean;
+var
+  Req, Cancelled: THandle;
+  Waited: Integer;
+begin
+  Result := not HazeRunning();
+  if Result then Exit;
+  Req := OpenEvent(EVENT_MODIFY_STATE, False, HazeExitRequest);
+  Cancelled := OpenEvent(SYNCHRONIZE or EVENT_MODIFY_STATE, False, HazeExitCancelled);
+  if (Req <> 0) and (Cancelled <> 0) then
+  begin
+    Log('Haze 在跑：請它結束，等它驗證完');
+    ResetEvent(Cancelled);
+    { 讓 Haze 的驗證視窗可以跳到最前面，不然會被藏在安裝程式或設定後面 }
+    AllowSetForegroundWindow(ASFW_ANY);
+    SetEvent(Req);
+    Waited := 0;
+    while HazeRunning() and (Waited < WaitLimitMs) do
+    begin
+      if WaitForSingleObject(Cancelled, 0) = 0 then
+      begin
+        Log('使用者在 Haze 的驗證視窗按了取消');
+        Break;
+      end;
+      Sleep(200);
+      Waited := Waited + 200;
+    end;
+  end
+  else
+    Log('Haze 在跑，但收不到結束請求（舊版？）');
+  if Req <> 0 then CloseHandle(Req);
+  if Cancelled <> 0 then CloseHandle(Cancelled);
+  Result := not HazeRunning();
+end;
+
+{ 安裝／升級：按下「安裝」之後、複製檔案之前。回傳非空字串就停在「準備安裝」頁並顯示原因。 }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not AskHazeToQuit() then
+    Result := CustomMessage('HazeStillRunningSetup');
+end;
 
 { 開機自動啟動是 Haze 自己寫的（src/win/autostart.rs），只在它指向這次裝的位置時才刪，
   免得刪到使用者另外放的免安裝版。 }
@@ -90,6 +163,11 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DataDir: String;
 begin
+  { 「確定要移除嗎」之後、刪檔案之前 }
+  if CurUninstallStep = usAppMutexCheck then
+    while not AskHazeToQuit() do
+      if SuppressibleMsgBox(CustomMessage('HazeStillRunningUninstall'), mbError, MB_RETRYCANCEL, IDCANCEL) = IDCANCEL then
+        Abort;
   if CurUninstallStep = usPostUninstall then
   begin
     RemoveAutostart();

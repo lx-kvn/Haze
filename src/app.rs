@@ -102,6 +102,7 @@ pub fn run() {
         preparing: Preparing::default(),
         prep_timer: slint::Timer::default(),
         quitting: false,
+        exit_requested: false,
         unlock_window: None,
         settings_window: None,
         onboarding: None,
@@ -112,6 +113,7 @@ pub fn run() {
         hello_available: false,
     };
     APP.with(|cell| *cell.borrow_mut() = Some(app));
+    instance::listen_exit_requests(|| post(|app| app.on_exit_requested()));
 
     // 等事件迴圈跑起來再開視窗、登記快捷鍵
     slint::Timer::single_shot(Duration::ZERO, || with_app(|app| app.start()));
@@ -197,6 +199,8 @@ struct App {
     prep_timer: slint::Timer,
     /// 正在結束 Haze：不再接受上鎖
     quitting: bool,
+    /// 安裝／解除安裝程式請 Haze 結束、驗證視窗還開著（見 [`App::on_exit_requested`]）
+    exit_requested: bool,
     unlock_window: Option<OpenUnlock>,
     settings_window: Option<SettingsWindow>,
     onboarding: Option<onboarding::Onboarding>,
@@ -310,6 +314,23 @@ impl App {
         }
         if let Some(o) = &self.onboarding {
             o.set_reduce_motion(on);
+        }
+    }
+
+    /// 安裝／解除安裝程式請 Haze 結束（`installer/haze.iss`）。跟系統匣「結束 Haze」同一條路：要驗證，
+    /// 通過後全部解鎖再結束，被鎖的視窗一定會先回來，也不會讓「解除安裝」變成繞過驗證的路。
+    /// 安裝程式會先允許 Haze 搶前景（AllowSetForegroundWindow），驗證視窗才不會被藏在後面。
+    fn on_exit_requested(&mut self) {
+        if self.quitting {
+            return;
+        }
+        self.exit_requested = true;
+        self.open_unlock_window(UnlockPurpose::ExitHaze);
+        // 沒開成驗證視窗（例如正在設定新主密碼）也沒有直接結束：當作取消，讓安裝程式跳說明
+        let opened = self.unlock_window.as_ref().is_some_and(|u| u.purpose == UnlockPurpose::ExitHaze);
+        if !self.quitting && !opened {
+            self.exit_requested = false;
+            instance::signal_exit_cancelled();
         }
     }
 
@@ -746,6 +767,11 @@ impl App {
     fn dismiss_unlock_window(&mut self) {
         self.gate.close_card(CardId::Window);
         if let Some(u) = self.unlock_window.take() {
+            // 安裝程式在等的那個「結束 Haze」被取消了：告訴它不用等了
+            if u.purpose == UnlockPurpose::ExitHaze && self.exit_requested {
+                self.exit_requested = false;
+                instance::signal_exit_cancelled();
+            }
             u.window.dismiss();
         }
     }
