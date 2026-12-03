@@ -1,0 +1,4 @@
+# 發布用：把微軟 C 執行環境（VCRUNTIME140.dll 那些）直接包進 exe，
+# 沒裝 VC++ 可轉散發套件的電腦（例如剛重灌的 Windows 10）也能直接跑。2026-12-03 加，見 docs/release.md。
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

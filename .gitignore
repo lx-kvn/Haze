@@ -11,3 +11,6 @@ Desktop.ini
 
 # Claude Code 的暫存工作副本
 .claude/worktrees/
+
+# 發布產物（tools/build-release.ps1）
+dist/
