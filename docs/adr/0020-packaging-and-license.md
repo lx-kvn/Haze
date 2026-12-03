@@ -7,7 +7,10 @@
 
 - **授權：MIT**。最寬鬆、最常見，跟使用者其他專案一樣；之後自己上架 Store 收費也不受影響（ADR-0019）。
 - **README**：`README.md` 英文、`README.zh-TW.md` 繁體中文，最上方互相連結。徽章用 Shields.io。
-- **GitHub 倉庫**：`lx-kvn/Haze`，先設私人，使用者看過 README 和 Release 再自己切成公開。
+- **GitHub 倉庫**：`lx-kvn/Haze`，先設私人，使用者看過 README 和 Release 再切成公開。**2026-12-03 v0.1.1 發布後切成公開**（公開前掃過整個 Git 歷史，沒有密碼、金鑰或個人路徑）。
+- **Topics**（17 個）：`privacy`、`privacy-tool`、`window-lock`、`app-lock`、`screen-privacy`、`windows-hello`、`windows`、`windows-10`、`windows-11`、
+  `desktop-app`、`system-tray`、`utility`、`rust`、`slint`、`win32`、`windows-rs`、`apple-design`。
+  刻意不放 `security`：Haze 不是資安工具（ADR-0001），放了會誤導。
   （使用者的 GitHub 帳號從 `Lai-xuan` 改名成 `lx-kvn`，`gh` 登入狀態顯示的舊名字不用管。）
 - **打包：Inno Setup 6 安裝檔 ＋ 免安裝 zip**，細節見 `docs/release.md`。
 
