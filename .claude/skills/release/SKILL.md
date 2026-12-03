@@ -86,9 +86,9 @@ pwsh -NoProfile -File tools/build-release.ps1
   ### Known issues / 已知問題
   - ...（從 docs/release.md、各檢視文件的「還沒做、還沒驗證」挑使用者會碰到的）
   ```
-- 建立 Release（`0.x` 加 `--prerelease`）：
+- 建立 Release。第 4 步的真機測試都通過就發正式版（`--latest`）；還沒測過、只是想先給人試，才把 `--latest` 換成 `--prerelease`（見 docs/release.md「版本號」）：
   ```
-  gh release create v<版本> dist/<版本>/Haze-<版本>-setup-x64.exe dist/<版本>/Haze-<版本>-portable-x64.zip dist/<版本>/SHA256SUMS.txt --target main --prerelease --title "Haze <版本>" --notes-file <暫存區>/notes.md
+  gh release create v<版本> dist/<版本>/Haze-<版本>-setup-x64.exe dist/<版本>/Haze-<版本>-portable-x64.zip dist/<版本>/SHA256SUMS.txt --target main --latest --title "Haze <版本>" --notes-file <暫存區>/notes.md
   ```
 - 確認：`gh release view v<版本> --json assets --jq '.assets[].name'` 三個檔都在。
 
