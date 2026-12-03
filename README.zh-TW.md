@@ -4,7 +4,7 @@
 
 # Haze
 
-**按一下快捷鍵就鎖住視窗，用主密碼或 Windows Hello 解開。**
+**點擊快捷鍵鎖住視窗，用主密碼或 Windows Hello 解開。**
 
 [![Release](https://img.shields.io/github/v/release/lx-kvn/Haze?include_prereleases&label=release)](https://github.com/lx-kvn/Haze/releases)
 [![Downloads](https://img.shields.io/github/downloads/lx-kvn/Haze/total)](https://github.com/lx-kvn/Haze/releases)
@@ -19,35 +19,39 @@
 
 ---
 
-要離開座位，但聊天視窗、信箱或文件還開著？按 <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd>，那個視窗就會原地換成一塊霧面的替身，螢幕上其他東西照常能用。回來後輸入主密碼或用 Windows Hello，視窗就回到原本的位置。
+要離開座位，但聊天視窗、信箱或文件還開著？按 <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd>，你選中的視窗就會被一層霧模糊並鎖上，畫面上的其他視窗和應用程式則不被影響。想要繼續使用時就輸入主密碼或用 Windows Hello，那層霧就會消散，並把使用權交還給你。
 
-<div align="center">
-<img src="docs/screenshots/zh-TW/locked-light.png" alt="鎖住的視窗和解鎖卡片" width="49%">
-<img src="docs/screenshots/zh-TW/locked-dark.png" alt="深色模式" width="49%">
-</div>
+<table align="center">
+<tr><th>淺色模式</th><th>深色模式</th></tr>
+<tr>
+<td><img src="docs/screenshots/zh-TW/locked-light.png" alt="鎖住的視窗和解鎖卡片，淺色模式" width="400"></td>
+<td><img src="docs/screenshots/zh-TW/locked-dark.png" alt="鎖住的視窗和解鎖卡片，深色模式" width="400"></td>
+</tr>
+</table>
 
 ## 功能
 
-- **一個快捷鍵鎖一個視窗。** <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> 鎖住目前的視窗，<kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>U</kbd> 一次解開全部。兩個都能改。
-- **是替身，不是一塊黑布。** 真的視窗會藏起來，原地放一個一樣大的替身。替身可以搬、縮放、縮到最小、放到最大、貼齊螢幕邊緣，但要關掉得先解鎖。
-- **模糊或純色遮罩。** 模糊是把上鎖那一刻的畫面霧化，純色就是一整塊顏色。兩種都會跟著系統的深淺色模式。
-- **主密碼或 Windows Hello。** 指紋、臉部辨識、PIN、安全金鑰都能用。忘了主密碼，可以用 Windows Hello 或 Windows 帳號密碼重設。
-- **系統預覽裡看不到。** 被鎖的內容不會出現在 Alt+Tab、Win+Tab、工作列縮圖。程式自己想把視窗叫出來，Haze 會再把它藏回去。
-- **鎖住時可以順便靜音**（可選），解鎖後恢復原本的音量狀態。
+- **用快捷鍵鎖定視窗。** <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> 鎖住目前的視窗，<kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>U</kbd> 一次解開全部。兩者都可以在設定中變更。
+- **以替身代替原視窗。** 您選中的視窗將會隱藏起來，程式會在原位置放一個長得一樣，但經過模糊（或者是純色塊）的替身。替身可以移動、縮放、縮到工具列、最大化、貼齊螢幕邊緣進行螢幕分割，解鎖後原始視窗的位置狀態會與替身保持一致，若要將 Haze 關閉需要先解鎖。
+- **模糊或純色遮罩。** 模糊模式是您選中的視窗內顯示的畫面模糊，純色是單純的一整塊顏色。兩種都會跟著系統的深淺色模式。
+- **可使用主密碼或 Windows Hello 解鎖。** 指紋、臉部辨識、PIN、安全金鑰都能用。如果您忘了主密碼，可以用 Windows Hello 或 Windows 帳號密碼重設。
+- **系統預覽裡看不到。** 被鎖住的視窗不會出現在 Alt+Tab、Win+Tab、工作列縮圖。如果程式自己想把視窗叫出來，Haze 會再把它藏回去。
+- **鎖住時將視窗靜音**（可選），解鎖後恢復原本的音量狀態。
 - **當掉也不怕。** Haze 被強制關掉後，下次開起來會把視窗還回去，不會一直藏著。
-- **密碼打錯會等待。** 連錯 5 次後每次要等越來越久（最多 15 分鐘），等待期間 Windows Hello 照常能用。
+- **防止暴力破解密碼。** 連錯 5 次後每次要等越來越久（最多 15 分鐘），等待期間 Windows Hello 照常能用。
 - **繁體中文和英文介面**，預設跟著 Windows 的語言。
 
-<div align="center">
-<img src="docs/screenshots/zh-TW/solid.png" alt="純色遮罩" width="49%">
-<img src="docs/screenshots/zh-TW/settings.png" alt="設定" width="49%">
-</div>
+<table align="center">
+<tr><th>純色遮罩</th><th>設定</th></tr>
+<tr>
+<td><img src="docs/screenshots/zh-TW/solid.png" alt="純色遮罩" width="400"></td>
+<td><img src="docs/screenshots/zh-TW/settings.png" alt="設定頁" width="400"></td>
+</tr>
+</table>
 
-## Haze 能做什麼、不能做什麼
+## Haze 能做什麼、沒辦法做什麼
 
-Haze 是一塊**遮羞布**：擋的是隨手偷看，例如切換視窗、看縮圖、把替身拖開。
-
-它**不是**資安防護。能用你 Windows 帳號的人，從工作管理員把 Haze 結束，視窗就回來了。真的要保護，請直接鎖 Windows（<kbd>Win</kbd>+<kbd>L</kbd>）。
+Haze 是「**防偷窺工具**」，可以幫你擋住閒雜人等偷看，但是 Haze 「**不是**」資安防護軟體，阻擋不了有心人士想要破解。能用你 Windows 帳號的人，從工作管理員把 Haze 結束，視窗就回來了。若需要保護資料，請直接鎖定 Windows（<kbd>Win</kbd>+<kbd>L</kbd>）。
 
 另外：
 
@@ -55,7 +59,7 @@ Haze 是一塊**遮羞布**：擋的是隨手偷看，例如切換視窗、看�
 - **以系統管理員身分執行**的視窗鎖不了（Haze 用一般權限跑）。
 - 只在 **Windows 11** 測過。Windows 10 應該可以，但還沒實測。
 
-## 安裝
+## 怎麼安裝
 
 到 [**Releases**](https://github.com/lx-kvn/Haze/releases) 下載：
 
@@ -65,9 +69,9 @@ Haze 是一塊**遮羞布**：擋的是隨手偷看，例如切換視窗、看�
 | `Haze-x.y.z-portable-x64.zip` | 免安裝版。解壓縮到任何地方，執行 `Haze.exe` 就好。 |
 | `SHA256SUMS.txt` | 檔案的雜湊值，用來確認下載的檔案沒被改過。 |
 
-> [!WARNING]
-> **Haze 目前沒有程式碼簽章**，所以 Windows 會跳出「Windows 已保護您的電腦」。按**其他資訊 → 仍要執行**就可以了。簽章憑證每年都要花錢，之後有買的話這段就會拿掉。
-> 不想相信別人編好的檔案，也可以[自己編譯](#自己編譯)，程式碼都在這裡。
+> [!NOTE]
+> **Haze 目前暫時還沒有程式碼簽章**，所以 Windows 會跳出「Windows 已保護您的電腦」。按**其他資訊 → 仍要執行**就可以了。
+> 如果你想要自己編譯，程式碼在[這裡](#如果您想要自己編譯)。
 
 第一次開啟時會請你設定主密碼，並告訴你它會開機自動啟動（當下就能關掉，之後也能在設定裡改）。之後它就住在右下角的系統匣。
 
@@ -75,7 +79,7 @@ Haze 是一塊**遮羞布**：擋的是隨手偷看，例如切換視窗、看�
 
 先從系統匣選單**結束 Haze**（會要你驗證，通過後全部解鎖再結束）。解除安裝程式故意不會幫你關掉 Haze：強制關掉的話，被鎖住的視窗要等 Haze 再開才會回來。接著到**設定 → 應用程式**解除安裝，過程中會問你要不要一起刪掉 `%APPDATA%\Haze` 裡的設定和主密碼。
 
-## 自己編譯
+## 如果您想要自己編譯
 
 需要 Rust 1.93 以上，以及 MSVC 編譯工具（Visual Studio Build Tools，勾「使用 C++ 的桌面開發」）。
 
@@ -94,8 +98,8 @@ Rust ＋ [`windows`](https://github.com/microsoft/windows-rs) crate 處理所有
 
 設計上的決定都寫成 ADR 放在 [`docs/adr/`](docs/adr/)，背後的技術驗證在 [`experiments/`](experiments/)。
 
-> **這個專案大量借助 Claude（Anthropic 的 AI）完成。** 程式碼、實驗和這份 README 都是跟 AI 一起寫的。非常歡迎回報 bug 和幫忙看程式碼。
+> **此專案借助 Claude（Anthropic 出品的 AI）完成。** 程式碼、實驗是跟 AI 一起寫的。非常歡迎回報 bug 和幫忙看程式碼。
 
-## 授權
+## 授權條款
 
 [MIT](LICENSE)

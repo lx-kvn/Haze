@@ -4,7 +4,7 @@
 
 # Haze
 
-**Lock any window with one shortcut. Unlock it with your password or Windows Hello.**
+**Press a shortcut to lock a window. Unlock it with your master password or Windows Hello.**
 
 [![Release](https://img.shields.io/github/v/release/lx-kvn/Haze?include_prereleases&label=release)](https://github.com/lx-kvn/Haze/releases)
 [![Downloads](https://img.shields.io/github/downloads/lx-kvn/Haze/total)](https://github.com/lx-kvn/Haze/releases)
@@ -19,63 +19,67 @@
 
 ---
 
-Stepping away from your desk with a chat, a mail client or a document open? Press <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> and that window is replaced, in place, by a blurred cover window. Everything else on your screen keeps working. Come back, enter your master password or use Windows Hello, and the window returns exactly where it was.
+Stepping away from your desk with a chat, a mail client or a document still open? Press <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> and the window you picked is veiled in haze and locked, while every other window and app on your screen carries on as usual. When you want it back, enter your master password or use Windows Hello: the haze clears and the window is yours again.
 
-<div align="center">
-<img src="docs/screenshots/en/locked-light.png" alt="A locked window with the unlock card" width="49%">
-<img src="docs/screenshots/en/locked-dark.png" alt="The same, in dark mode" width="49%">
-</div>
+<table align="center">
+<tr><th>Light mode</th><th>Dark mode</th></tr>
+<tr>
+<td><img src="docs/screenshots/en/locked-light.png" alt="A locked window with the unlock card, light mode" width="400"></td>
+<td><img src="docs/screenshots/en/locked-dark.png" alt="A locked window with the unlock card, dark mode" width="400"></td>
+</tr>
+</table>
 
 ## Features
 
-- **One shortcut, one window.** <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> locks the window in focus; <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>U</kbd> unlocks every locked window at once. Both are configurable.
-- **A stand-in, not a black box.** The locked window is hidden and a stand-in of the same size takes its place. You can still move, resize, minimise, maximise and snap it; closing needs an unlock first.
-- **Blurred or solid cover.** Blurred shows the window as it was when locked, too blurry to read; solid is a plain colour. Both follow your light/dark mode.
-- **Password or Windows Hello.** Fingerprint, face, PIN or security key all work. Forgot the master password? Reset it with Windows Hello or your Windows account password.
-- **No peeking through system previews.** Locked content never shows in Alt+Tab, Win+Tab or taskbar thumbnails. If the app tries to bring its own window back, Haze hides it again.
-- **Mutes the app while it's locked** (optional), and restores the volume state on unlock.
-- **Survives crashes.** If Haze is force-closed, the next launch puts your windows back instead of leaving them hidden.
-- **Wrong-password throttling.** After 5 wrong tries, each new attempt waits longer (up to 15 minutes). Windows Hello still works during the wait.
+- **Lock windows with a shortcut.** <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> locks the current window; <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>U</kbd> unlocks them all at once. Both can be changed in Settings.
+- **A stand-in takes the window's place.** The window you picked is hidden, and a stand-in that looks the same — but blurred, or a solid block of colour — sits exactly where it was. You can move it, resize it, minimise it, maximise it or snap it to a screen edge for split-screen; after unlocking, the real window keeps whatever position the stand-in had. Closing the stand-in, or quitting Haze, requires unlocking first.
+- **Blurred or solid cover.** Blurred shows a blurred version of what was in the window you picked; solid is simply a plain block of colour. Both follow your system's light/dark mode.
+- **Unlock with your master password or Windows Hello.** Fingerprint, face, PIN and security keys all work. If you forget your master password, you can reset it with Windows Hello or your Windows account password.
+- **Invisible in system previews.** Locked windows never show up in Alt+Tab, Win+Tab or taskbar thumbnails. If an app tries to bring its window back by itself, Haze hides it again.
+- **Mute the window while it's locked** (optional), and restore its original volume state on unlock.
+- **Crash-proof.** If Haze is force-closed, the next launch puts your windows back instead of leaving them hidden.
+- **Protection against password guessing.** After 5 wrong tries, each new attempt waits longer (up to 15 minutes). Windows Hello still works during the wait.
 - **English and Traditional Chinese** interface, following your Windows language by default.
 
-<div align="center">
-<img src="docs/screenshots/en/solid.png" alt="Solid cover" width="49%">
-<img src="docs/screenshots/en/settings.png" alt="Settings" width="49%">
-</div>
+<table align="center">
+<tr><th>Solid cover</th><th>Settings</th></tr>
+<tr>
+<td><img src="docs/screenshots/en/solid.png" alt="Solid cover" width="400"></td>
+<td><img src="docs/screenshots/en/settings.png" alt="Settings" width="400"></td>
+</tr>
+</table>
 
-## What Haze is — and isn't
+## What Haze can and can't do
 
-Haze is a **privacy curtain**. It stops casual snooping: someone switching windows, glancing at thumbnails, or dragging the stand-in away.
+Haze is an **anti-peeking tool**: it keeps passers-by from seeing your screen. But Haze is **not** security software, and it won't stop someone who is determined to get in. Anyone who can use your Windows account can end Haze from Task Manager, and the windows come back. If you need to protect your data, lock Windows itself (<kbd>Win</kbd>+<kbd>L</kbd>).
 
-It is **not** a security boundary. Anyone who can use your Windows account can end Haze from Task Manager, and the windows come back. For real protection, lock Windows itself (<kbd>Win</kbd>+<kbd>L</kbd>).
-
-Also worth knowing:
+Also:
 
 - Haze locks a **whole window**. In a browser or tabbed Notepad, every tab in that window is locked together.
-- Windows running **as administrator** can't be locked (Haze runs with normal rights).
-- Tested on **Windows 11**. Windows 10 should work but hasn't been tested yet.
+- Windows **running as administrator** can't be locked (Haze runs with normal rights).
+- Tested on **Windows 11** only. Windows 10 should work but hasn't been tested yet.
 
-## Install
+## How to install
 
 Download from [**Releases**](https://github.com/lx-kvn/Haze/releases):
 
 | File | What it is |
 |---|---|
-| `Haze-x.y.z-setup-x64.exe` | Installer. No administrator rights needed; installs for your account only. Adds a Start menu entry and an uninstaller. |
-| `Haze-x.y.z-portable-x64.zip` | No installer. Unzip anywhere and run `Haze.exe`. |
+| `Haze-x.y.z-setup-x64.exe` | Installer. No administrator rights needed; installs for your account only, with a Start menu entry and an uninstaller. |
+| `Haze-x.y.z-portable-x64.zip` | Portable. Unzip it anywhere and run `Haze.exe`. |
 | `SHA256SUMS.txt` | Checksums, to confirm the download wasn't altered. |
 
-> [!WARNING]
-> **Haze isn't code-signed yet**, so Windows SmartScreen will say *"Windows protected your PC"*. Click **More info → Run anyway**. Signing certificates cost money every year; if that changes, this note goes away.
-> If you'd rather not trust a binary, [build it yourself](#build-from-source) — it's the same code.
+> [!NOTE]
+> **Haze isn't code-signed yet**, so Windows will show *"Windows protected your PC"*. Click **More info → Run anyway**.
+> If you'd rather build it yourself, see [here](#if-you-want-to-build-it-yourself).
 
-On first launch Haze asks you to set a master password and tells you it will start with Windows (you can turn that off right there or later in Settings). After that it lives in the system tray.
+On first launch Haze asks you to set a master password and tells you it will start with Windows (you can turn that off right there, or later in Settings). After that it lives in the system tray.
 
 ### Uninstall
 
-Quit Haze first from the tray menu (**Quit Haze** — it asks you to verify, then unlocks everything). The uninstaller won't close Haze for you on purpose: force-closing it would leave locked windows hidden until Haze runs again. Then uninstall from **Settings → Apps**. You'll be asked whether to also delete your settings and master password in `%APPDATA%\Haze`.
+Quit Haze first from the tray menu (**Quit Haze** — it asks you to verify, then unlocks everything before quitting). The uninstaller won't close Haze for you on purpose: if Haze were force-closed, locked windows would stay hidden until Haze runs again. Then uninstall from **Settings → Apps**. You'll be asked whether to also delete your settings and master password in `%APPDATA%\Haze`.
 
-## Build from source
+## If you want to build it yourself
 
 Needs Rust 1.93+ and the MSVC build tools (Visual Studio Build Tools with the "Desktop development with C++" workload).
 
@@ -90,11 +94,11 @@ To build the installer and zip too, install [Inno Setup 6](https://jrsoftware.or
 
 ## How it's built
 
-Rust + the [`windows`](https://github.com/microsoft/windows-rs) crate for everything Win32, and [Slint](https://slint.dev) (software renderer) for the UI. The custom title bars, unlock card and tray menu are drawn by Haze itself, in a style inspired by Apple's design — learning that design language is one of the goals of this project.
+Rust + the [`windows`](https://github.com/microsoft/windows-rs) crate for everything Win32, and [Slint](https://slint.dev) (software renderer) for the UI. The title bars, unlock card and tray menu are all drawn by Haze itself, in a style inspired by Apple's design — learning that design language is one of the goals of this project.
 
 Design decisions are written down as ADRs in [`docs/adr/`](docs/adr/) (in Traditional Chinese), and the technical experiments behind them are in [`experiments/`](experiments/).
 
-> **Built with substantial help from Claude (Anthropic's AI).** The code, the experiments and this README were written in collaboration with an AI. Bug reports and code review are very welcome.
+> **This project was built with the help of Claude (Anthropic's AI).** The code and experiments were written together with an AI. Bug reports and code review are very welcome.
 
 ## License
 
