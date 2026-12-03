@@ -218,6 +218,14 @@ fn open_standin(code: &str) {
         _ => (640.0, 460.0, VeilStyle::Frosted, "", false),
     };
     // S5：標題顯示選「已鎖定」時的樣子（跟正式程式一樣用翻譯過的字）
+    // 假的程式名稱：英文介面時用英文名，README 的英文截圖才不會出現中文標題（2026-12-03）
+    let english = haze::i18n::current() == haze::i18n::Language::En;
+    let title = match (title, english) {
+        ("記事本", true) => "Notepad",
+        ("小算盤", true) => "Calculator",
+        ("便利貼", true) => "Sticky Notes",
+        (t, _) => t,
+    };
     let title = if code == "S5" { haze::i18n::tr("已鎖定") } else { title.to_string() };
     let (pw, ph) = ((w * s) as i32, (h * s) as i32);
     let n = g.open_count.get();
