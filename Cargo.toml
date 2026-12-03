@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.93"
 publish = false
+description = "Lock any window on Windows behind a frosted veil and a password or Windows Hello."
+license = "MIT"
+repository = "https://github.com/lx-kvn/Haze"
 build = "build.rs"
 
 [[bin]]
