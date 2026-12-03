@@ -1,0 +1,42 @@
+# 每次推上 main 或發 PR：在 GitHub 的 Windows 機器上跑 cargo test（也會順便編 examples）。
+# 只改文件、實驗、skill 的話不跑，省時間。說明見 docs/release.md「CI」。
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "experiments/**"
+      - ".claude/**"
+      - "LICENSE"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "experiments/**"
+      - ".claude/**"
+      - "LICENSE"
+  workflow_dispatch:
+
+# 同一個分支連推好幾次，只跑最新那次
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 跟本機一樣用 1.93（CLAUDE.md：rust-version = "1.93"）
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.93"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: cargo test
+        run: cargo test --locked

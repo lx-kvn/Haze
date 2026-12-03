@@ -1,4 +1,4 @@
-; Haze 安裝檔（Inno Setup 6）。不要直接編這份，用 tools/build-release.ps1，它會帶入版本號和 exe 位置。
+﻿; Haze 安裝檔（Inno Setup 6）。不要直接編這份，用 tools/build-release.ps1，它會帶入版本號和 exe 位置。
 ;   ISCC /DAppVersion=0.1.0 /DSourceExe=...\Haze.exe /DOutputDir=...\dist installer\haze.iss
 ;
 ; 重要（見 docs/release.md）：

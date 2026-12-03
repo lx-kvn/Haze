@@ -1,0 +1,81 @@
+# 推 v* 版本標籤：在 GitHub 的機器上打包（跟本機同一支 tools/build-release.ps1），
+# 附上建置來源證明（下載的人可以用 gh attestation verify 確認 exe 是從這個倉庫的程式碼編出來的），
+# 再建一個「草稿」Release 放安裝檔、zip、SHA256SUMS。真機測過、寫好說明，再手動發布（見 .claude/skills/release）。
+#
+# 也可以在 Actions 頁籤手動執行：只打包、檔案放在這次執行的附件，不建 Release、不附證明。用來試這條流程。
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write      # 建草稿 Release、上傳檔案
+  id-token: write      # 建置來源證明
+  attestations: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.93"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: 版本號
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
+            throw "標籤 $env:GITHUB_REF_NAME 跟 Cargo.toml 的版本 $v 對不起來"
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "Haze $v"
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          if (-not (Test-Path $iscc)) { throw "裝不起 Inno Setup" }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: 打包
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/build-release.ps1
+
+      - name: 建置來源證明
+        if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/${{ steps.ver.outputs.version }}/Haze-*
+
+      - name: 附件
+        uses: actions/upload-artifact@v4
+        with:
+          name: Haze-${{ steps.ver.outputs.version }}
+          path: dist/${{ steps.ver.outputs.version }}/*
+
+      - name: 草稿 Release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $v = '${{ steps.ver.outputs.version }}'
+          $files = Get-ChildItem "dist/$v" -File | ForEach-Object FullName
+          $existing = gh release view $tag --json isDraft 2>$null | ConvertFrom-Json
+          if ($existing -and -not $existing.isDraft) { throw "$tag 已經發布過了，不覆蓋已發布的檔案" }
+          if ($existing) {
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --draft --verify-tag --title "Haze $v" --notes "草稿：CI 打包好的檔案。真機測過、寫好說明再發布。"
+          }
+          if ($LASTEXITCODE) { throw "gh release 失敗" }
