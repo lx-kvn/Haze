@@ -50,11 +50,12 @@ pwsh -NoProfile -File tools/build-release.ps1
   ```
   Start-Process dist\<版本>\Haze-<版本>-setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/LOG=<暫存區>\setup.log' -Wait -PassThru
   ```
-  結束代碼要是 1、log 裡有「Setup has detected that Haze is currently running」、`%LOCALAPPDATA%\Programs\Haze` 沒被建立、使用者的 Haze 還在跑。
+  **不顯示畫面時 Haze 的驗證視窗還是會跳出來**（安裝程式會請 Haze 結束），請使用者按取消。
+  結束代碼要是 7、log 裡有「使用者在 Haze 的驗證視窗按了取消」（或舊版 Haze：「收不到結束請求」）、已安裝的檔案沒被動、使用者的 Haze 還在跑。
 - **真的安裝、升級、解除安裝要請使用者自己做**（會用到真的 `%APPDATA%\Haze`、會跳 SmartScreen）。請使用者確認：
   1. 安裝後開始選單有 Haze，能開起來。
   2. 鎖一個測試視窗（`tools/test-window.ps1`）再解開。
-  3. 從系統匣「結束 Haze」後解除安裝：會問要不要刪設定；開機自動啟動的登錄值（`reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Haze`）要被清掉。
+  3. Haze 開著時從設定解除安裝：驗證視窗要跳到最前面；先按取消，要跳「重試／取消」的說明；再重試並驗證，Haze 全部解鎖結束後解除安裝繼續。會問要不要刪設定；開機自動啟動的登錄值（`reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Haze`）要被清掉。
   4. 有上一版的話：裝著舊版、直接裝新版，設定要還在。
 
 ## 5. 發布
@@ -98,7 +99,7 @@ pwsh -NoProfile -File tools/build-release.ps1
 
 ## 坑
 
-- `installer/haze.iss` 的 `AppMutex` 要跟 `src/win/instance.rs` 的 `MUTEX_NAME` 一樣，改一邊就要改另一邊。
+- `installer/haze.iss` [Code] 裡的 mutex 和兩個事件名字（`Haze-SingleInstance-…`、`Haze-RequestExit-…`、`Haze-ExitCancelled-…`）要跟 `src/win/instance.rs` 一樣，改一邊就要改另一邊。
 - `installer/haze.iss` 的 `AppId` 永遠不能改，不然升級會變成裝兩份。
 - **絕對不要**讓安裝程式或你自己強制關掉 Haze（`CloseApplications=no` 不能拿掉）。
 - 倉庫還是私人的時候，README 的 Release、下載次數徽章會顯示錯誤，切成公開後就正常。
