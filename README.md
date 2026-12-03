@@ -73,6 +73,12 @@ Download from [**Releases**](https://github.com/lx-kvn/Haze/releases):
 > **Haze isn't code-signed yet**, so Windows will show *"Windows protected your PC"*. Click **More info → Run anyway**.
 > If you'd rather build it yourself, see [here](#if-you-want-to-build-it-yourself).
 
+Starting with 0.1.2, every release file is built by GitHub Actions straight from this repository. With the [GitHub CLI](https://cli.github.com/) you can check that yourself:
+
+```powershell
+gh attestation verify Haze-x.y.z-setup-x64.exe --repo lx-kvn/Haze
+```
+
 On first launch Haze asks you to set a master password and tells you it will start with Windows (you can turn that off right there, or later in Settings). After that it lives in the system tray.
 
 ### Uninstall

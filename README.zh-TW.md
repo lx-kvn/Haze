@@ -73,6 +73,12 @@ Haze 是「**防偷窺工具**」，可以幫你擋住閒雜人等偷看，但�
 > **Haze 目前暫時還沒有程式碼簽章**，所以 Windows 會跳出「Windows 已保護您的電腦」。按**其他資訊 → 仍要執行**就可以了。
 > 如果你想要自己編譯，程式碼在[這裡](#如果您想要自己編譯)。
 
+從 0.1.2 開始，每個發布的檔案都是 GitHub Actions 直接從這個倉庫的程式碼編出來的。裝了 [GitHub CLI](https://cli.github.com/) 的話，可以自己確認：
+
+```powershell
+gh attestation verify Haze-x.y.z-setup-x64.exe --repo lx-kvn/Haze
+```
+
 第一次開啟時會請你設定主密碼，並告訴你它會開機自動啟動（當下就能關掉，之後也能在設定裡改）。之後它就住在右下角的系統匣。
 
 ### 解除安裝

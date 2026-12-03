@@ -16,6 +16,8 @@
 
 全部由 `pwsh -File tools/build-release.ps1` 產生，放在 `dist/<版本>/`（不進 Git）。腳本會：讀 `Cargo.toml` 的版本 → `cargo test --release` → `cargo build --release` → 確認 exe 沒依賴 `VCRUNTIME140.dll` → 打包 zip → 編安裝檔 → 算雜湊值。
 
+**0.1.2 起，發布的檔案由 GitHub Actions 跑這支腳本產生**（推 `v*` 標籤觸發，見下面「CI」），附建置來源證明。0.1.0、0.1.1 是本機打包的，沒有來源證明。
+
 ## 重要的設定和理由
 
 - **C 執行環境包進 exe**（`.cargo/config.toml` 的 `crt-static`）：不然沒裝 VC++ 可轉散發套件的電腦開不起來。這個設定改了編譯參數，第一次會整個重編。
@@ -57,17 +59,22 @@
   `0.x` 的 0 本身就代表還在早期，搶先版的標籤只是重複講一次；而且 GitHub 的「最新版本」和 `/releases/latest` 連結只認正式版。
   搶先版只留給還沒測過、想先給人試的版本。v0.1.0 是搶先版（當時安裝流程還沒真機測），v0.1.1 起是正式版。
 
-## 要不要加 CI（自動化流程）
+## CI（自動化流程）
 
-評估（2026-12-03）：**倉庫公開之後再加**，私人期間先不加。**倉庫已在 2026-12-03 公開，可以加了**（還沒做）。
+2026-12-03 倉庫公開後加上（私人期間不加：私人倉庫每月免費 2000 分鐘、Windows 機器算 2 倍，這個專案 commit 很頻繁會用完；公開倉庫不用錢）。
 
-- 想加的有兩個：
-  1. **每次推上去自動跑 `cargo test`**：抓到「介面文字忘了加英文翻譯」這種錯。
-  2. **推 `v*` tag 時在 GitHub 的機器上打包並上傳 Release**，再加「建置來源證明」（`actions/attest-build-provenance`）：
-     下載的人可以用 `gh attestation verify` 確認 exe 真的是從這個倉庫的程式碼編出來的。沒有簽章的情況下，這是少數不用花錢就能提高信任的方法。
-- 私人期間先不加的原因：私人倉庫每月免費 2000 分鐘，Windows 機器算 2 倍；Haze 編一次大約 5～10 分鐘，
-  而這個專案 commit 很頻繁（幾天就上百個），每次推都跑會很快用完。公開倉庫的 CI 不用錢。
-- 現在先用 `tools/build-release.ps1` 在本機打包。
+| 流程 | 什麼時候跑 | 做什麼 |
+|---|---|---|
+| `.github/workflows/ci.yml` | 推上 `main`、發 PR（只改 `*.md`、`docs/`、`experiments/`、`.claude/`、`LICENSE` 不跑） | Windows、Rust 1.93、`cargo test --locked`（也會編 examples） |
+| `.github/workflows/release.yml` | 推 `v*` 標籤；也可以在 Actions 頁籤手動跑 | 跑 `tools/build-release.ps1` 打包 → 附建置來源證明 → 建**草稿** Release 放三個檔。手動跑時只打包、檔案放在那次執行的附件，不附證明、不建 Release |
+
+- **建置來源證明**（`actions/attest-build-provenance`）：下載的人用 `gh attestation verify <檔案> --repo lx-kvn/Haze` 確認檔案是 GitHub 從這個倉庫的程式碼編出來的。沒有簽章的情況下，這是不用錢就能提高信任的方法。README 有寫（從 0.1.2 起）。
+- **草稿**：讓使用者先拿 CI 打包的安裝檔真機測，測過再寫說明、發布（`gh release edit --draft=false --latest`）。已經發布的版本，CI 不會覆蓋它的檔案。
+- **標籤要跟 `Cargo.toml` 的版本一致**，不一致 CI 直接失敗，免得發出版本號錯的檔案。
+- Rust 固定 1.93，跟本機一樣（CLAUDE.md）。
+- 第一次跑（2026-12-03，沒有快取）：測試約 9 分鐘、打包約 13 分鐘。GitHub 的機器上沒有 Inno Setup 時用 `choco install innosetup` 裝。
+- `installer/haze.iss` 存成帶 BOM 的 UTF-8：裡面有中文（註解、log 訊息），GitHub 的機器是英文語系，不帶 BOM 可能被當成別的編碼讀。
+  （使用者上一個專案 mac-style-windows-installer 的 CI 就踩過英文語系讀中文的坑。）
 
 ## v0.1.1 實測（2026-12-03，使用者真機）
 
@@ -91,5 +98,5 @@
 - 安裝檔在 Windows 10 上裝裝看。
 - 升級時 Haze 開著、新版請舊版結束的情況：要等 0.1.1 → 下一版才測得到（0.1.0 收不到請求）。0.1.0 → 0.1.1 在 Haze 關著時直接蓋過去安裝是正常的。
 - 安裝檔的繁體中文介面。
-- CI：每次推上去跑 `cargo test`、打 tag 時在 GitHub 上打包並附建置來源證明（見上面「要不要加 CI」）。
+- CI 的標籤那條路還沒真的跑過：建置來源證明、建草稿 Release、`gh attestation verify`。手動跑（只打包）和測試都過了（2026-12-03）。第一次發 0.1.2 時確認。
 - 贊助連結（`.github/FUNDING.yml`、README）：等使用者開好帳號。
