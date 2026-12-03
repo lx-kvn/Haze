@@ -8,6 +8,7 @@
 
 [![Release](https://img.shields.io/github/v/release/lx-kvn/Haze?include_prereleases&label=release)](https://github.com/lx-kvn/Haze/releases)
 [![Downloads](https://img.shields.io/github/downloads/lx-kvn/Haze/total)](https://github.com/lx-kvn/Haze/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/lx-kvn/Haze/ci.yml?branch=main&label=tests)](https://github.com/lx-kvn/Haze/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)
 ![Built with Rust](https://img.shields.io/badge/built%20with-Rust-B7410E?logo=rust)
 ![UI: Slint](https://img.shields.io/badge/UI-Slint-2379F4)
