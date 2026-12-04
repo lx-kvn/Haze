@@ -34,6 +34,8 @@ jobs:
         with:
           prefix-key: v1-rust-1.93
           add-rust-environment-hash-key: false
+          # 關掉上面那個之後，Cargo.lock 的指紋也不會自動加；自己加回來，相依套件更新時才會存新的快取
+          key: ${{ hashFiles('Cargo.lock') }}
 
       - name: 版本號
         id: ver
