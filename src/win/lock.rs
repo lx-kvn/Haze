@@ -128,8 +128,8 @@ impl Locks {
             hidden,
             popups: Vec::new(),
         });
-        // 診斷（2026-12-01 實測有視窗解鎖後變小，還沒重現）：只記數字，不記標題
-        eprintln!("Haze：上鎖 {:?}：真視窗 {:?}", id, info.placement);
+        // 診斷（2026-12-01 實測有視窗解鎖後變小，還沒重現）：只記程式檔名和數字，不記標題
+        crate::log_detail!("上鎖 {:?}（{}）：真視窗 {:?}", id, crate::log::exe_name(&info.exe_path), info.placement);
         Ok(())
     }
 
@@ -158,7 +158,13 @@ impl Locks {
             return false;
         }
         let Some(entry) = self.registry.get_mut(id) else { return false };
-        eprintln!("Haze：解鎖 {:?}：清單裡 {:?}，替身最後 {:?}", id, entry.placement, placement);
+        crate::log_detail!(
+            "解鎖 {:?}（{}）：清單裡 {:?}，替身最後 {:?}",
+            id,
+            crate::log::exe_name(&entry.exe_path),
+            entry.placement,
+            placement
+        );
         entry.placement = placement;
         // 對話框由守衛的 unwatch 放回，這裡不帶（見 put_back）
         let job = PutBack::new(entry.target, entry.hidden, placement);
@@ -352,11 +358,13 @@ fn recover_with(
         LoadOutcome::Loaded(l) => (l, false),
         LoadOutcome::Damaged(l) => (l, true),
     };
-    put_all(&plan_recovery(&loaded, probe));
-    recover_audio(&loaded.mutes);
+    let plans = plan_recovery(&loaded, probe);
+    put_all(&plans);
+    let unmuted = recover_audio(&loaded.mutes);
+    crate::log_info!("當機還原：放回 {} 個視窗、取消 {} 個聲音工作階段的靜音", plans.len(), unmuted);
     if damaged {
         // 原檔已經改名成 .bad 留著，沒有東西要刪
-        eprintln!("Haze：鎖定清單有讀不懂的部分（丟掉 {} 筆），原檔留成 .bad", loaded.skipped);
+        crate::log_error!("鎖定清單有讀不懂的部分（丟掉 {} 筆），原檔留成 .bad", loaded.skipped);
     } else {
         lock_store::clear(path);
     }

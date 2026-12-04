@@ -307,6 +307,7 @@ export component SettingsWindow inherits Window {
     in-out property <bool> autostart;
     in-out property <int> language;       // 0 跟隨系統、1 繁體中文、2 English
     in-out property <int> appearance;     // 0 跟隨系統、1 淺色、2 深色
+    in-out property <bool> detailed-log;
 
     callback veil-picked(int);
     callback audio-picked(int);
@@ -326,6 +327,8 @@ export component SettingsWindow inherits Window {
     callback language-picked(int);
     callback appearance-picked(int);
     callback change-password();
+    callback detailed-log-toggled(bool);
+    callback open-log-folder();
 
     callback minimize-clicked();
     callback maximize-clicked();
@@ -629,6 +632,30 @@ export component SettingsWindow inherits Window {
                     }
                 }
             }
+
+            // 紀錄（ADR-0021）：錯誤一直記；詳細紀錄會記使用紀錄，預設關、旁邊講清楚會記什麼
+            Rectangle { height: 4px; }
+            FormSectionTitle { text: @tr("紀錄"); }
+            FormGroup {
+                FormRow {
+                    title: @tr("詳細紀錄");
+                    detail: @tr("除了錯誤，也記下每次上鎖、解鎖的時間和被鎖程式的名稱。不記視窗標題。");
+                    Toggle {
+                        checked <=> root.detailed-log;
+                        toggled(on) => { root.detailed-log-toggled(on); }
+                    }
+                }
+                FormSeparator { }
+                FormRow {
+                    title: @tr("紀錄檔");
+                    detail: @tr("回報問題時可以附上。");
+                    PushButton {
+                        text: @tr("打開資料夾");
+                        clicked => { root.open-log-folder(); }
+                    }
+                }
+            }
+            FormFootnote { text: @tr("錯誤一直會記下來。詳細紀錄只在追問題時打開，用完記得關掉。"); }
         }
     }
 

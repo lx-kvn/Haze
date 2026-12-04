@@ -392,7 +392,7 @@ fn apply_taskbar_look(inner: &Inner, h: Hwnd) {
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if let Err(e) = taskbar::set_own_group(h, &format!("Haze.StandIn.{}.{n}", std::process::id())) {
-        eprintln!("Haze：替身的工作列分組設定失敗：{e}");
+        crate::log_error!("替身的工作列分組設定失敗：{e}");
     }
     if let Some(icon) = inner.icon.as_ref() {
         // 來源是大圖（app 給 64 px）；工作列照舊給 32 px，大小圖示由 Windows 再挑

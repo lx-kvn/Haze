@@ -42,6 +42,11 @@ pub fn throttle_file() -> PathBuf {
     data_dir().join("throttle.json")
 }
 
+/// 紀錄檔的資料夾（`src/log.rs`）。不在這裡建立，寫第一行時才建。
+pub fn log_dir() -> PathBuf {
+    data_dir().join("logs")
+}
+
 /// 所有存檔都用「寫暫存檔再改名」，避免寫到一半當掉弄壞檔案。
 ///
 /// 暫存檔放在同一個資料夾（`<檔名>.tmp`），改名才會是同一個磁碟上的原子操作。

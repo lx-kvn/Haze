@@ -29,6 +29,8 @@ pub struct Settings {
     pub language: crate::i18n::LanguageSetting,
     /// 深淺色；預設跟著 Windows
     pub appearance: Appearance,
+    /// 「詳細紀錄」：連上鎖、解鎖和被鎖程式的檔名都記（ADR-0021）。預設關：不留使用紀錄
+    pub detailed_log: bool,
 }
 
 /// 深淺色的選擇
@@ -64,6 +66,7 @@ impl Default for Settings {
             onboarding_done: false,
             language: crate::i18n::LanguageSetting::System,
             appearance: Appearance::System,
+            detailed_log: false,
         }
     }
 }
@@ -156,6 +159,7 @@ mod tests {
             onboarding_done: true,
             language: crate::i18n::LanguageSetting::En,
             appearance: Appearance::Dark,
+            detailed_log: true,
         };
         s.save(&p).unwrap();
         assert_eq!(Settings::load(&p), s);

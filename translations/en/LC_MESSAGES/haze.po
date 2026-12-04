@@ -387,3 +387,24 @@ msgstr "Start Using Haze"
 
 msgid "繼續"
 msgstr "Continue"
+
+msgid "紀錄"
+msgstr "Logs"
+
+msgid "詳細紀錄"
+msgstr "Detailed logging"
+
+msgid "除了錯誤，也記下每次上鎖、解鎖的時間和被鎖程式的名稱。不記視窗標題。"
+msgstr "Besides errors, also records when each window is locked and unlocked, and the app's name. Window titles are never recorded."
+
+msgid "紀錄檔"
+msgstr "Log files"
+
+msgid "回報問題時可以附上。"
+msgstr "Attach these when reporting a problem."
+
+msgid "打開資料夾"
+msgstr "Open folder"
+
+msgid "錯誤一直會記下來。詳細紀錄只在追問題時打開，用完記得關掉。"
+msgstr "Errors are always recorded. Turn on detailed logging only while tracking down a problem, and turn it off afterwards."

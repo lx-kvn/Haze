@@ -66,10 +66,15 @@ pub fn run() {
         // 已經有一個 Haze 在跑。之後可以改成叫出那一個的設定頁。
         return;
     };
+    // 紀錄最先開（當機還原也要記）；詳細紀錄開不開看設定
+    let settings = Settings::load(&paths::settings_file());
+    crate::log::init(paths::log_dir(), settings.detailed_log);
     if recover_only {
+        crate::log_info!("Haze {} 只還原模式（安裝程式叫的）", env!("CARGO_PKG_VERSION"));
         lock::recover_after_crash(&paths::registry_file());
         return;
     }
+    crate::log_info!("Haze {} 啟動", env!("CARGO_PKG_VERSION"));
 
     // Haze 的畫面只有密碼要打。關掉這條執行緒的輸入法，跟 Windows 的密碼框一樣：
     // 不然 Slint 在密碼框也會開輸入法，注音組字、全半形切換都會在密碼框裡打轉（實測會卡住）。
@@ -80,7 +85,6 @@ pub fn run() {
 
     lock::recover_after_crash(&paths::registry_file());
 
-    let settings = Settings::load(&paths::settings_file());
     crate::i18n::init(settings.language);
     let credentials = CredentialStore::load(&paths::credential_file());
     let throttle = Throttle::load(&paths::throttle_file());
@@ -132,11 +136,12 @@ pub fn run() {
     slint::Timer::single_shot(Duration::ZERO, || with_app(|app| app.start()));
 
     if let Err(e) = slint::run_event_loop_until_quit() {
-        eprintln!("Haze：事件迴圈結束時出錯：{e}");
+        crate::log_error!("事件迴圈結束時出錯：{e}");
     }
 
     // 收尾：先丟掉 App（AudioGuard drop 時會恢復聲音、SystemHost drop 時拿掉小圖示）
     APP.with(|cell| cell.borrow_mut().take());
+    crate::log_info!("Haze 結束");
 }
 
 /// 獨立解鎖視窗和它的用途。
@@ -448,7 +453,7 @@ impl App {
     }
 
     fn stand_in_failed(&self, reason: &str) {
-        eprintln!("Haze：替身建立失敗：{reason}");
+        crate::log_error!("替身建立失敗：{reason}");
         toast::show("這個視窗鎖不起來", self.reduce_motion);
     }
 
@@ -766,7 +771,7 @@ impl App {
                 self.gate.attach(CardId::Window, gate_purpose, Rc::new(window.card()));
                 self.unlock_window = Some(OpenUnlock { purpose, window });
             }
-            Err(e) => eprintln!("Haze：解鎖視窗建立失敗：{e}"),
+            Err(e) => crate::log_error!("解鎖視窗建立失敗：{e}"),
         }
     }
 
@@ -875,7 +880,7 @@ impl App {
     /// 設定頁切換開機自動啟動。寫登錄檔失敗就把開關撥回實際狀態（B5）。
     fn on_autostart(&mut self, on: bool) {
         if let Err(e) = autostart::set_enabled(on) {
-            eprintln!("Haze：設定開機自動啟動失敗：{e}");
+            crate::log_error!("設定開機自動啟動失敗：{e}");
             let actual = autostart::is_enabled();
             self.settings.autostart = actual;
             if let Some(w) = &self.settings_window {
@@ -892,10 +897,11 @@ impl App {
         let language_changed = new.language != self.settings.language;
         let appearance_changed = new.appearance != self.settings.appearance;
         self.settings = new;
+        crate::log::set_detailed(self.settings.detailed_log);
         // 登錄檔才是開機自動啟動的實際狀態：寫入失敗的值不能存進設定（B5）
         self.settings.autostart = autostart::is_enabled();
         if let Err(e) = self.settings.save(&paths::settings_file()) {
-            eprintln!("Haze：設定存檔失敗：{e}");
+            crate::log_error!("設定存檔失敗：{e}");
         }
         if hotkeys_changed {
             self.apply_hotkeys(false);
@@ -994,7 +1000,7 @@ impl App {
         if let Some(r) = result {
             self.settings.autostart = r.autostart;
             if let Err(e) = autostart::set_enabled(r.autostart) {
-                eprintln!("Haze：設定開機自動啟動失敗：{e}");
+                crate::log_error!("設定開機自動啟動失敗：{e}");
                 self.settings.autostart = autostart::is_enabled();
             }
         }
@@ -1013,7 +1019,7 @@ impl App {
             }
         }
         if let Err(e) = self.registry.save() {
-            eprintln!("Haze：鎖定清單存檔失敗：{e}");
+            crate::log_error!("鎖定清單存檔失敗：{e}");
         }
     }
 }

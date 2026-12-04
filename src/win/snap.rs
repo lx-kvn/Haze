@@ -236,7 +236,7 @@ fn dismiss_snap_assist(target: Hwnd) {
         let mut presses = 0;
         while presses < 3 && foreground_is_snap_assist() {
             if !send_escape() {
-                eprintln!("Haze：貼齊還原：Snap Assist 跳出來了（+{seen_at} ms），但 Esc 沒送出去");
+                crate::log_error!("貼齊還原：Snap Assist 跳出來了（+{seen_at} ms），但 Esc 沒送出去");
                 return;
             }
             presses += 1;
@@ -246,14 +246,14 @@ fn dismiss_snap_assist(target: Hwnd) {
         if !is_foreground(target) {
             let _ = bring_to_front(target);
         }
-        eprintln!(
-            "Haze：貼齊還原：Snap Assist +{seen_at} ms 出現，按了 {presses} 次 Esc，面板{}，焦點{}真視窗",
+        crate::log_detail!(
+            "貼齊還原：Snap Assist +{seen_at} ms 出現，按了 {presses} 次 Esc，面板{}，焦點{}真視窗",
             if gone { "收掉了" } else { "還在" },
             if is_foreground(target) { "回到" } else { "沒回到" },
         );
         return;
     }
-    eprintln!("Haze：貼齊還原：{} ms 內沒有 Snap Assist 跳出來", start.elapsed().as_millis());
+    crate::log_detail!("貼齊還原：{} ms 內沒有 Snap Assist 跳出來", start.elapsed().as_millis());
 }
 
 /// 全部解鎖時好幾個視窗同時想貼齊：按鍵送給「目前的前景」，所以一次只能一個在做。
@@ -268,13 +268,13 @@ pub fn restore(target: Hwnd, snap: Snap) {
             std::thread::sleep(Duration::from_millis(150));
         }
         if !bring_to_front(target) {
-            eprintln!("Haze：貼齊還原略過：視窗沒能取得前景（{:?}）", snap);
+            crate::log_detail!("貼齊還原略過：視窗沒能取得前景（{:?}）", snap);
             return;
         }
         let inputs = chord(arrow);
         let sent = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
         if sent as usize != inputs.len() {
-            eprintln!("Haze：貼齊還原：按鍵只送出 {sent}/{} 個（{:?}）", inputs.len(), snap);
+            crate::log_error!("貼齊還原：按鍵只送出 {sent}/{} 個（{:?}）", inputs.len(), snap);
             return;
         }
         // 每一組之後都要處理：四角要按兩組，第二組若落在剛跳出的面板上，就貼錯地方了

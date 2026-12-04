@@ -113,11 +113,11 @@ fn apply_to_slint(lang: Language) {
             // 建立元件就會登記翻譯；不 show 就不會出現視窗
             if crate::ui::ToastWindow::new().is_ok() {
                 if let Err(e) = slint::select_bundled_translation(lang.slint_code()) {
-                    eprintln!("Haze：切換畫面語言失敗：{e}");
+                    crate::log_error!("切換畫面語言失敗：{e}");
                 }
             }
         }
-        Err(e) => eprintln!("Haze：切換畫面語言失敗：{e}"),
+        Err(e) => crate::log_error!("切換畫面語言失敗：{e}"),
     }
 }
 

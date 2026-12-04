@@ -187,6 +187,7 @@ impl Inner {
         self.push_colors(true);
         self.push_hotkeys();
         ui.set_autostart(s.autostart);
+        ui.set_detailed_log(s.detailed_log);
         ui.set_appearance(match s.appearance {
             Appearance::System => 0,
             Appearance::Light => 1,
@@ -360,6 +361,14 @@ impl Inner {
             })
         });
         let w = weak.clone();
+        ui.on_detailed_log_toggled(move |on| {
+            with(&w, |me| {
+                me.settings.borrow_mut().detailed_log = on;
+                me.save();
+            })
+        });
+        ui.on_open_log_folder(open_log_folder);
+        let w = weak.clone();
         ui.on_change_password(move || with(&w, |me| (me.hooks.on_change_password)()));
 
         // 右上角按鈕：走系統那條路（WM_SYSCOMMAND），才有系統動畫；最大化狀態由 chrome 的事件回報
@@ -503,6 +512,15 @@ impl Inner {
                 }
             }
         }
+    }
+}
+
+/// 用檔案總管打開紀錄資料夾（還沒寫過紀錄就先建出來，免得打開失敗）。
+fn open_log_folder() {
+    let dir = crate::logic::paths::log_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    if let Err(e) = std::process::Command::new("explorer.exe").arg(&dir).spawn() {
+        crate::log_error!("打開紀錄資料夾失敗：{e}");
     }
 }
 
