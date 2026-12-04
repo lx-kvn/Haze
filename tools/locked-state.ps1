@@ -5,6 +5,8 @@
 #   pwsh -File tools/locked-state.ps1                      # 讀測試資料夾裡的鎖定清單
 #   pwsh -File tools/locked-state.ps1 -h 123456            # 只看指定的視窗
 #   pwsh -File tools/locked-state.ps1 -DataDir D:\某個資料夾  # 資料夾不是預設的時候
+#   pwsh -File tools/locked-state.ps1 -DataDir $env:APPDATA  # 讀真正裝好的 Haze（-DataDir 是 APPDATA 那層，底下要有 Haze\）
+# 鎖定紀錄第 2 版起清單叫 locks（舊版叫 entries，兩個都讀；2026-12-04 發現只讀 entries 會說清單是空的）。
 param([long]$h = 0, [string]$DataDir = "D:\Github\Haze_專案\haze-test-data")
 
 Add-Type @"
@@ -25,7 +27,10 @@ public struct RECT { public int L,T,R,B; } }
 $reg = Join-Path $DataDir "Haze\lock-registry.json"
 $targets = @()
 if ($h -ne 0) { $targets += $h }
-elseif (Test-Path $reg) { $targets += ((Get-Content $reg -Raw | ConvertFrom-Json).entries | ForEach-Object { $_.target }) }
+elseif (Test-Path $reg) {
+    $j = Get-Content $reg -Raw | ConvertFrom-Json
+    $targets += @($j.locks) + @($j.entries) | Where-Object { $_ } | ForEach-Object { $_.target }
+}
 if (-not $targets) { "（鎖定清單是空的，也沒指定視窗）"; return }
 
 foreach ($t in $targets) {
