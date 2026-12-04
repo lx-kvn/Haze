@@ -169,6 +169,7 @@ impl StandIn {
                 }
             });
             ui.on_is_printable(|t| is_printable(&t));
+            ui.on_modifiers_held(modifiers_held);
 
             let weak = ui.as_weak();
             ui.on_minimize_clicked(move || {
@@ -520,6 +521,12 @@ fn grow_to_fit(p: Placement, need: (i32, i32), work: windows::Win32::Foundation:
 /// 撐大前的大小，加上撐大後被使用者拖動的位移
 fn unshrunk(before: Placement, after: Placement, now: Placement) -> Placement {
     Placement { x: before.x + (now.x - after.x), y: before.y + (now.y - after.y), ..before }
+}
+
+/// Ctrl、Alt、Win 現在實際上有沒有按著（問 Windows 的即時按鍵狀態，不看 Slint 記的，原因見 standin.slint 的 `modifiers-held`）。
+fn modifiers_held() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN};
+    [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN].iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0)
 }
 
 fn is_printable(t: &str) -> bool {

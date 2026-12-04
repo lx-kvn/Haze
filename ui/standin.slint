@@ -62,6 +62,10 @@ export component StandInWindow inherits Window {
         }
     }
     callback is-printable(string) -> bool;
+    // Ctrl、Alt、Win 現在真的按著嗎（Rust 直接問 Windows）。不用 e.modifiers：Slint 自己記的修飾鍵狀態
+    // 只看得到送進這個視窗的按鍵，快捷鍵上鎖時 Win、Alt 的「放開」常送不到替身，它就一直以為還按著，
+    // 之後打什麼字都被當成組合鍵丟掉（2026-12-04 使用者回報、加記錄確認：alt=true win=true 卡住）。
+    callback modifiers-held() -> bool;
 
     public function show-card(purpose: int) {
         if (root.unlocked) {
@@ -122,7 +126,7 @@ export component StandInWindow inherits Window {
                 }
                 return reject;
             }
-            if (!root.card-shown && !e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta) {
+            if (!root.card-shown && !root.modifiers-held()) {
                 if (e.text == Key.Return || e.text == " ") {
                     root.show-card(0);
                     return accept;
