@@ -406,5 +406,5 @@ msgstr "Attach these when reporting a problem."
 msgid "打開資料夾"
 msgstr "Open folder"
 
-msgid "錯誤一直會記下來。詳細紀錄只在追問題時打開，用完記得關掉。"
-msgstr "Errors are always recorded. Turn on detailed logging only while tracking down a problem, and turn it off afterwards."
+msgid "詳細紀錄關閉時，發生錯誤依然會記下來。建議只在排查問題時開啟詳細紀錄。"
+msgstr "Even with detailed logging off, errors are still recorded. Turn on detailed logging only while troubleshooting."
