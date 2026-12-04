@@ -76,6 +76,13 @@
 - **標籤要跟 `Cargo.toml` 的版本一致**，不一致 CI 直接失敗，免得發出版本號錯的檔案。
 - Rust 固定 1.93，跟本機一樣（CLAUDE.md）。
 - 第一次跑（2026-12-03，沒有快取）：測試約 9 分鐘、打包約 13 分鐘。GitHub 的機器上沒有 Inno Setup 時用 `choco install innosetup` 裝。
+- **為什麼每次都要 8～10 分鐘**（2026-12-04 查）：快取沒用到，每次都從零編。
+  - 快取有存（每次約 500 MB），但 `Swatinem/rust-cache` 的快取名稱裡有「機器上所有 Rust 版本」的指紋。
+    GitHub 的 Windows 機器內建一份最新版 Rust（當時 1.100.1），GitHub 一更新機器映像，那份 Rust 就變，指紋跟著變：
+    12-03 是 `c1fed631`、12-04 變成 `613c52d1`，舊快取就對不上（log：`No cache found`）。我們實際用的 1.93.1 兩次都一樣。
+  - 還沒修。可行做法：關掉這個指紋（`add-rust-environment-hash-key: false`），自己在 `prefix-key` 寫上 Rust 版本；
+    另外 CI 跑測試時關掉除錯資訊（`CARGO_PROFILE_DEV_DEBUG=0`），快取變小、連結變快。
+  - 不能在倉庫放 `rust-toolchain.toml` 來固定版本：本機也會照它走，可能自動下載別的 1.93.x，CLAUDE.md 規定不能動使用者的 Rust。
 - `installer/haze.iss` 存成帶 BOM 的 UTF-8：裡面有中文（註解、log 訊息），GitHub 的機器是英文語系，不帶 BOM 可能被當成別的編碼讀。
   （使用者上一個專案 mac-style-windows-installer 的 CI 就踩過英文語系讀中文的坑。）
 
