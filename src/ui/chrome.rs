@@ -652,6 +652,9 @@ unsafe extern "system" fn subclass_proc(
 ) -> LRESULT {
     if msg == WM_NCDESTROY {
         STATES.with(|s| s.borrow_mut().remove(&(hwnd.0 as isize)));
+        // 對照表也要清：以前只加不刪，每鎖一次多一筆；slint::Window 的位址之後會被新視窗重用，
+        // 留著舊的會讓 bind_now 以為掛勾猜錯（實驗 10，2026-12-04）
+        BOUND.with(|b| b.borrow_mut().retain(|_, h| *h != hwnd.0 as isize));
         unsafe {
             let _ = RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);
             return DefSubclassProc(hwnd, msg, wparam, lparam);

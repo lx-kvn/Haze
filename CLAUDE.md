@@ -89,7 +89,8 @@ Haze 是一個 Windows 桌面工具：按快捷鍵就把目前焦點中的視窗
 
 - `D:\Github\Haze_專案\Haze`：專案本體，有 Git 追蹤。
 - `D:\Github\Haze_專案`（上一層）：放雜物和暫存素材，不進 Git，不要把專案檔案放到那裡。編譯產物（`cargo-target-app`、`cargo-target-exp`）和實測資料（`haze-test-data`）也在這裡。
-- `tools/`：實測用的小工具（測試視窗、監看被鎖視窗的狀態、用測試資料夾開 Haze）。
+- `tools/`：實測用的小工具（測試視窗、監看被鎖視窗的狀態、用測試資料夾開 Haze、`watch-process.ps1` 記某個程式的記憶體和資源用量）。
+- 追「開久了會不會越用越多」：`examples/stress_cycle.rs` 反覆上鎖解鎖測試視窗，配 `tools/watch-process.ps1` 量（實驗 10）。
 
 ## Commit 規則
 

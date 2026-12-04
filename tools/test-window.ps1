@@ -58,6 +58,10 @@ $f.Add_FormClosing({
     if ($r -ne "Yes") { $_.Cancel = $true }
 })
 
+# 照用法用 -WindowStyle Minimized 開時，「縮小」會套到第一個顯示的視窗，也就是這個測試視窗本身，
+# 不是背後的主控台（2026-12-04 實驗 10 踩到）。顯示後強制回到一般大小。
+$f.Add_Shown({ $f.WindowState = "Normal" })
+
 # -Sound：一直重複播系統音效，測上鎖靜音、解鎖恢復聲音（ADR-0005）
 if ($Sound) { (New-Object System.Media.SoundPlayer "$env:WINDIR\Media\Alarm01.wav").PlayLooping() }
 
