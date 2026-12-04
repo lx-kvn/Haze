@@ -58,9 +58,14 @@ VersionInfoProductVersion={#AppVersion}
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
+[Messages]
+; 內建的是「Setup cannot continue. Please click Cancel to exit.」，接在 HazeStillRunningSetup 後面會跟「按上一步、下一步重試」矛盾。
+; 這句也用在「上次安裝沒做完、要先重開機」，所以寫成兩種情況都說得通的（2026-12-04）。
+en.CannotContinue=To leave Setup, click Cancel.
+
 [CustomMessages]
 en.HazeStillRunningUninstall=Haze is still running, so it hasn't been uninstalled.%n%nHaze has to quit first, so that any locked windows come back. Click Retry and verify in Haze's window, or quit Haze from its tray icon (Quit Haze) and then click Retry.
-en.HazeStillRunningSetup=Haze is still running, so Setup can't continue.%n%nHaze has to quit first, so that any locked windows come back. Quit Haze from its tray icon (Quit Haze), then click Back and Next to try again.
+en.HazeStillRunningSetup=Haze is still running, so Setup can't continue yet.%n%nHaze has to quit first, so that any locked windows come back. To try again, click Back, then Next, and verify in Haze's window. You can also quit Haze from its tray icon (Quit Haze) first.
 en.DeleteDataPrompt=Also delete Haze's settings and master password?%n%n(%1)%n%nChoose No to keep them for a future reinstall.
 
 [Files]

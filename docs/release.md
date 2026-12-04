@@ -31,6 +31,7 @@
   - 解除安裝在「確定要移除嗎」之後（`usAppMutexCheck`），安裝／升級在按下「安裝」之後（`PrepareToInstall`），
     設起具名事件 `Haze-RequestExit-…` → Haze 走跟系統匣「結束 Haze」一樣的流程：跳驗證 → 全部解鎖 → 結束。安裝程式等它結束再繼續。
   - 使用者在驗證視窗按取消 → Haze 設起 `Haze-ExitCancelled-…` → 安裝程式不再等，跳說明：解除安裝可以「重試／取消」，安裝停在「準備安裝」頁（按上一步、下一步重試）。
+  - 安裝停下來時的說明（`HazeStillRunningSetup`，2026-12-04 改）：先講「按上一步、下一步，在 Haze 的視窗驗證」，再補「也可以先從系統匣結束」（舊版 0.1.0 收不到請求，只能這樣）。Inno 內建接在後面的 `CannotContinue`「Setup cannot continue. Please click Cancel to exit.」跟重試矛盾，在 `[Messages]` 改成「To leave Setup, click Cancel.」，這句也用在「上次安裝沒做完要重開機」，兩種情況都說得通。使用者看過畫面確認。
   - 送出請求前先 `AllowSetForegroundWindow`，Haze 的驗證視窗才跳得到最前面。
   - 舊版 Haze（0.1.0）沒有這兩個事件，收不到請求 → 直接跳說明，請使用者從系統匣結束。
   - 不用 Inno Setup 內建的 `AppMutex`：它只會說「程式在執行」，不說為什麼、怎麼結束。
@@ -135,7 +136,6 @@
   - 在驗證視窗按取消：安裝程式停在「準備安裝」頁顯示說明，A 還鎖著、Haze 沒結束；按上一步、下一步重試會再跳驗證視窗（連試三次都對）。
   - 等待時按安裝程式的「取消」和右上角 X：都沒反應（照設計）。
   - 解除安裝（新腳本）：驗證後 A 回來、Haze 結束、檔案刪掉；資料夾問題按 No，`%APPDATA%\Haze` 的主密碼、設定都留著，重裝後直接沿用。
-- 安裝停下來時的說明文字（`HazeStillRunningSetup`）叫使用者「從系統匣結束 Haze 再按上一步、下一步」，其實直接按上一步、下一步就會再跳驗證視窗，不用去系統匣；Inno 又自己在下面加一句「Setup cannot continue. Please click Cancel to exit.」，兩句有點矛盾。還沒改。
 - 「Haze 開著時再裝一次」要不要寫進 `docs/manual-test-checklist.md`：每次發版都跑一輪。
 - 安裝檔的繁體中文介面。
 - CI 的標籤那條路還沒真的跑過：建置來源證明、建草稿 Release、`gh attestation verify`。手動跑（只打包）和測試都過了（2026-12-03）。第一次發 0.1.2 時確認。
