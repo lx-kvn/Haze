@@ -122,11 +122,14 @@ impl Throttle {
 }
 // 第 5 次錯 → 30 秒；之後 1、2、4、8 分，最多 15 分鐘
 
-// credential.rs —— ADR-0003、0011
-pub struct CredentialStore { ... }   // 存主密碼的 argon2 雜湊，不存原文（2026-12-01 拿掉救援碼，ADR-0011）
+// credential.rs —— ADR-0003、0011、0022
+pub struct CredentialStore { ... }   // 存主密碼的 argon2 雜湊和位數，不存原文（2026-12-01 拿掉救援碼，ADR-0011）
+pub fn is_valid_password(password: &str) -> bool;   // 4～12 位數字（全形數字當半形）
 impl CredentialStore {
     pub fn load(path) -> Self; pub fn is_configured(&self) -> bool;
-    pub fn set_password(&mut self, path, password: &str) -> io::Result<()>;   // 全形英數一律當半形
+    pub fn is_legacy(&self) -> bool;          // 0.1.x 的舊格式主密碼（沒存位數）：要先改成數字才能上鎖
+    pub fn digits(&self) -> Option<usize>;    // 解鎖卡片打到幾位就自動驗證（Card::set_pin_length）
+    pub fn set_password(&mut self, path, password: &str) -> io::Result<()>;   // 只收 is_valid_password 的；全形英數一律當半形
     pub fn verify_password(&self, password: &str) -> bool;
 }
 

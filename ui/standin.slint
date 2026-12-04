@@ -33,6 +33,8 @@ export component StandInWindow inherits Window {
 
     // ── 卡片 ──
     in property <bool> hello-available;
+    // 主密碼幾位數，打滿就驗證；0 = 舊格式主密碼按 Enter（ADR-0022）
+    in property <int> pin-length;
     in-out property <bool> forgot-mode;
     in property <bool> busy;
     in property <bool> unlocked;
@@ -221,6 +223,7 @@ export component StandInWindow inherits Window {
             heading: root.app-title;
             message: root.card-purpose == 1 ? @tr("解鎖後會關閉這個視窗") : @tr("輸入主密碼解鎖");
             hello-available: root.hello-available;
+            pin-length: root.pin-length;
             forgot-mode <=> root.forgot-mode;
             cancel-available: root.card-purpose == 1;
             busy: root.busy;

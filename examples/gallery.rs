@@ -11,7 +11,7 @@
 //!   所以看到的就是正式畫面；只是資料是假的（假的霧化底圖、假的程式圖示），也不會真的鎖任何視窗。
 //!
 //! 每個畫面有一個代號（例如 S3、U1、T2），回報問題時講代號就好。
-//! 替身的密碼是 `haze`；打錯 1～4 次晃動，第 5 次開始倒數（示範 10 秒）。Windows Hello 是假的，轉一下就算通過。
+//! 替身和解鎖視窗的密碼是 `1234`（4 位數字，打滿就自動驗證，ADR-0022；U4 是舊格式主密碼，打 `haze` 按 Enter）；打錯 1～4 次晃動，第 5 次開始倒數（示範 10 秒）。Windows Hello 是假的，轉一下就算通過。
 
 use haze::model::{ColorScheme, Placement, RgbaImage, ShowState, VeilColors, VeilStyle};
 use haze::ui::onboarding::{self, Onboarding, OnboardingMode};
@@ -51,7 +51,7 @@ slint::slint! {
         ScrollView {
             VerticalBox {
                 Text {
-                    text: "按一下就叫出那個畫面。回報要改的地方時講代號（例如 S3）就好。替身密碼 haze，Hello 是假的。";
+                    text: "按一下就叫出那個畫面。回報要改的地方時講代號（例如 S3）就好。替身密碼 1234（打滿自動驗證），U4 舊格式密碼 haze 按 Enter，Hello 是假的。";
                     wrap: word-wrap;
                 }
                 GroupBox {
@@ -89,6 +89,7 @@ slint::slint! {
                         Button { text: "U1 全部解鎖"; clicked => { root.act("U1"); } }
                         Button { text: "U2 結束 Haze"; clicked => { root.act("U2"); } }
                         Button { text: "U3 重設主密碼"; clicked => { root.act("U3"); } }
+                        Button { text: "U4 更新主密碼（舊格式）"; clicked => { root.act("U4"); } }
                     }
                 }
                 GroupBox {
@@ -262,6 +263,7 @@ fn open_standin(code: &str) {
     );
     match result {
         Ok(si) => {
+            si.card().set_pin_length(Some(4));
             g.standins.borrow_mut().push((code.to_string(), si));
             status(&format!("{code} 開好了"));
         }
@@ -296,7 +298,7 @@ fn on_standin_action(code: &str, a: StandInAction) {
             let Some(card) = card_of(&code) else { return };
             card.set_busy(true);
             slint::Timer::single_shot(Duration::from_millis(500), move || {
-                if p == "haze" {
+                if p == "1234" {
                     gal().failures.set(0);
                     status(&format!("{code}：密碼正確，淡出"));
                     if let Some(s) = take_standin(&code) {
@@ -339,6 +341,8 @@ fn open_unlock(purpose: UnlockPurpose) {
     if let Some(w) = g.unlock.borrow_mut().take() {
         w.dismiss();
     }
+    // U4 示範 0.1.x 的舊格式主密碼：照舊按 Enter 送出（ADR-0022）
+    let legacy = purpose == UnlockPurpose::UpgradePassword;
     let w = UnlockWindow::open(
         UnlockParams {
             purpose,
@@ -347,7 +351,7 @@ fn open_unlock(purpose: UnlockPurpose) {
             hello_available: true,
             lock_count: Some(2),
         },
-        |a| {
+        move |a| {
             let g = gal();
             let card = g.unlock.borrow().as_ref().map(|w| w.card());
             match a {
@@ -360,7 +364,7 @@ fn open_unlock(purpose: UnlockPurpose) {
                     let Some(card) = card else { return };
                     card.set_busy(true);
                     slint::Timer::single_shot(Duration::from_millis(500), move || {
-                        if p == "haze" {
+                        if p == if legacy { "haze" } else { "1234" } {
                             if let Some(w) = gal().unlock.borrow_mut().take() {
                                 w.close();
                             }
@@ -383,7 +387,10 @@ fn open_unlock(purpose: UnlockPurpose) {
         },
     );
     match w {
-        Ok(w) => *g.unlock.borrow_mut() = Some(w),
+        Ok(w) => {
+            w.card().set_pin_length((!legacy).then_some(4));
+            *g.unlock.borrow_mut() = Some(w);
+        }
         Err(e) => status(&format!("解鎖視窗開不起來：{e}")),
     }
 }
@@ -891,6 +898,7 @@ fn act(what: &str) {
         "U1" => open_unlock(UnlockPurpose::UnlockAll),
         "U2" => open_unlock(UnlockPurpose::ExitHaze),
         "U3" => open_unlock(UnlockPurpose::ResetPassword),
+        "U4" => open_unlock(UnlockPurpose::UpgradePassword),
         "T1" | "T2" | "T3" => toast(what),
         "M1" => open_tray(0),
         "M2" => open_tray(2),
@@ -1000,6 +1008,11 @@ fn fake_icon(size: u32) -> RgbaImage {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // 跟正式程式一樣關掉輸入法（app.rs）。沒關的話，模擬按鍵和手打的數字都會被注音拿去組字，
+    // 不會真的進到密碼框（2026-12-05 拍主密碼畫面時踩到：字只是組字中的樣子，文字欄還是空的）
+    unsafe {
+        let _ = windows::Win32::UI::Input::Ime::ImmDisableIME(windows::Win32::System::Threading::GetCurrentThreadId());
+    }
     // 固定用 CPU 繪圖（ADR-0007）
     if std::env::var_os("SLINT_BACKEND").is_none() {
         slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select()?;

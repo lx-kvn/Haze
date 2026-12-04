@@ -6,6 +6,7 @@ import { WindowControls } from "chrome.slint";
 import {
     FormGroup, FormRow, Toggle, PushButton, TextField, CheckRow, KeycapRow, LockGlyph
 } from "form-controls.slint";
+import { PinRules } from "pin.slint";
 
 // 每一頁共用的版面：圖示、大標題、說明，下面放內容
 component Page inherits Rectangle {
@@ -144,14 +145,14 @@ export component OnboardingWindow inherits Window {
     callback finish();
     callback close-clicked();
 
-    // ── 即時檢查密碼 ──
-    property <bool> too-short: root.password != "" && root.password.character-count < 4;
+    // ── 即時檢查密碼：4～12 位數字（ADR-0022；非數字和第 13 位輸入框直接不收） ──
+    property <bool> too-short: root.password != "" && root.password.character-count < PinRules.min-digits;
     // 第二次還沒打完不急著說不一樣：打到一樣長（或更長）還不一致才提示
     property <bool> mismatch: root.confirm != ""
         && root.confirm != root.password
         && root.confirm.character-count >= root.password.character-count;
-    property <bool> password-ok: root.password.character-count >= 4 && root.confirm == root.password;
-    property <string> hint: root.too-short ? @tr("至少要 4 個字元。")
+    property <bool> password-ok: root.password.character-count >= PinRules.min-digits && root.confirm == root.password;
+    property <string> hint: root.too-short ? @tr("至少要 4 位數字。")
         : root.mismatch ? @tr("兩次輸入的密碼不一樣。")
         : root.password-error;
 
@@ -239,14 +240,15 @@ export component OnboardingWindow inherits Window {
                 active: root.page == 1;
                 icon: 4;
                 heading: root.reset-mode ? @tr("設定新的主密碼") : @tr("設定主密碼");
-                body: root.reset-mode ? @tr("之後所有被鎖的視窗都用新密碼解開，舊密碼不能再用。") : @tr("所有被鎖的視窗都用這組密碼解開，也可以改用 Windows Hello。");
+                body: root.reset-mode ? @tr("之後所有被鎖的視窗都用新密碼解開，舊密碼不能再用。\n主密碼是 4～12 位數字，解鎖時打滿就會自動解開。") : @tr("所有被鎖的視窗都用這組密碼解開，也可以改用 Windows Hello。\n主密碼是 4～12 位數字，解鎖時打滿就會自動解開。");
                 VerticalLayout {
                     padding-left: 40px;
                     padding-right: 40px;
                     spacing: 10px;
                     pw1 := TextField {
                         password: true;
-                        placeholder: @tr("主密碼");
+                        placeholder: @tr("4～12 位數字");
+                        digits-only: true;
                         text <=> root.password;
                         enabled: !root.busy;
                         error: root.too-short;
@@ -255,6 +257,7 @@ export component OnboardingWindow inherits Window {
                     pw2 := TextField {
                         password: true;
                         placeholder: @tr("再輸入一次");
+                        digits-only: true;
                         text <=> root.confirm;
                         enabled: !root.busy;
                         error: root.mismatch;

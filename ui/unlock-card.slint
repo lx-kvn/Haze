@@ -1,11 +1,14 @@
 import { Theme } from "theme.slint";
 import { LockShape } from "glyphs.slint";
+import { PinRules } from "pin.slint";
 
 // 解鎖卡片：替身視窗（standin.slint）和獨立解鎖視窗（unlock.slint）共用。
 //
 // 動態（apple-design）：
 // - 按鈕按下就有回饋、放開才觸發；曲線一律 cubic-bezier(0.22, 1, 0.36, 1)，近似不彈跳的臨界阻尼彈簧，可以中途打斷。
 // - 密碼錯：輸入框左右小幅擺動、快速收斂（約 0.5 秒）；減少動態效果時改成外框短暫變紅（ADR-0016）。
+// - 主密碼打滿位數就自動驗證（ADR-0022）：最後一個點先畫出來，停 150ms 再送出，讓人看得到「打滿了」。
+//   沒有送出鈕、Enter 不做事，也不先畫出總共幾格：不管打幾位按 Enter 都一樣，旁人看不出密碼幾位。
 // - CPU 繪圖沒有 transform-scale／rotate／drop-shadow，所以縮放用改寬高、陰影用幾層半透明圓角方塊疊出來。
 
 // 卡片陰影：Rust 算好的「模糊圓角方塊」九宮格圖（Theme.card-shadow），四角原樣貼、四邊拉長圖中間那一條、中間填純色。
@@ -218,6 +221,9 @@ export component UnlockCard inherits Rectangle {
     in-out property <string> error-text;
     // 忘記密碼：輸入框換成「先確認是你本人」的兩個選項
     in-out property <bool> forgot-mode;
+    // 主密碼幾位數：打到這麼多位就自動送出（ADR-0022）。
+    // 0 = 0.1.x 設的舊格式主密碼（可能含英文、不知道幾位）：照舊什麼字都能打、按 Enter 或送出鈕送出
+    in property <int> pin-length;
 
     callback submit-password(string);
     callback hello();
@@ -237,18 +243,22 @@ export component UnlockCard inherits Rectangle {
     }
 
     public function clear() {
-        field.text = "";
+        root.set-text("");
     }
 
-    // 替身在卡片收起時被按了字元鍵：打開卡片並把那個字放進輸入框
+    // 替身在卡片收起時被按了字元鍵：打開卡片並把那個字放進輸入框（數字主密碼時不是數字就不放）
     public function begin-typing(t: string) {
-        field.text = t;
+        if (root.pin-length > 0 && !PinRules.all-digits(PinRules.normalize(t))) {
+            root.set-text("");
+        } else {
+            root.set-text(root.pin-length > 0 ? PinRules.normalize(t) : t);
+        }
         field.focus();
         field.set-selection-offsets(1000000, 1000000);
     }
 
     public function shake-and-clear() {
-        field.text = "";
+        root.set-text("");
         if (Theme.reduce-motion) {
             root.flash-error = true;
         } else {
@@ -256,6 +266,48 @@ export component UnlockCard inherits Rectangle {
             root.shaking = true;
         }
         root.focus-field();
+    }
+
+    // ── 數字主密碼（ADR-0022） ──
+    // 上一次合格的內容：打了非數字、超過位數就退回這裡
+    property <string> good-text;
+    // 打滿了、等 150ms 再送出：這段時間輸入框不能改
+    property <bool> auto-pending;
+    Timer {
+        interval: 150ms;
+        running: root.auto-pending;
+        triggered => {
+            root.auto-pending = false;
+            root.submit();
+        }
+    }
+
+    // 從程式這邊換輸入框內容（清空、替身打的第一個字）：連同「上一次合格的內容」一起換，也取消等著送出的
+    function set-text(t: string) {
+        field.text = t;
+        root.good-text = t;
+        root.auto-pending = false;
+    }
+
+    function on-edited() {
+        root.error-text = "";
+        if (root.pin-length <= 0) {
+            return;
+        }
+        // 不用 let：Slint 1.18 產生的程式碼裡，字串區域變數用過一次就被拿走，再用會編譯失敗
+        if (!PinRules.all-digits(PinRules.normalize(field.text)) || field.text.character-count > root.pin-length) {
+            // 非數字、多打的不收：退回上一次的內容，游標放最後
+            field.text = root.good-text;
+            field.set-selection-offsets(1000000, 1000000);
+            return;
+        }
+        root.good-text = PinRules.normalize(field.text);
+        if (root.good-text != field.text) {
+            field.text = root.good-text;
+        }
+        if (root.good-text.character-count == root.pin-length) {
+            root.auto-pending = true;
+        }
     }
 
     out property <bool> input-enabled: root.interactive && root.wait-seconds <= 0 && !root.unlocked && !root.forgot-mode;
@@ -414,15 +466,18 @@ export component UnlockCard inherits Rectangle {
                     color: Theme.label;
                     input-type: InputType.password;
                     enabled: root.input-enabled;
-                    read-only: root.busy;
+                    read-only: root.busy || root.auto-pending;
                     selection-background-color: Theme.accent.with-alpha(0.35);
                     selection-foreground-color: Theme.label;
                     accessible-label: @tr("主密碼");
+                    // 數字主密碼不靠 Enter 送出（打滿就自動驗證，見上面）；舊格式主密碼照舊
                     accepted => {
-                        root.submit();
+                        if (root.pin-length <= 0) {
+                            root.submit();
+                        }
                     }
                     edited => {
-                        root.error-text = "";
+                        root.on-edited();
                     }
                 }
 
@@ -438,9 +493,9 @@ export component UnlockCard inherits Rectangle {
                     overflow: elide;
                 }
 
-                // 送出鈕：有字才出現；忙碌時換成轉圈
+                // 送出鈕：有字才出現；忙碌時換成轉圈。數字主密碼沒有送出鈕（打滿就驗），只留轉圈
                 submit-btn := Rectangle {
-                    property <bool> shown: (field.text != "" && root.input-enabled) || root.busy;
+                    property <bool> shown: (field.text != "" && root.input-enabled && root.pin-length <= 0) || root.busy;
                     property <bool> down: submit-ta.pressed && submit-ta.has-hover;
                     property <length> size: (self.shown ? 26px : 18px) * (self.down ? 0.9 : 1);
                     animate size { duration: self.down ? Theme.press : Theme.release; easing: cubic-bezier(0.22, 1, 0.36, 1); }
@@ -538,7 +593,7 @@ export component UnlockCard inherits Rectangle {
                 enabled: root.actions-enabled;
                 clicked => {
                     root.forgot-mode = !root.forgot-mode;
-                    field.text = "";
+                    root.set-text("");
                     root.error-text = "";
                     root.focus-field();
                 }

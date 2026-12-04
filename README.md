@@ -35,7 +35,7 @@ Stepping away from your desk with a chat, a mail client or a document still open
 - **Lock windows with a shortcut.** <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> locks the current window; <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>U</kbd> unlocks them all at once. Both can be changed in Settings.
 - **A stand-in takes the window's place.** The window you picked is hidden, and a stand-in that looks the same — but blurred, or a solid block of colour — sits exactly where it was. You can move it, resize it, minimise it, maximise it or snap it to a screen edge for split-screen; after unlocking, the real window keeps whatever position the stand-in had. Closing the stand-in, or quitting Haze, requires unlocking first.
 - **Blurred or solid cover.** Blurred shows a blurred version of what was in the window you picked; solid is simply a plain block of colour. Both follow your system's light/dark mode.
-- **Unlock with your master password or Windows Hello.** Fingerprint, face, PIN and security keys all work. If you forget your master password, you can reset it with Windows Hello or your Windows account password.
+- **Unlock with your master password or Windows Hello.** Your master password is 4–12 digits and unlocks as soon as you type the last one, no Enter needed. With Windows Hello, fingerprint, face, PIN and security keys all work. If you forget your master password, you can reset it with Windows Hello or your Windows account password.
 - **Invisible in system previews.** Locked windows never show up in Alt+Tab, Win+Tab or taskbar thumbnails. If an app tries to bring its window back by itself, Haze hides it again.
 - **Mute the window while it's locked** (optional), and restore its original volume state on unlock.
 - **Crash-proof.** If Haze is force-closed, the next launch puts your windows back instead of leaving them hidden.
@@ -80,7 +80,7 @@ Starting with 0.1.2, every release file is built by GitHub Actions straight from
 gh attestation verify Haze-x.y.z-setup-x64.exe --repo lx-kvn/Haze
 ```
 
-On first launch Haze asks you to set a master password and tells you it will start with Windows (you can turn that off right there, or later in Settings). After that it lives in the system tray.
+On first launch Haze asks you to set a master password and tells you it will start with Windows (you can turn that off right there, or later in Settings). After that it lives in the system tray. If you're upgrading from 0.1.x, Haze asks you to change your master password to 4–12 digits before you can lock anything.
 
 ### Uninstall
 

@@ -258,6 +258,9 @@ impl App {
         self.update_tray_tooltip();
         if !self.credentials.is_configured() || !self.settings.onboarding_done {
             self.open_onboarding();
+        } else if self.credentials.is_legacy() {
+            // 0.1.x 升級上來：主密碼要改成數字（ADR-0022）
+            self.open_unlock_window(UnlockPurpose::UpgradePassword);
         }
     }
 
@@ -394,6 +397,12 @@ impl App {
             self.open_onboarding();
             return;
         }
+        // 舊格式主密碼改成數字之前不上鎖，改成叫出更新主密碼（ADR-0022）
+        if self.credentials.is_legacy() {
+            toast::show(&tr("請先把主密碼改成數字，才能上鎖"), self.reduce_motion);
+            self.open_unlock_window(UnlockPurpose::UpgradePassword);
+            return;
+        }
         let info = match window_info::check_lockable(fg) {
             Ok(info) => info,
             Err(reason) => {
@@ -439,7 +448,10 @@ impl App {
         };
         let started = Instant::now();
         let stand_in = match StandIn::create_hidden(params, move |action| with_app(move |app| app.on_stand_in(id, action))) {
-            Ok(s) => s,
+            Ok(s) => {
+                s.card().set_pin_length(self.credentials.digits());
+                s
+            }
             // 真視窗還沒藏，跳提示就好
             Err(e) => return self.stand_in_failed(&e.to_string()),
         };
@@ -624,6 +636,14 @@ impl App {
                 self.focus_setup_window();
             }
             Effect::ResetSaved(purpose) => {
+                // 位數可能變了：開著的卡片都要換成新位數（ADR-0022）
+                let digits = self.credentials.digits();
+                for s in self.all_stand_ins() {
+                    s.card().set_pin_length(digits);
+                }
+                if let Some(u) = &self.unlock_window {
+                    u.window.card().set_pin_length(digits);
+                }
                 if let Some(p) = purpose {
                     self.run_purpose(p);
                 }
@@ -725,7 +745,7 @@ impl App {
 
     fn open_unlock_window(&mut self, purpose: UnlockPurpose) {
         // 一按全部解鎖／結束就取消準備中的，不能在使用者打密碼時才自己藏起來
-        if purpose != UnlockPurpose::ResetPassword {
+        if matches!(purpose, UnlockPurpose::UnlockAll | UnlockPurpose::ExitHaze) {
             self.cancel_preparing();
         }
         // 設定新密碼中：解鎖視窗讓位著，叫它回來又會蓋住設定視窗
@@ -759,15 +779,16 @@ impl App {
             scheme: self.scheme,
             reduce_motion: self.reduce_motion,
             hello_available: self.gate.hello_available(),
-            lock_count: (purpose != UnlockPurpose::ResetPassword).then_some(self.registry.len()),
+            lock_count: matches!(purpose, UnlockPurpose::UnlockAll | UnlockPurpose::ExitHaze).then_some(self.registry.len()),
         };
         match UnlockWindow::open(params, |action| with_app(move |app| app.on_unlock_window(action))) {
             Ok(window) => {
                 let gate_purpose = match purpose {
                     UnlockPurpose::UnlockAll => Purpose::UnlockAll,
                     UnlockPurpose::ExitHaze => Purpose::Exit,
-                    UnlockPurpose::ResetPassword => Purpose::ChangePassword,
+                    UnlockPurpose::ResetPassword | UnlockPurpose::UpgradePassword => Purpose::ChangePassword,
                 };
+                window.card().set_pin_length(self.credentials.digits());
                 self.gate.attach(CardId::Window, gate_purpose, Rc::new(window.card()));
                 self.unlock_window = Some(OpenUnlock { purpose, window });
             }

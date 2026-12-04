@@ -1,0 +1,20 @@
+// 主密碼只能是 4～12 位數字（ADR-0022）。輸入框用這裡的規則：打了非數字就退回上一次的內容，
+// 貼上一串也一樣，所以不用攔按鍵。規則跟 Rust 的 logic::credential::is_valid_password 一致。
+export global PinRules {
+    out property <int> min-digits: 4;
+    out property <int> max-digits: 12;
+
+    // 全形數字換成半形（Haze 關掉了輸入法，通常打不出全形；保險起見，跟 Rust 端的 normalize_width 一致）
+    public pure function normalize(s: string) -> string {
+        return s.replace-all("０", "0").replace-all("１", "1").replace-all("２", "2").replace-all("３", "3")
+            .replace-all("４", "4").replace-all("５", "5").replace-all("６", "6").replace-all("７", "7")
+            .replace-all("８", "8").replace-all("９", "9");
+    }
+
+    // 只有 0～9（空字串也算，代表還沒打）。Slint 沒有逐字元檢查，所以把數字全拿掉看還剩什麼
+    public pure function all-digits(s: string) -> bool {
+        return s.replace-all("0", "").replace-all("1", "").replace-all("2", "").replace-all("3", "")
+            .replace-all("4", "").replace-all("5", "").replace-all("6", "").replace-all("7", "")
+            .replace-all("8", "").replace-all("9", "") == "";
+    }
+}

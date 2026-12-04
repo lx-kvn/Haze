@@ -261,6 +261,15 @@ msgstr "After you verify, all windows will be unlocked and Haze will quit."
 msgid "變更主密碼"
 msgstr "Change Master Password"
 
+msgid "更新主密碼"
+msgstr "Update Master Password"
+
+msgid "Haze 的主密碼改成 4～12 位數字，打滿就會自動解鎖。先輸入目前的主密碼並按 Enter，或用 Windows Hello 確認。"
+msgstr "Haze master passwords are now 4–12 digits and unlock as soon as you type the last one. Enter your current password and press Enter, or use Windows Hello."
+
+msgid "請先把主密碼改成數字，才能上鎖"
+msgstr "Change your master password to digits before locking"
+
 msgid "先輸入目前的主密碼，或用 Windows Hello 確認。"
 msgstr "Enter your current master password, or confirm with Windows Hello."
 
@@ -325,8 +334,11 @@ msgstr "Close"
 msgid "歡迎使用 Haze"
 msgstr "Welcome to Haze"
 
-msgid "至少要 4 個字元。"
-msgstr "Use at least 4 characters."
+msgid "至少要 4 位數字。"
+msgstr "Use at least 4 digits."
+
+msgid "4～12 位數字"
+msgstr "4–12 digits"
 
 msgid "兩次輸入的密碼不一樣。"
 msgstr "The passwords don’t match."
@@ -343,11 +355,11 @@ msgstr "Set a New Master Password"
 msgid "設定主密碼"
 msgstr "Set a Master Password"
 
-msgid "之後所有被鎖的視窗都用新密碼解開，舊密碼不能再用。"
-msgstr "From now on, locked windows open with the new password. The old one stops working."
+msgid "之後所有被鎖的視窗都用新密碼解開，舊密碼不能再用。\n主密碼是 4～12 位數字，解鎖時打滿就會自動解開。"
+msgstr "From now on, locked windows open with the new password. The old one stops working.\nIt's 4–12 digits, and unlocks as soon as you type the last one."
 
-msgid "所有被鎖的視窗都用這組密碼解開，也可以改用 Windows Hello。"
-msgstr "This password unlocks every locked window. You can also use Windows Hello."
+msgid "所有被鎖的視窗都用這組密碼解開，也可以改用 Windows Hello。\n主密碼是 4～12 位數字，解鎖時打滿就會自動解開。"
+msgstr "This password unlocks every locked window. You can also use Windows Hello.\nIt's 4–12 digits, and unlocks as soon as you type the last one."
 
 msgid "再輸入一次"
 msgstr "Enter it again"

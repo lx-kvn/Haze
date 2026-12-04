@@ -6,6 +6,7 @@
 // - Slint 沒有彈簧動畫，用 cubic-bezier(0.22, 1, 0.36, 1) 近似臨界阻尼彈簧（不彈跳）。
 // - Slint 的屬性動畫從「目前畫面上的值」重新出發，中途換目標會直接轉向，不用等上一段跑完。
 // - CPU 繪圖不支援 transform-scale 和陰影，所以不做縮放，改用顏色、位置變化。
+import { PinRules } from "pin.slint";
 import { Theme } from "theme.slint";
 import { LockShape } from "glyphs.slint";
 
@@ -231,7 +232,16 @@ export component TextField inherits Rectangle {
     in property <bool> error;
     in property <bool> mono;
     in property <bool> enabled: true;
+    // 只收數字、最多 PinRules.max-digits 位（主密碼，ADR-0022）：打了別的就退回上一次的內容
+    in property <bool> digits-only;
     out property <bool> has-focus: input.has-focus;
+    property <string> good-text;
+    // 程式這邊換了內容（例如存好密碼後清空）也要跟著記，不然下次打錯會退回舊內容
+    changed text => {
+        if (PinRules.all-digits(root.text) && root.text.character-count <= PinRules.max-digits) {
+            root.good-text = root.text;
+        }
+    }
     callback edited(string);
     callback accepted();
 
@@ -268,7 +278,21 @@ export component TextField inherits Rectangle {
         selection-foreground-color: Theme.label;
         font-size: Theme.font-body;
         font-family: root.mono ? Theme.font-mono : Theme.font-family;
-        edited => { root.edited(self.text); }
+        edited => {
+            if (root.digits-only) {
+                // 不用 let：Slint 1.18 的字串區域變數用過一次就被拿走（見 unlock-card.slint）
+                if (!PinRules.all-digits(PinRules.normalize(self.text)) || self.text.character-count > PinRules.max-digits) {
+                    self.text = root.good-text;
+                    self.set-selection-offsets(1000000, 1000000);
+                    return;
+                }
+                root.good-text = PinRules.normalize(self.text);
+                if (root.good-text != self.text) {
+                    self.text = root.good-text;
+                }
+            }
+            root.edited(self.text);
+        }
         accepted => { root.accepted(); }
     }
 }

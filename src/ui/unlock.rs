@@ -77,6 +77,12 @@ impl Card {
         with_card!(self, ui => ui.set_hello_available(on));
     }
 
+    /// 主密碼幾位數：打滿就自動驗證（ADR-0022）。None = 舊格式主密碼，照舊按 Enter 送出
+    pub fn set_pin_length(&self, digits: Option<usize>) {
+        let n = digits.map(|d| d as i32).unwrap_or(0);
+        with_card!(self, ui => ui.set_pin_length(n));
+    }
+
     /// 卡片所在視窗的代碼（叫 Windows 驗證視窗時要掛在它底下）
     pub fn hwnd(&self) -> Option<Hwnd> {
         let mut out = None;
@@ -103,6 +109,8 @@ pub enum UnlockPurpose {
     UnlockAll,
     ExitHaze,
     ResetPassword,
+    /// 0.1.x 升級上來：舊格式主密碼要改成數字（ADR-0022）。驗證過後跟變更主密碼一樣
+    UpgradePassword,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,6 +152,10 @@ fn texts(purpose: UnlockPurpose, lock_count: Option<usize>) -> (String, String) 
         ),
         UnlockPurpose::ExitHaze => (tr("結束 Haze"), tr("驗證身分後，會解開所有視窗並結束 Haze。")),
         UnlockPurpose::ResetPassword => (tr("變更主密碼"), tr("先輸入目前的主密碼，或用 Windows Hello 確認。")),
+        UnlockPurpose::UpgradePassword => (
+            tr("更新主密碼"),
+            tr("Haze 的主密碼改成 4～12 位數字，打滿就會自動解鎖。先輸入目前的主密碼並按 Enter，或用 Windows Hello 確認。"),
+        ),
     }
 }
 
