@@ -275,6 +275,7 @@ impl StandIn {
 
     /// 變成不透明、拿到最上面和焦點。維持分層視窗（透明度 255），不拿掉樣式，免得又丟一次畫面。
     pub fn reveal(&self) {
+        chrome::allow_activation(self.ui.window());
         chrome::set_alpha(self.ui.window(), Some(255));
         let Some(h) = self.hwnd() else { return };
         // 取不到前景時（Windows 擋下）也要蓋在真視窗上面：先置頂再取消置頂

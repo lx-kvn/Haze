@@ -163,6 +163,11 @@ struct WinState {
     owned: Cell<bool>,
     /// 被我們設成完全透明了（`start_hidden`）。掛勾猜錯視窗時要靠它改回來
     ghost: Cell<bool>,
+    /// 還不准被啟用（`start_hidden` 的視窗，到 [`allow_activation`] 為止）。
+    /// winit 顯示視窗用 SW_SHOW，會順便啟用：透明的準備中替身一建立就變成使用中的視窗，
+    /// Windows 的 Alt+Tab 清單沒記到這次啟用，之後替身真的露出來時它早就是前景、`force_foreground` 什麼都不用做，
+    /// 結果替身在 Alt+Tab 一直排在很後面，要打開一次 Alt+Tab 再按 Esc 才更新（2026-12-04 使用者實測）。
+    hold_activation: Cell<bool>,
 }
 
 impl WinState {
@@ -184,6 +189,7 @@ impl WinState {
             in_size_move: Cell::new(false),
             owned: Cell::new(false),
             ghost: Cell::new(false),
+            hold_activation: Cell::new(matches!(kind, Kind::Chrome { opts, .. } if opts.start_hidden)),
         }
     }
 }
@@ -361,7 +367,8 @@ unsafe extern "system" fn cbt_proc(code: i32, wparam: WPARAM, lparam: LPARAM) ->
     } else if code == HCBT_ACTIVATE as i32 {
         // 小提示不能被啟用（winit 顯示視窗用的是 SW_SHOW，會順便啟用）
         let hwnd = HWND(wparam.0 as *mut c_void);
-        if state_of(hwnd).is_some_and(|s| matches!(s.kind.get(), Kind::Popup)) {
+        // 準備中的透明替身也還不能被啟用（見 `WinState::hold_activation`）
+        if state_of(hwnd).is_some_and(|s| matches!(s.kind.get(), Kind::Popup) || s.hold_activation.get()) {
             return LRESULT(1);
         }
     }
@@ -939,6 +946,13 @@ pub fn set_dark(window: &slint::Window, dark: bool) {
 
 /// 整個視窗的透明度（WS_EX_LAYERED），None = 拿掉分層。用在淡出。
 /// 第一次變成分層視窗時 Windows 會丟掉畫面，呼叫端要切換 FullRepaint 逼 Slint 整個重畫。
+/// `start_hidden` 的視窗露出來之前呼叫：之後才准被啟用（見 `WinState::hold_activation`）。
+pub fn allow_activation(window: &slint::Window) {
+    if let Some(st) = win_hwnd(window).and_then(state_of) {
+        st.hold_activation.set(false);
+    }
+}
+
 pub fn set_alpha(window: &slint::Window, alpha: Option<u8>) {
     if let Some(h) = win_hwnd(window) {
         set_alpha_hwnd(h, alpha);
