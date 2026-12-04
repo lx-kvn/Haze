@@ -80,8 +80,12 @@
   - 快取有存（每次約 500 MB），但 `Swatinem/rust-cache` 的快取名稱裡有「機器上所有 Rust 版本」的指紋。
     GitHub 的 Windows 機器內建一份最新版 Rust（當時 1.100.1），GitHub 一更新機器映像，那份 Rust 就變，指紋跟著變：
     12-03 是 `c1fed631`、12-04 變成 `613c52d1`，舊快取就對不上（log：`No cache found`）。我們實際用的 1.93.1 兩次都一樣。
-  - 還沒修。可行做法：關掉這個指紋（`add-rust-environment-hash-key: false`），自己在 `prefix-key` 寫上 Rust 版本；
-    另外 CI 跑測試時關掉除錯資訊（`CARGO_PROFILE_DEV_DEBUG=0`），快取變小、連結變快。
+  - **已修（2026-12-04）**：`add-rust-environment-hash-key: false`、`prefix-key: v1-rust-1.93`；測試關掉除錯資訊（`CARGO_PROFILE_DEV_DEBUG=0`），快取從 526 MB 降到 420 MB。
+  - 坑：關掉環境指紋後，rust-cache 也不會自動加 `Cargo.lock` 的指紋；GitHub 的快取存了不能覆寫，不加的話相依套件更新後還是一直用舊的。
+    所以自己加 `key: ${{ hashFiles('Cargo.lock') }}`。這個指紋放在名字中間，`Cargo.lock` 一變就完全對不上、從零編一次（約 11 分鐘）；平常沒變就完全對上。
+  - 實測：同一份程式碼重跑，整個流程約 1.5 分鐘（下載快取 32 秒、`cargo test` 40 秒），原本約 10 分鐘。
+    改了 Haze 自己的程式碼時要重編 Haze 和連結，估計 2～3 分鐘，還沒實測。
+  - Rust 版本要改時：`prefix-key` 裡的 `1.93` 跟 `toolchain` 一起改（兩個 workflow 都要）。
   - 不能在倉庫放 `rust-toolchain.toml` 來固定版本：本機也會照它走，可能自動下載別的 1.93.x，CLAUDE.md 規定不能動使用者的 Rust。
 - `installer/haze.iss` 存成帶 BOM 的 UTF-8：裡面有中文（註解、log 訊息），GitHub 的機器是英文語系，不帶 BOM 可能被當成別的編碼讀。
   （使用者上一個專案 mac-style-windows-installer 的 CI 就踩過英文語系讀中文的坑。）
