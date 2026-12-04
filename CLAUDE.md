@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # Haze — 給 Claude 的工作守則
 
 ## 專案是什麼
@@ -11,6 +15,33 @@ Haze 是一個 Windows 桌面工具：按快捷鍵就把目前焦點中的視窗
 - 設計決策：`docs/adr/`
 - 技術驗證：`experiments/`
 - 第一版範圍、接下來要做的實驗：`docs/roadmap.md`
+
+## 常用指令
+
+先設 `CARGO_TARGET_DIR=D:/Github/Haze_專案/cargo-target-app`（見下面「編譯與實測正式程式」）。
+
+| 要做什麼 | 指令 |
+|---|---|
+| 跑全部測試（跟 CI 一樣） | `cargo test --locked` |
+| 只跑一個模組／一個測試 | `cargo test logic::throttle`、`cargo test <測試名稱的一部分>` |
+| 編正式版 | `cargo build --release`（Haze 在跑時會失敗，要先結束） |
+| 用測試資料夾開 Haze | `pwsh -File tools/run-test-haze.ps1`（`-Fresh` 重跑第一次設定） |
+| 看各畫面各狀態 | `cargo run --profile preview --example gallery` |
+| 打包 zip＋安裝檔 | `pwsh -File tools/build-release.ps1`（產物在 `dist/<版本>/`，流程見 `docs/release.md`；發版用 `release` skill） |
+
+- CI（`.github/workflows/ci.yml`）只跑 `cargo test --locked`，會順便編 examples；沒有檢查排版或 clippy，既有程式也沒全部照 rustfmt 排，不要順手整檔重排。
+- 安裝檔腳本是 `installer/haze.iss`（Inno Setup 6）。ISCC 要從 PowerShell 叫，Git Bash 會把 `/Q`、`/D...` 參數改壞。
+
+## 架構大方向
+
+細節在 `docs/architecture.md`（各模組對外約定、執行緒模型、上鎖／解鎖流程），實際簽名以程式碼為準。
+
+- **分層**：`logic/` 純邏輯、不呼叫 Windows、全部要有單元測試；`win/` 跟 Windows 打交道；`ui/`＋`ui/*.slint` 是 Slint 視窗（`ui/app.slint` 只負責 import/export，`build.rs` 編譯它並打包翻譯、把圖示和版本資訊塞進 exe）；`gate.rs` 是驗證關卡（密碼、Hello、錯誤等待、忘記密碼）；`app.rs` 是狀態機，把全部接起來。
+- **執行緒**：Slint 物件只能在主執行緒碰。隱身守衛（`win::stealth`）、聲音（`win::audio`）、系統訊息（`win::system`：快捷鍵、系統匣、深淺色）各有自己的執行緒，用 `slint::invoke_from_event_loop` 回主執行緒。
+- **鎖的原理**：上鎖不是蓋一層在真視窗上，而是拍下真視窗畫面、開一個「替身」視窗（`ui/standin.rs`）放在原位，再把真視窗藏起來（先變全透明再隱藏，守衛盯著它和它跳出的對話框，被叫出來就藏回去）並靜音。解鎖時在背景把真視窗放回原位（`win/lock.rs`、`win/placement.rs` 守位置），完成後替身才淡出。
+- **當機還原**：每次上鎖／解鎖都馬上把鎖定清單存檔（`logic/lock_store.rs`）；啟動時 `lock::recover_after_crash` 把上次沒解開的視窗放回來，不重新上鎖（ADR-0012）。
+- **單一執行個體與安裝程式**：`win/instance.rs` 的互斥鎖和具名事件（請 Haze 結束、取消結束）名稱要跟 `installer/haze.iss` 一致；安裝程式等 Haze 結束時會邊等邊處理自己的視窗訊息，Haze 搶前景前會先確認前景視窗有回應（`window_info::force_foreground`），兩邊都改過才不會卡死（`docs/release.md`）。
+- **翻譯**：原文是繁體中文，其他語言在 `translations/<語言>/LC_MESSAGES/haze.po`，編譯時打包；Rust 端用 `src/i18n.rs` 查同一份。
 
 ## 怎麼跟使用者合作
 
