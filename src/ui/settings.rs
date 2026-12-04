@@ -185,8 +185,7 @@ impl Inner {
             TitleDisclosure::Locked => 2,
         });
         self.push_colors(true);
-        ui.set_lock_keys(keys_model(s.lock_hotkey));
-        ui.set_unlock_keys(keys_model(s.unlock_all_hotkey));
+        self.push_hotkeys();
         ui.set_autostart(s.autostart);
         ui.set_appearance(match s.appearance {
             Appearance::System => 0,
@@ -219,6 +218,40 @@ impl Inner {
             ui.set_err_frost_dark(false);
         }
         ui.set_colors_default(c == VeilColors::default());
+    }
+
+    /// 兩組快捷鍵的鍵帽，和「回復預設快捷鍵」按鈕能不能按。
+    fn push_hotkeys(&self) {
+        let (lock, unlock) = {
+            let s = self.settings.borrow();
+            (s.lock_hotkey, s.unlock_all_hotkey)
+        };
+        self.ui.set_lock_keys(keys_model(lock));
+        self.ui.set_unlock_keys(keys_model(unlock));
+        self.ui.set_hotkeys_default(lock == Hotkey::DEFAULT_LOCK && unlock == Hotkey::DEFAULT_UNLOCK_ALL);
+    }
+
+    /// 「回復預設快捷鍵」：兩組一起換回 Win+Alt+L／Win+Alt+U。
+    /// 預設那組被別的程式佔走的話兩組都不動，在那一列說原因（只換一組可能跟另一組撞在一起，例如兩組互換過）。
+    fn reset_hotkeys(&self) {
+        self.stop_recording();
+        let (lock, unlock) = (Hotkey::DEFAULT_LOCK, Hotkey::DEFAULT_UNLOCK_ALL);
+        // Haze 自己目前登記著的鍵 try_hotkey 會回 true（見 win/system.rs），所以兩組互換過也不會誤判
+        let lock_ok = (self.hooks.try_hotkey)(lock);
+        let unlock_ok = (self.hooks.try_hotkey)(unlock);
+        let taken = |ok: bool, hk: Hotkey| if ok { String::new() } else { problem_text(HotkeyProblem::Taken, hk, "") };
+        self.set_error(1, taken(lock_ok, lock));
+        self.set_error(2, taken(unlock_ok, unlock));
+        if !(lock_ok && unlock_ok) {
+            return;
+        }
+        {
+            let mut s = self.settings.borrow_mut();
+            s.lock_hotkey = lock;
+            s.unlock_all_hotkey = unlock;
+        }
+        self.push_hotkeys();
+        self.save();
     }
 
     fn save(&self) {
@@ -313,6 +346,8 @@ impl Inner {
                 | (if meta { MOD_WIN } else { 0 });
             with(&w, |me| me.on_rec_key(&text, down, held));
         });
+        let w = weak.clone();
+        ui.on_reset_hotkeys(move || with(&w, |me| me.reset_hotkeys()));
         let w = weak.clone();
         ui.on_rec_lost_focus(move || with(&w, |me| me.stop_recording()));
 
@@ -460,12 +495,7 @@ impl Inner {
                                     s.unlock_all_hotkey = hk;
                                 }
                             }
-                            let keys = keys_model(hk);
-                            if which == 1 {
-                                self.ui.set_lock_keys(keys);
-                            } else {
-                                self.ui.set_unlock_keys(keys);
-                            }
+                            self.push_hotkeys();
                             self.save();
                         }
                     }
@@ -537,6 +567,8 @@ fn vk_name(vk: u32) -> String {
         0x0D => "Enter",
         0x13 => "Pause",
         0x14 => "Caps Lock",
+        // 2026-12-04 使用者回報：Win+Esc 顯示成「按鍵 0x1B」，錄製那邊（recorder::vk_of）認得的鍵這裡都要有名字
+        0x1B => "Esc",
         0x20 => return crate::i18n::tr("空白鍵"),
         0x21 => "Page Up",
         0x22 => "Page Down",
@@ -549,6 +581,8 @@ fn vk_name(vk: u32) -> String {
         0x2C => "Print Screen",
         0x2D => "Insert",
         0x2E => "Delete",
+        0x5D => "Menu",
+        0x91 => "Scroll Lock",
         0x6A => "Num *",
         0x6B => "Num +",
         0x6D => "Num -",
@@ -845,6 +879,23 @@ mod tests {
         assert_eq!(hotkey_keys(h), ["Ctrl", "Shift", "F1"]);
         assert_eq!(vk_name(0x31), "1");
         assert_eq!(vk_name(0x63), "Num 3");
+        assert_eq!(hotkey_keys(Hotkey { modifiers: MOD_WIN, vk: 0x1B }), ["Win", "Esc"]);
+    }
+
+    /// 錄得到的鍵都要有看得懂的名字，不能掉到「按鍵 0x..」（2026-12-04 Win+Esc 顯示成 0x1B）
+    #[test]
+    fn every_recordable_key_has_a_name() {
+        use slint::platform::Key;
+        let keys = [
+            Key::Return, Key::Tab, Key::Backspace, Key::Delete, Key::Insert, Key::Home, Key::End, Key::PageUp,
+            Key::PageDown, Key::LeftArrow, Key::UpArrow, Key::RightArrow, Key::DownArrow, Key::Pause, Key::CapsLock,
+            Key::ScrollLock, Key::SysReq, Key::Space, Key::Escape, Key::Menu, Key::Backtab, Key::F1, Key::F24,
+        ];
+        for k in keys {
+            let c: char = k.into();
+            let vk = recorder::vk_of(&c.to_string()).expect("錄得到");
+            assert!(!vk_name(vk).contains("0x"), "{vk:#04X} 沒有名字");
+        }
     }
 
     #[test]

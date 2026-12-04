@@ -187,6 +187,9 @@ msgstr "Dark mode · Blur tint"
 msgid "回復預設顏色"
 msgstr "Restore default colors"
 
+msgid "回復預設快捷鍵"
+msgstr "Restore default shortcuts"
+
 msgid "遮罩會跟著 Windows 的淺色、深色模式換色。色碼格式是 #RRGGBB；模糊疊色多兩碼透明度，例如 #FFFFFF8C（00 全透明、FF 不透明）。"
 msgstr "Covers follow Windows light and dark mode. Colors use #RRGGBB; blur tints add two digits of opacity, like #FFFFFF8C (00 is clear, FF is opaque)."
 

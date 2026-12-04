@@ -301,6 +301,7 @@ export component SettingsWindow inherits Window {
     in property <[string]> live-keys;     // 錄製中已經按住的修飾鍵
     in property <string> lock-error;
     in property <string> unlock-error;
+    in property <bool> hotkeys-default: true;
 
     // ── 一般 ──
     in-out property <bool> autostart;
@@ -313,6 +314,7 @@ export component SettingsWindow inherits Window {
     callback color-edited(int, string);   // 0 淺色純色、1 淺色霧化、2 深色純色、3 深色霧化
     callback reset-colors();
     callback record-clicked(int);         // 1 上鎖、2 全部解鎖
+    callback reset-hotkeys();
     // 錄製中收到的按鍵：文字、按下／放開、ctrl、alt、shift、win（src/ui/settings.rs 的 recorder 翻成虛擬鍵碼）
     callback rec-key(string, bool, bool, bool, bool, bool);
     // 錄製中焦點跑掉了（點了別的地方）＝取消
@@ -568,6 +570,19 @@ export component SettingsWindow inherits Window {
                     live-keys: root.live-keys;
                     error: root.unlock-error;
                     clicked => { root.record-clicked(2); }
+                }
+                // 跟「回復預設顏色」同一個樣子、同一個位置（2026-12-04 使用者回報缺這顆）
+                FormSeparator { }
+                HorizontalLayout {
+                    padding: 8px;
+                    padding-right: 10px;
+                    alignment: end;
+                    PushButton {
+                        text: @tr("回復預設快捷鍵");
+                        kind: "plain";
+                        enabled: !root.hotkeys-default;
+                        clicked => { root.reset-hotkeys(); }
+                    }
                 }
             }
             FormFootnote { text: @tr("點一下再按新的組合鍵，按 Esc 取消。要搭配 Ctrl、Alt 或 Win 其中一個。"); }
