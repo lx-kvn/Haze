@@ -53,12 +53,23 @@ fn post(f: impl FnOnce(&mut App) + Send + 'static) {
     let _ = slint::invoke_from_event_loop(move || with_app(f));
 }
 
+/// 「只還原」模式：只把上次當機或被強制關掉時還藏著的視窗放回來，做完就結束，不開任何畫面。
+/// 給安裝／解除安裝程式用（`installer/haze.iss`）：使用者在 Haze 當掉之後沒再開它、直接解除安裝，
+/// 那些視窗就沒人放回來了（2026-12-04 使用者提出）。跟一般啟動時的當機還原是同一段，不重新上鎖（ADR-0012）。
+/// 已經有 Haze 在跑就什麼都不做：那個 Haze 啟動時已經還原過了。
+pub const RECOVER_ONLY_ARG: &str = "--recover-only";
+
 /// 進入點：單一執行個體 → 當機還原 → 啟動各服務 → 事件迴圈。
 pub fn run() {
+    let recover_only = std::env::args_os().skip(1).any(|a| a == RECOVER_ONLY_ARG);
     let Some(_instance) = instance::acquire() else {
         // 已經有一個 Haze 在跑。之後可以改成叫出那一個的設定頁。
         return;
     };
+    if recover_only {
+        lock::recover_after_crash(&paths::registry_file());
+        return;
+    }
 
     // Haze 的畫面只有密碼要打。關掉這條執行緒的輸入法，跟 Windows 的密碼框一樣：
     // 不然 Slint 在密碼框也會開輸入法，注音組字、全半形切換都會在密碼框裡打轉（實測會卡住）。

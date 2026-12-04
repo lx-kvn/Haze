@@ -232,15 +232,41 @@ begin
     end;
 end;
 
+{ 把 Haze 上次當機或被強制關掉時還藏著的視窗放回來（Haze.exe --recover-only，src/app.rs 的 RECOVER_ONLY_ARG）。
+  鎖定紀錄只有 Haze 啟動時才會讀；使用者當機後沒再開 Haze 就解除安裝，視窗會一直藏著（2026-12-04）。
+  要在確定 Haze 沒在跑之後呼叫；Haze 在跑的話這個模式什麼都不做。舊版 exe 不認得這個參數會整個開起來，
+  所以只能跑「這次裝的」那一版：安裝時在複製完檔案之後，解除安裝時在刪檔案之前（裝的就是跟這份解除安裝程式同一版）。 }
+procedure RecoverLockedWindows();
+var
+  Exe: String;
+  Code: Integer;
+begin
+  Exe := ExpandConstant('{app}\Haze.exe');
+  if not FileExists(Exe) then Exit;
+  if Exec(Exe, '--recover-only', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Log(Format('只還原模式結束，代碼 %d', [Code]))
+  else
+    Log(Format('只還原模式跑不起來：%s', [SysErrorMessage(Code)]));
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    RecoverLockedWindows();
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DataDir: String;
 begin
   { 「確定要移除嗎」之後、刪檔案之前 }
   if CurUninstallStep = usAppMutexCheck then
+  begin
     while not AskHazeToQuit() do
       if SuppressibleMsgBox(CustomMessage('HazeStillRunningUninstall'), mbError, MB_RETRYCANCEL, IDCANCEL) = IDCANCEL then
         Abort;
+    RecoverLockedWindows();
+  end;
   if CurUninstallStep = usPostUninstall then
   begin
     RemoveAutostart();
