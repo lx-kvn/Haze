@@ -103,6 +103,8 @@ pub fn run() {
         prep_timer: slint::Timer::default(),
         quitting: false,
         exit_requested: false,
+        exit_requester: None,
+        hand_back: None,
         unlock_window: None,
         settings_window: None,
         onboarding: None,
@@ -201,6 +203,10 @@ struct App {
     quitting: bool,
     /// 安裝／解除安裝程式請 Haze 結束、驗證視窗還開著（見 [`App::on_exit_requested`]）
     exit_requested: bool,
+    /// 安裝程式請 Haze 結束時，當下的前景視窗（通常是安裝程式）。結束前把焦點還給它（見 [`App::quit_when_unlocked`]）
+    exit_requester: Option<Hwnd>,
+    /// 驗證通過、要結束時：(還給誰, 解鎖放回的真視窗)。放回的視窗排到它後面，不擋住安裝程式
+    hand_back: Option<(Hwnd, Vec<Hwnd>)>,
     unlock_window: Option<OpenUnlock>,
     settings_window: Option<SettingsWindow>,
     onboarding: Option<onboarding::Onboarding>,
@@ -325,6 +331,7 @@ impl App {
             return;
         }
         self.exit_requested = true;
+        self.exit_requester = window_info::foreground_window().filter(|&h| !self.is_stand_in(h));
         self.open_unlock_window(UnlockPurpose::ExitHaze);
         // 沒開成驗證視窗（例如正在設定新主密碼）也沒有直接結束：當作取消，讓安裝程式跳說明
         let opened = self.unlock_window.as_ref().is_some_and(|u| u.purpose == UnlockPurpose::ExitHaze);
@@ -614,15 +621,24 @@ impl App {
         match purpose {
             Purpose::Unlock(id) | Purpose::UnlockAndClose(id) => {
                 self.gate.close_card(CardId::StandIn(id));
-                self.unlock(id, matches!(purpose, Purpose::UnlockAndClose(_)));
+                let close = matches!(purpose, Purpose::UnlockAndClose(_));
+                self.unlock(id, close, !close);
             }
             Purpose::UnlockAll => {
                 self.finish_unlock_window();
-                self.unlock_all();
+                self.unlock_all(true);
             }
             Purpose::Exit => {
                 self.finish_unlock_window();
-                self.unlock_all();
+                // 安裝程式請 Haze 結束時，使用者接下來要看的是安裝程式：視窗放回原位就好，不叫到前面擋住它（2026-12-04 實測回報）。
+                // 光不叫到前面不夠：驗證視窗關掉時 Windows 會把焦點交給排最上面的視窗，就是剛放回來的那個，所以結束前要把焦點還給安裝程式
+                if self.exit_requested
+                    && let Some(to) = self.exit_requester
+                {
+                    let targets = self.registry.iter().map(|e| e.target).collect();
+                    self.hand_back = Some((to, targets));
+                }
+                self.unlock_all(!self.exit_requested);
                 self.quit();
             }
             // 設好新密碼之後，解鎖視窗功成身退
@@ -635,13 +651,18 @@ impl App {
     /// 解開一個鎖：放回真視窗（用替身最後的位置大小）→ 恢復聲音 → 替身淡出。
     /// 等守衛、等聲音都在背景做（`win::lock`），不卡主執行緒；做完回到 [`App::finish_unlock`]。
     /// 替身在放回完成前一直留著，內容沒有露出的空檔。
-    fn unlock(&mut self, id: LockId, close_target: bool) {
+    /// `activate`：放回後要不要把真視窗叫到前面、給它焦點（一般解鎖要；解鎖後關閉、安裝程式請 Haze 結束時不要）。
+    fn unlock(&mut self, id: LockId, close_target: bool, activate: bool) {
         let placement = self.stand_ins.get(&id).map(|s| s.placement());
         let Some(placement) = placement.or_else(|| self.registry.get(id).map(|e| e.placement)) else { return };
-        if let Some(s) = self.stand_ins.get(&id) {
+        // 替身固定在最上層是為了蓋住「被叫到前面」的真視窗（見 `keep_on_top`）。安裝程式請 Haze 結束時真視窗不叫到前面，
+        // 替身也不要拉上去，不然它會在安裝程式前面停留到淡出（2026-12-04 用 tools/foreground-trace.ps1 量到約 0.5 秒）
+        if (activate || close_target)
+            && let Some(s) = self.stand_ins.get(&id)
+        {
             s.keep_on_top();
         }
-        self.registry.unlock(id, placement, !close_target, move || {
+        self.registry.unlock(id, placement, activate, move || {
             post(move |app| app.finish_unlock(id, close_target))
         });
     }
@@ -659,11 +680,11 @@ impl App {
         self.update_tray_tooltip();
     }
 
-    fn unlock_all(&mut self) {
+    fn unlock_all(&mut self, activate: bool) {
         self.cancel_preparing();
         let ids: Vec<LockId> = self.registry.iter().map(|e| e.id).collect();
         for id in ids {
-            self.unlock(id, false);
+            self.unlock(id, false, activate);
         }
     }
 
@@ -770,6 +791,7 @@ impl App {
             // 安裝程式在等的那個「結束 Haze」被取消了：告訴它不用等了
             if u.purpose == UnlockPurpose::ExitHaze && self.exit_requested {
                 self.exit_requested = false;
+                self.exit_requester = None;
                 instance::signal_exit_cancelled();
             }
             u.window.dismiss();
@@ -798,8 +820,16 @@ impl App {
             return;
         }
         self.registry.shutdown();
+        // 放回都做完了：先還一次焦點，淡出動畫播完、Haze 的視窗都收掉後再還一次（中間 Windows 可能又把焦點交給別人）
+        let hand_back = self.hand_back.take();
+        if let Some((to, behind)) = &hand_back {
+            window_info::hand_foreground_back(*to, behind);
+        }
         // 等淡出動畫播完再結束事件迴圈
-        slint::Timer::single_shot(Duration::from_millis(400), || {
+        slint::Timer::single_shot(Duration::from_millis(400), move || {
+            if let Some((to, behind)) = &hand_back {
+                window_info::hand_foreground_back(*to, behind);
+            }
             let _ = slint::quit_event_loop();
         });
     }
