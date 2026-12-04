@@ -21,6 +21,9 @@
 ## 重要的設定和理由
 
 - **C 執行環境包進 exe**（`.cargo/config.toml` 的 `crt-static`）：不然沒裝 VC++ 可轉散發套件的電腦開不起來。這個設定改了編譯參數，第一次會整個重編。
+- **exe 裡要有版本資訊**（`build.rs` 的 `version_info`，2026-12-04 加）：0.1.0、0.1.1 的 exe 在檔案總管「內容 → 詳細資料」裡描述、版本、產品名稱、著作權全空（使用者發現）。
+  現在跟圖示一起塞進自己產生的 .res：版本號讀 `Cargo.toml`（改版本號會自動重產），發行者 `lx-kvn`、著作權 `Copyright (c) 2026 lx-kvn. MIT License.`。
+  驗證：`(Get-Item Haze.exe).VersionInfo`。安裝檔本身的版本資訊在 `installer/haze.iss` 的 `VersionInfo*`。
 - **安裝檔不要系統管理員權限**（`PrivilegesRequired=lowest`）：Haze 本來就用一般權限跑，開機自動啟動也寫在 HKCU。裝到 `%LOCALAPPDATA%\Programs\Haze`。
 - **安裝／解除安裝絕對不能強制關掉 Haze**（`CloseApplications=no`）：
   被鎖的視窗要等 Haze 重開才會還原（ADR-0012），解除安裝後 Haze 不會再開，那些視窗就永遠藏著。

@@ -51,6 +51,9 @@ SolidCompression=yes
 VersionInfoVersion={#AppVersion}
 VersionInfoProductName=Haze
 VersionInfoDescription=Haze Setup
+VersionInfoCompany=lx-kvn
+VersionInfoCopyright=Copyright (c) 2026 lx-kvn. MIT License.
+VersionInfoProductVersion={#AppVersion}
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
