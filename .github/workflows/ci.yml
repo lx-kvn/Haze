@@ -28,6 +28,9 @@ concurrency:
 jobs:
   test:
     runs-on: windows-latest
+    env:
+      # 測試不需要除錯資訊：快取小一半左右、連結快一點
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
 
@@ -36,7 +39,13 @@ jobs:
         with:
           toolchain: "1.93"
 
+      # 快取名稱只看我們用的 Rust 版本：預設還會看機器上「所有」Rust 版本的指紋，
+      # GitHub 一更新機器映像（內建的最新版 Rust 跟著變），快取就對不上、每次從零編（docs/release.md「CI」）。
+      # 改 Rust 版本時，prefix-key 裡的 1.93 要一起改。
       - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v1-rust-1.93
+          add-rust-environment-hash-key: false
 
       - name: cargo test
         run: cargo test --locked
