@@ -81,6 +81,7 @@ const
   EVENT_MODIFY_STATE = $0002;
   SYNCHRONIZE = $00100000;
   ASFW_ANY = $FFFFFFFF;
+  PM_REMOVE = 1;
   WaitLimitMs = 600000;  { 最多等 10 分鐘：使用者要打密碼或用 Windows Hello }
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
@@ -97,6 +98,45 @@ function CloseHandle(hObject: THandle): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
 function AllowSetForegroundWindow(dwProcessId: DWORD): BOOL;
   external 'AllowSetForegroundWindow@user32.dll stdcall';
+
+{ 視窗訊息（MSG）。只是原封不動交給 TranslateMessage／DispatchMessage，不讀內容，
+  所以用 12 個 32 位元欄位湊足 48 bytes（64 位元版 MSG 的大小），32 位元的 28 bytes 也放得下。 }
+type
+  TWinMsg = record
+    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12: LongWord;
+  end;
+
+function PeekMessage(var Msg: TWinMsg; Wnd: HWND; FilterMin, FilterMax, RemoveMsg: UINT): BOOL;
+  external 'PeekMessageW@user32.dll stdcall';
+function TranslateMessage(var Msg: TWinMsg): BOOL;
+  external 'TranslateMessage@user32.dll stdcall';
+function DispatchMessage(var Msg: TWinMsg): Longint;
+  external 'DispatchMessageW@user32.dll stdcall';
+function GetTickCount(): DWORD;
+  external 'GetTickCount@kernel32.dll stdcall';
+
+var
+  { 正在等 Haze 結束：擋掉「取消」（見 CancelButtonClick） }
+  WaitingForHaze: Boolean;
+
+{ 等一段時間，但這段時間照樣處理視窗訊息，不要用 Sleep 乾等（2026-12-04）：
+  乾等時安裝程式視窗沒在處理訊息，Haze 0.1.1 跳驗證視窗搶焦點時會被它拖住、兩邊互等卡死
+  （見 docs/release.md「已開著 0.1.1 再裝一次」），安裝程式視窗也會變成「沒有回應」。 }
+procedure WaitPumping(Ms: Integer);
+var
+  Msg: TWinMsg;
+  Start: DWORD;
+begin
+  Start := GetTickCount();
+  repeat
+    while PeekMessage(Msg, 0, 0, 0, PM_REMOVE) do
+    begin
+      TranslateMessage(Msg);
+      DispatchMessage(Msg);
+    end;
+    Sleep(15);
+  until GetTickCount() - Start >= Ms;
+end;
 
 function HazeRunning(): Boolean;
 begin
@@ -129,7 +169,7 @@ begin
         Log('使用者在 Haze 的驗證視窗按了取消');
         Break;
       end;
-      Sleep(200);
+      WaitPumping(200);
       Waited := Waited + 200;
     end;
   end
@@ -142,10 +182,35 @@ end;
 
 { 安裝／升級：按下「安裝」之後、複製檔案之前。回傳非空字串就停在「準備安裝」頁並顯示原因。 }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  BackOn, NextOn: Boolean;
 begin
   Result := '';
-  if not AskHazeToQuit() then
-    Result := CustomMessage('HazeStillRunningSetup');
+  { 等的時候安裝程式照樣處理訊息（WaitPumping），按鈕要先擋住，免得在等的中途換頁或結束安裝程式。
+    要中止就在 Haze 的驗證視窗按取消。 }
+  BackOn := WizardForm.BackButton.Enabled;
+  NextOn := WizardForm.NextButton.Enabled;
+  WizardForm.BackButton.Enabled := False;
+  WizardForm.NextButton.Enabled := False;
+  WaitingForHaze := True;
+  try
+    if not AskHazeToQuit() then
+      Result := CustomMessage('HazeStillRunningSetup');
+  finally
+    WaitingForHaze := False;
+    WizardForm.BackButton.Enabled := BackOn;
+    WizardForm.NextButton.Enabled := NextOn;
+  end;
+end;
+
+{ 等 Haze 結束時按「取消」或關掉視窗：不理它（取消要在 Haze 的驗證視窗按）。 }
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  if WaitingForHaze then
+  begin
+    Cancel := False;
+    Confirm := False;
+  end;
 end;
 
 { 開機自動啟動是 Haze 自己寫的（src/win/autostart.rs），只在它指向這次裝的位置時才刪，
