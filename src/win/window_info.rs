@@ -302,6 +302,49 @@ fn is_higher_integrity(pid: u32) -> bool {
     }
 }
 
+
+/// 把視窗放到最前面並給它焦點（Haze 自己的視窗、Snap 用的真視窗都走這裡）。
+///
+/// Windows 不讓程式隨便搶焦點：上鎖時真視窗被藏起來，焦點會先跑到別的程式，替身再要求放到最前面就會被擋，
+/// 變成工作列按鈕閃橘色（2026-12-01 實測）。做法是暫時把這條執行緒的輸入跟目前最前面那個程式接在一起
+/// （AttachThreadInput），Windows 就把它們當成同一個，允許切換焦點，切完馬上拆開。
+///
+/// **前景程式沒在處理訊息時不能接**（2026-12-04）：接在一起之後切換焦點要等對方回應，對方睡著就跟著卡住。
+/// 安裝程式等 Haze 結束時正是這樣（畫面執行緒在 `Sleep` 迴圈裡），Haze 開驗證視窗就卡死、兩邊互等，
+/// 見 `examples/foreground_hang.rs`。所以先問一聲（[`responds_quickly`]），沒回應就只呼叫 `SetForegroundWindow`：
+/// 對方允許過（AllowSetForegroundWindow）就搶得到，搶不到最多是工作列閃一下，不會卡住。
+pub fn force_foreground(h: Hwnd) {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, SetForegroundWindow};
+    unsafe {
+        let hwnd = h.to_win();
+        let fg = GetForegroundWindow();
+        if fg == hwnd {
+            return;
+        }
+        let me = GetCurrentThreadId();
+        let fg_thread = if fg.is_invalid() { 0 } else { GetWindowThreadProcessId(fg, None) };
+        let attached = fg_thread != 0
+            && fg_thread != me
+            && responds_quickly(fg)
+            && AttachThreadInput(me, fg_thread, true).as_bool();
+        let _ = BringWindowToTop(hwnd);
+        let _ = SetForegroundWindow(hwnd);
+        if attached {
+            let _ = AttachThreadInput(me, fg_thread, false);
+        }
+    }
+}
+
+/// 送一個什麼都不做的訊息，看視窗的執行緒 100 ms 內有沒有處理。沒在處理訊息（睡著、忙、當掉）就回 false。
+fn responds_quickly(h: HWND) -> bool {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{SMTO_ABORTIFHUNG, SMTO_BLOCK, SendMessageTimeoutW, WM_NULL};
+    unsafe {
+        SendMessageTimeoutW(h, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG | SMTO_BLOCK, 100, None).0 != 0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

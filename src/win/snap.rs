@@ -17,14 +17,11 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect};
-use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, SendInput,
     VIRTUAL_KEY, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_LWIN, VK_RIGHT, VK_UP,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId, SetForegroundWindow,
-};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowRect};
 
 use super::placement::screen_rect;
 use super::window_info::{self, DpiScope, is_window_alive};
@@ -155,7 +152,7 @@ fn is_foreground(h: Hwnd) -> bool {
     unsafe { GetForegroundWindow() == h.to_win() }
 }
 
-/// 試著讓視窗取得前景（做法同 `ui/chrome.rs` 的 `force_foreground`），最多試幾次，
+/// 試著讓視窗取得前景（`window_info::force_foreground`），最多試幾次，
 /// 回傳最後它是不是真的在前景。
 fn bring_to_front(h: Hwnd) -> bool {
     for _ in 0..8 {
@@ -165,18 +162,7 @@ fn bring_to_front(h: Hwnd) -> bool {
         if is_foreground(h) {
             return true;
         }
-        unsafe {
-            let hwnd = h.to_win();
-            let fg = GetForegroundWindow();
-            let me = GetCurrentThreadId();
-            let fg_thread = if fg.is_invalid() { 0 } else { GetWindowThreadProcessId(fg, None) };
-            let attached = fg_thread != 0 && fg_thread != me && AttachThreadInput(me, fg_thread, true).as_bool();
-            let _ = BringWindowToTop(hwnd);
-            let _ = SetForegroundWindow(hwnd);
-            if attached {
-                let _ = AttachThreadInput(me, fg_thread, false);
-            }
-        }
+        window_info::force_foreground(h);
         std::thread::sleep(Duration::from_millis(60));
     }
     is_foreground(h)
