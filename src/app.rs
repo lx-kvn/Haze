@@ -205,8 +205,8 @@ struct App {
     exit_requested: bool,
     /// 安裝程式請 Haze 結束時，當下的前景視窗（通常是安裝程式）。結束前把焦點還給它（見 [`App::quit_when_unlocked`]）
     exit_requester: Option<Hwnd>,
-    /// 驗證通過、要結束時：(還給誰, 解鎖放回的真視窗)。放回的視窗排到它後面，不擋住安裝程式
-    hand_back: Option<(Hwnd, Vec<Hwnd>)>,
+    /// 驗證通過、要結束時：焦點還給誰（安裝程式）
+    hand_back: Option<Hwnd>,
     unlock_window: Option<OpenUnlock>,
     settings_window: Option<SettingsWindow>,
     onboarding: Option<onboarding::Onboarding>,
@@ -630,13 +630,10 @@ impl App {
             }
             Purpose::Exit => {
                 self.finish_unlock_window();
-                // 安裝程式請 Haze 結束時，使用者接下來要看的是安裝程式：視窗放回原位就好，不叫到前面擋住它（2026-12-04 實測回報）。
-                // 光不叫到前面不夠：驗證視窗關掉時 Windows 會把焦點交給排最上面的視窗，就是剛放回來的那個，所以結束前要把焦點還給安裝程式
-                if self.exit_requested
-                    && let Some(to) = self.exit_requester
-                {
-                    let targets = self.registry.iter().map(|e| e.target).collect();
-                    self.hand_back = Some((to, targets));
+                // 安裝程式請 Haze 結束時，使用者接下來要看的是安裝程式：真視窗不叫到前面、回到替身那一層（見 `unlock`），
+                // 結束前焦點還給安裝程式（驗證視窗關掉時 Windows 會把焦點交給別的視窗）。2026-12-04 實測回報
+                if self.exit_requested {
+                    self.hand_back = self.exit_requester;
                 }
                 self.unlock_all(!self.exit_requested);
                 self.quit();
@@ -657,10 +654,14 @@ impl App {
         let Some(placement) = placement.or_else(|| self.registry.get(id).map(|e| e.placement)) else { return };
         // 替身固定在最上層是為了蓋住「被叫到前面」的真視窗（見 `keep_on_top`）。安裝程式請 Haze 結束時真視窗不叫到前面，
         // 替身也不要拉上去，不然它會在安裝程式前面停留到淡出（2026-12-04 用 tools/foreground-trace.ps1 量到約 0.5 秒）
-        if (activate || close_target)
-            && let Some(s) = self.stand_ins.get(&id)
-        {
-            s.keep_on_top();
+        if let Some(s) = self.stand_ins.get(&id) {
+            if activate || close_target {
+                s.keep_on_top();
+            } else if let (Some(stand_in), Some(entry)) = (s.hwnd(), self.registry.get(id)) {
+                // 不叫到前面時，真視窗（還藏著）先排到替身正下方：顯示出來就在替身原本那一層，
+                // 不會被拉到使用者後來切過去的其他視窗前面（2026-12-04 用 tools/foreground-trace.ps1 量到）
+                window_info::place_below(entry.target, stand_in);
+            }
         }
         self.registry.unlock(id, placement, activate, move || {
             post(move |app| app.finish_unlock(id, close_target))
@@ -822,13 +823,17 @@ impl App {
         self.registry.shutdown();
         // 放回都做完了：先還一次焦點，淡出動畫播完、Haze 的視窗都收掉後再還一次（中間 Windows 可能又把焦點交給別人）
         let hand_back = self.hand_back.take();
-        if let Some((to, behind)) = &hand_back {
-            window_info::hand_foreground_back(*to, behind);
+        if let Some(to) = hand_back
+            && window_info::is_window_alive(to)
+        {
+            window_info::force_foreground(to);
         }
         // 等淡出動畫播完再結束事件迴圈
         slint::Timer::single_shot(Duration::from_millis(400), move || {
-            if let Some((to, behind)) = &hand_back {
-                window_info::hand_foreground_back(*to, behind);
+            if let Some(to) = hand_back
+                && window_info::is_window_alive(to)
+            {
+                window_info::force_foreground(to);
             }
             let _ = slint::quit_event_loop();
         });

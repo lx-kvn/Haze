@@ -8,6 +8,8 @@ param([int]$Seconds = 120, [string[]]$Watch = @('pwsh', 'Haze*'), [string]$Out =
 #
 # 用法（PowerShell 7）：
 #   pwsh -File tools/foreground-trace.ps1 -Seconds 120 -Out trace.txt   # 邊記邊寫進檔案
+#   pwsh -Command "& 'tools/foreground-trace.ps1' -Watch pwsh,'Haze*',brave -Out trace.txt"
+#   （換 -Watch 要用 -Command：用 -File 時「a,b」會被當成一個字串，什麼都對不到）
 Add-Type @'
 using System;
 using System.Collections.Generic;

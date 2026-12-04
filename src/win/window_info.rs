@@ -336,21 +336,16 @@ pub fn force_foreground(h: Hwnd) {
     }
 }
 
-/// 把前景還給 `to`：`behind` 這些視窗排到它正後面（不移動、不啟用），再讓 `to` 拿到焦點。
-/// 安裝程式請 Haze 結束時用：解鎖放回的視窗不要擋在安裝程式前面（2026-12-04）。
-pub fn hand_foreground_back(to: Hwnd, behind: &[Hwnd]) {
+/// 把 `w` 排到 `above` 正下方（不移動、不啟用、不顯示）。視窗藏著時也能排，顯示出來（不啟用）時就在那個位置。
+/// 安裝程式請 Haze 結束時用：真視窗回到替身原本那一層，不被拉到別的視窗前面（2026-12-04）。
+pub fn place_below(w: Hwnd, above: Hwnd) {
     use windows::Win32::UI::WindowsAndMessaging::{SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos};
-    if !is_window_alive(to) {
+    if w == above || !is_window_alive(w) || !is_window_alive(above) {
         return;
     }
-    for &w in behind {
-        if w != to && is_window_alive(w) {
-            unsafe {
-                let _ = SetWindowPos(w.to_win(), Some(to.to_win()), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            }
-        }
+    unsafe {
+        let _ = SetWindowPos(w.to_win(), Some(above.to_win()), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
-    force_foreground(to);
 }
 
 /// 送一個什麼都不做的訊息，看視窗的執行緒 100 ms 內有沒有處理。沒在處理訊息（睡著、忙、當掉）就回 false。
