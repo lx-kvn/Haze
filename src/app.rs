@@ -448,7 +448,14 @@ impl App {
         let id = self.registry.next_id();
         let (title, icon) = match profile.title {
             // 抓 64 px 大圖，替身再依自己的縮放比例縮成剛好大小（標題區）和 32 px（工作列）
-            TitleDisclosure::AppName => (appinfo::display_name(&info.app_exe_path), appinfo::icon(&info.app_exe_path, STAND_IN_ICON)),
+            // 名稱：商店程式用開始功能表裡的（Microsoft Store 的執行檔讀不到名稱），其他看執行檔。
+            // 圖示：執行檔自己的優先（開始功能表那個常是單色透明底），再來開始功能表的，最後才是通用圖示。
+            TitleDisclosure::AppName => (
+                appinfo::packaged_app_name(info.app_pid).unwrap_or_else(|| appinfo::display_name(&info.app_exe_path)),
+                appinfo::exe_own_icon(&info.app_exe_path, STAND_IN_ICON)
+                    .or_else(|| appinfo::packaged_app_icon(info.app_pid, STAND_IN_ICON))
+                    .or_else(|| appinfo::icon(&info.app_exe_path, STAND_IN_ICON)),
+            ),
             TitleDisclosure::OriginalTitle => (info.title.clone(), appinfo::window_icon(info.hwnd, STAND_IN_ICON)),
             TitleDisclosure::Locked => (tr("已鎖定"), Some(system::tray_icon_image(STAND_IN_ICON, false))),
         };

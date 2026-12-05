@@ -62,8 +62,27 @@ ApplicationFrameWindow             ApplicationFrameHost.exe   ← 最上層外�
 
 使用者用測試版 Haze 鎖「設定」實測：替身顯示「設定」和齒輪圖示、工作列預覽是空的、解鎖後正常（紀錄寫的是 `SystemSettings.exe`）。
 
+**更正（2026-12-06）**：之後再測，設定和 Microsoft Store 鎖住時，滑鼠停在工作列按鈕上**又看得到完整畫面**；
+移到預覽小圖上、讓它變全螢幕預覽時才看不到。還出現過「移到設定的按鈕上卻顯示商店的預覽」。
+所以 B 的做法**不能算修好預覽**，第一次看到空白可能只是剛好。B 還留在程式裡（沒有壞處），但預覽外洩算還沒解決。
+
+## Microsoft Store 的名稱和圖示（2026-12-06）
+
+0.2.0 發布後使用者確認：Microsoft Store 的替身顯示 `WinStore.App.exe`、沒有圖示。
+
+- 名稱：商店安裝的程式改用開始功能表裡的名稱。跟 Windows 要這個程式的「應用程式識別碼」（`GetApplicationUserModelId`），
+  再到開始功能表的應用程式資料夾（`FOLDERID_AppsFolder`）找到它、讀顯示名稱（`appinfo::packaged_app_name`）。
+  實測：Microsoft Store、設定、Apple Music、Spotify 都對；一般程式（Haze、檔案總管）查不到、照舊用檔案描述。
+- 圖示：開始功能表給的圖示很多是**單色透明底**的版本（Spotify 白色、Apple Music 黑色音符），不能優先用。
+  順序改成：執行檔自己的圖示 → 開始功能表的圖示 → 通用程式圖示（`appinfo::exe_own_icon`、`packaged_app_icon`、`icon`）。
+  Microsoft Store 的執行檔沒有圖示，原本的 `icon` 在 Haze 裡會退回通用圖示（小工具裡連通用圖示都拿不到，所以一開始沒發現），要拆開才走得到開始功能表那一步。
+- 跟開始功能表要圖示只能用 `SIIGBF_RESIZETOFIT`（拿到 44 px，替身自己縮）；`SIIGBF_ICONONLY` 一直回 E_PENDING，等 2 秒也一樣。
+- 小工具：`examples/packaged_app.rs <pid> [資料夾]` 印出名稱、存開始功能表的圖示。
+
+使用者實測：Microsoft Store 顯示名稱和購物袋圖示、Apple Music 和 Spotify 名稱圖示都對。
+
 ## 還沒做、還沒驗證
 
-- Microsoft Store 沒測，推測一樣（同樣是 ApplicationFrameHost 外框）；它的執行檔在 `WindowsApps`，讀不到檔案描述，名稱可能變成執行檔名稱 `WinStore.App.exe`。
+- **工作列預覽還會露出內容**（不穩定，見上面「更正」），還沒找到辦法。
 - **工作列按鈕還在、Alt+Tab 看得到舊畫面（點不進去）**：試過的方法都去不掉，先不修，算已知限制。
-- 等 300 ms 是實驗裡唯一試過的數字，更短行不行沒試。
+- 等 300 ms 是實驗裡唯一試過的數字，更短行不行沒試；而且它對預覽到底有沒有用也不確定。
