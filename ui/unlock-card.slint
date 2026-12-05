@@ -418,6 +418,9 @@ export component UnlockCard inherits Rectangle {
         if root.shown-message != "": VerticalLayout {
             padding-top: 4px;
             Text {
+                // 寬度明講：版面算高度時才知道會換幾行。不寫的話建議高度一律當一行算，
+                // 說明一長（「更新主密碼」、英文）最下面那排就被擠出視窗（2026-12-05 實測）
+                width: root.width - (root.plain ? 0px : 48px);
                 text: root.shown-message;
                 font-size: Theme.font-subhead;
                 color: Theme.secondary-label;
