@@ -12,13 +12,13 @@ use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::logic::credential::CredentialStore;
-use crate::logic::lock_prep::{Observation, Phase, Preparing, Step};
+use crate::logic::lock_prep::{FRAME_FADE_MS, Observation, Phase, Preparing, Step};
 use crate::logic::registry::LockId;
 use crate::logic::settings::Settings;
 use crate::gate::{Adapter, CardId, CardView, Effect, Gate, Purpose, RequestId};
 use crate::logic::throttle::Throttle;
 use crate::logic::{blur, paths, profile};
-use crate::model::{ColorScheme, Hwnd, LockProfile, RgbaImage, TitleDisclosure, VeilStyle};
+use crate::model::{ColorScheme, HiddenState, Hwnd, LockProfile, RgbaImage, TitleDisclosure, VeilStyle};
 use crate::ui::settings::{SettingsHooks, SettingsWindow};
 use crate::ui::standin::{StandIn, StandInAction, StandInParams};
 use crate::ui::unlock::{Card, UnlockAction, UnlockParams, UnlockPurpose, UnlockWindow};
@@ -244,6 +244,23 @@ struct PendingLock {
     stand_in: StandIn,
     phase: Phase,
     started: Instant,
+    /// 商店式程式先變透明了（實驗 12）：記著原本的狀態，上鎖時交給 `hide_faded`，取消時放回
+    faded: Option<HiddenState>,
+}
+
+impl PendingLock {
+    /// 商店式程式要先透明一陣子再藏（實驗 12）
+    fn fade_ms(&self) -> u64 {
+        if self.info.class_name == window_info::APP_FRAME_CLASS { FRAME_FADE_MS } else { 0 }
+    }
+
+    /// 不鎖了：先把真視窗的透明度放回（替身還蓋著，看不出來），再丟掉替身。
+    fn discard(self) {
+        if let Some(state) = &self.faded {
+            stealth::unfade(self.info.hwnd, state);
+        }
+        self.stand_in.discard();
+    }
 }
 
 const PREP_TICK: Duration = Duration::from_millis(15);
@@ -416,7 +433,7 @@ impl App {
             return;
         }
 
-        let profile = profile::resolve(&self.settings, &info.exe_path);
+        let profile = profile::resolve(&self.settings, &info.app_exe_path);
 
         // 拍畫面 → 模糊（霧化才需要）。這段在藏起來之前做，畫面還在原地，不會有空檔。
         let frost = if profile.veil == VeilStyle::Frosted {
@@ -431,7 +448,7 @@ impl App {
         let id = self.registry.next_id();
         let (title, icon) = match profile.title {
             // 抓 64 px 大圖，替身再依自己的縮放比例縮成剛好大小（標題區）和 32 px（工作列）
-            TitleDisclosure::AppName => (appinfo::display_name(&info.exe_path), appinfo::icon(&info.exe_path, STAND_IN_ICON)),
+            TitleDisclosure::AppName => (appinfo::display_name(&info.app_exe_path), appinfo::icon(&info.app_exe_path, STAND_IN_ICON)),
             TitleDisclosure::OriginalTitle => (info.title.clone(), appinfo::window_icon(info.hwnd, STAND_IN_ICON)),
             TitleDisclosure::Locked => (tr("已鎖定"), Some(system::tray_icon_image(STAND_IN_ICON, false))),
         };
@@ -456,7 +473,7 @@ impl App {
             Err(e) => return self.stand_in_failed(&e.to_string()),
         };
         let target = info.hwnd;
-        let pending = PendingLock { id, info, profile, stand_in, phase: Phase::default(), started };
+        let pending = PendingLock { id, info, profile, stand_in, phase: Phase::default(), started, faded: None };
         // 前面查過 contains，這裡一定收得下
         let _ = self.preparing.insert(target, pending);
         if !self.prep_timer.running() {
@@ -483,11 +500,14 @@ impl App {
                 target_ok: window_info::is_window_shown(target),
                 ready_ms: p.stand_in.ready_at().map(since_start),
                 moved_ms: p.stand_in.moved_at().map(since_start),
+                fade_ms: p.fade_ms(),
             });
             match step {
                 Step::Wait => {}
                 Step::Repaint => p.stand_in.repaint(),
                 Step::Reveal => p.stand_in.reveal(),
+                // 失敗就不先透明，照一般流程在 Commit 時透明＋藏
+                Step::Fade => p.faded = stealth::fade(target).ok(),
                 Step::Commit => {
                     if let Some(p) = self.preparing.remove(target) {
                         self.commit_lock(p);
@@ -495,12 +515,12 @@ impl App {
                 }
                 Step::DropTargetGone => {
                     if let Some(p) = self.preparing.remove(target) {
-                        p.stand_in.discard();
+                        p.discard();
                     }
                 }
                 Step::DropStandInFailed => {
                     if let Some(p) = self.preparing.remove(target) {
-                        p.stand_in.discard();
+                        p.discard();
                         self.stand_in_failed("等不到視窗");
                     }
                 }
@@ -513,7 +533,7 @@ impl App {
 
     /// 替身已經不透明蓋在上面：藏真視窗、記進清單、馬上存檔。
     fn commit_lock(&mut self, p: PendingLock) {
-        match self.registry.lock(p.id, &p.info, p.profile, p.stand_in.hwnd()) {
+        match self.registry.lock(p.id, &p.info, p.profile, p.stand_in.hwnd(), p.faded) {
             Ok(()) => {
                 self.stand_ins.insert(p.id, p.stand_in);
                 self.save_registry();
@@ -530,10 +550,10 @@ impl App {
         }
     }
 
-    /// 取消所有準備中的上鎖（全部解鎖、結束 Haze）：真視窗沒藏過，丟掉替身就好。
+    /// 取消所有準備中的上鎖（全部解鎖、結束 Haze）：真視窗沒藏過，放回透明度、丟掉替身就好。
     fn cancel_preparing(&mut self) {
         for p in self.preparing.take_all() {
-            p.stand_in.discard();
+            p.discard();
         }
         self.prep_timer.stop();
     }

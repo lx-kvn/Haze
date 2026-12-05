@@ -52,8 +52,18 @@ ApplicationFrameWindow             ApplicationFrameHost.exe   ← 最上層外�
 - **Alt+Tab 縮圖**是系統另外存的舊照片，上面幾招都換不掉。縮小時會重拍（A 證明），但先透明再縮小（D）還是看得到內容，而且會讓外框被叫回來，不採用。
 - 實驗工具踩到的坑：輸出接給 `Select-Object -First N` 時管道會先關掉，工具在放回之前就當掉，設定被留在藏起來的狀態（當場手動放回，使用者確認正常）。之後跑這個工具不要截斷輸出。
 
+## 放進 Haze（2026-12-05，使用者決定先修這兩項）
+
+1. **名稱、圖示、程式規則、靜音改看裡面那層程式**：`WindowInfo` 多了 `app_pid`／`app_exe_path`。
+   外框和守衛、當機還原的核對照舊用外框自己的 `pid`／`exe_path`。設定的檔案描述是「設定」。
+2. **藏法改成 B**：替身蓋好（34 ms）之後，真視窗先變全透明，再等 `FRAME_FADE_MS`（300 ms）才藏。
+   只對外框類別 `ApplicationFrameWindow` 這樣做，其他程式照舊。中途取消（目標不見、全部解鎖、結束 Haze）會把透明度放回。
+   沒有試 C（連裡面那層一起透明）：實驗裡 C 跟 B 結果一樣。
+
+使用者用測試版 Haze 鎖「設定」實測：替身顯示「設定」和齒輪圖示、工作列預覽是空的、解鎖後正常（紀錄寫的是 `SystemSettings.exe`）。
+
 ## 還沒做、還沒驗證
 
-- Microsoft Store 沒測，推測一樣（同樣是 ApplicationFrameHost 外框）。
-- Alt+Tab 縮圖還沒找到辦法清掉。
-- 「剛鎖下去那一小段時間看得到內容」：B 的做法應該能解決預覽那部分，要放進 Haze 後再請使用者看。
+- Microsoft Store 沒測，推測一樣（同樣是 ApplicationFrameHost 外框）；它的執行檔在 `WindowsApps`，讀不到檔案描述，名稱可能變成執行檔名稱 `WinStore.App.exe`。
+- **工作列按鈕還在、Alt+Tab 看得到舊畫面（點不進去）**：試過的方法都去不掉，先不修，算已知限制。
+- 等 300 ms 是實驗裡唯一試過的數字，更短行不行沒試。

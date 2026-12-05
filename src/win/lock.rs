@@ -109,12 +109,24 @@ impl Locks {
     /// 上鎖：藏起真視窗 → 開始守 → 靜音 → 記進清單。呼叫端**接著馬上存檔**。
     /// 呼叫時替身 `stand_in` 已經不透明蓋在真視窗上面（見 `logic::lock_prep`），
     /// 所以藏起到存檔之間沒有任何要等畫面的事。藏不起來就什麼都沒改。
-    pub fn lock(&mut self, id: LockId, info: &WindowInfo, profile: LockProfile, stand_in: Option<Hwnd>) -> Result<(), CannotHide> {
-        let hidden = stealth::hide(info.hwnd).map_err(|_| CannotHide)?;
+    /// `faded`：呼叫端已經先 [`stealth::fade`] 過（商店式程式，實驗 12），傳 fade 記下的原本狀態。
+    pub fn lock(
+        &mut self,
+        id: LockId,
+        info: &WindowInfo,
+        profile: LockProfile,
+        stand_in: Option<Hwnd>,
+        faded: Option<HiddenState>,
+    ) -> Result<(), CannotHide> {
+        let hidden = match faded {
+            Some(state) => stealth::hide_faded(info.hwnd, state),
+            None => stealth::hide(info.hwnd),
+        }
+        .map_err(|_| CannotHide)?;
         self.guard.watch(info.hwnd, info.pid);
 
         if profile.audio == AudioPolicy::Mute {
-            self.audio.mute(id, info.pid, &info.exe_path);
+            self.audio.mute(id, info.app_pid, &info.app_exe_path);
         }
         self.registry.insert(LockEntry {
             id,
@@ -123,13 +135,15 @@ impl Locks {
             pid: info.pid,
             process_start_time: info.process_start_time,
             exe_path: info.exe_path.clone(),
+            app_pid: info.app_pid,
+            app_exe_path: info.app_exe_path.clone(),
             profile,
             placement: info.placement,
             hidden,
             popups: Vec::new(),
         });
         // 診斷（2026-12-01 實測有視窗解鎖後變小，還沒重現）：只記程式檔名和數字，不記標題
-        crate::log_detail!("上鎖 {:?}（{}）：真視窗 {:?}", id, crate::log::exe_name(&info.exe_path), info.placement);
+        crate::log_detail!("上鎖 {:?}（{}）：真視窗 {:?}", id, crate::log::exe_name(&info.app_exe_path), info.placement);
         Ok(())
     }
 
@@ -142,7 +156,7 @@ impl Locks {
         for &id in &ids {
             if let Some(e) = self.registry.get_mut(id) {
                 e.profile.audio = AudioPolicy::Mute;
-                self.audio.mute(id, e.pid, &e.exe_path);
+                self.audio.mute(id, e.app_pid, &e.app_exe_path);
             }
         }
         ids.len()
@@ -161,7 +175,7 @@ impl Locks {
         crate::log_detail!(
             "解鎖 {:?}（{}）：清單裡 {:?}，替身最後 {:?}",
             id,
-            crate::log::exe_name(&entry.exe_path),
+            crate::log::exe_name(&entry.app_exe_path),
             entry.placement,
             placement
         );
@@ -264,7 +278,7 @@ impl PutBack {
 /// 哪些鎖要因為新設定開始靜音：上鎖時記的是「不處理」，新設定解析出「靜音」。
 fn newly_muted<'a>(entries: impl Iterator<Item = &'a LockEntry>, resolve: impl Fn(&str) -> AudioPolicy) -> Vec<LockId> {
     entries
-        .filter(|e| e.profile.audio == AudioPolicy::Ignore && resolve(&e.exe_path) == AudioPolicy::Mute)
+        .filter(|e| e.profile.audio == AudioPolicy::Ignore && resolve(&e.app_exe_path) == AudioPolicy::Mute)
         .map(|e| e.id)
         .collect()
 }
@@ -417,7 +431,9 @@ mod tests {
             stand_in: None,
             pid: 1,
             process_start_time: 0,
-            exe_path: exe.into(),
+            exe_path: "ApplicationFrameHost.exe".into(),
+            app_pid: 1,
+            app_exe_path: exe.into(),
             profile: LockProfile { audio, ..Default::default() },
             placement: Placement::default(),
             hidden: HiddenState::default(),
@@ -467,6 +483,8 @@ mod tests {
             pid: 7,
             process_start_time: 5,
             exe_path: "a.exe".into(),
+            app_pid: 7,
+            app_exe_path: "a.exe".into(),
             profile: LockProfile::default(),
             placement: Placement { x: 0, y: 0, width: 100, height: 50, state: ShowState::Normal },
             hidden: HiddenState { original_ex_style: 1, original_layered: false, original_alpha: None },

@@ -293,11 +293,33 @@ pub(crate) fn restore_popup(p: &PopupRecord) {
 
 /// 先設 WS_EX_LAYERED + 透明度 0，再藏起來。藏不起來就把透明度還原並回傳錯誤。
 pub fn hide(hwnd: Hwnd) -> windows::core::Result<HiddenState> {
+    let state = fade(hwnd)?;
+    hide_faded(hwnd, state)
+}
+
+/// 只變全透明、不藏（回傳原本的狀態，之後交給 [`hide_faded`] 或 [`unfade`]）。
+/// 商店式程式要先透明一陣子再藏，工作列預覽才會變成空的（實驗 12）。
+pub fn fade(hwnd: Hwnd) -> windows::core::Result<HiddenState> {
+    if !window_info::is_window_alive(hwnd) {
+        return Err(E_INVALIDARG.into());
+    }
+    make_transparent(hwnd.to_win())
+}
+
+/// 把 [`fade`] 過的視窗還原（上鎖中途取消時用）。
+pub fn unfade(hwnd: Hwnd, state: &HiddenState) {
+    if window_info::is_window_alive(hwnd) {
+        undo_transparent(hwnd.to_win(), state);
+    }
+}
+
+/// 已經 [`fade`] 過的視窗藏起來。`state` 是 fade 時記下的原本狀態，原樣回傳給呼叫端記著。
+/// 藏不起來就把透明度還原並回傳錯誤。
+pub fn hide_faded(hwnd: Hwnd, state: HiddenState) -> windows::core::Result<HiddenState> {
     if !window_info::is_window_alive(hwnd) {
         return Err(E_INVALIDARG.into());
     }
     let h = hwnd.to_win();
-    let state = make_transparent(h)?;
     unsafe {
         let _ = ShowWindow(h, SW_HIDE);
         if IsWindowVisible(h).as_bool() {

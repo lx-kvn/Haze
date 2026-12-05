@@ -142,7 +142,9 @@ pub fn frost(src: &RgbaImage) -> RgbaImage;  // 只做模糊、不疊色。先�
 
 ```rust
 // window_info.rs
-pub struct WindowInfo { pub hwnd: Hwnd, pub pid: u32, pub process_start_time: u64, pub exe_path: String, pub title: String, pub class_name: String, pub placement: Placement }
+pub struct WindowInfo { pub hwnd: Hwnd, pub pid: u32, pub process_start_time: u64, pub exe_path: String, pub app_pid: u32, pub app_exe_path: String, pub title: String, pub class_name: String, pub placement: Placement }
+// pid／exe_path 是最上層視窗自己的（守衛、當機還原核對用）；app_pid／app_exe_path 是使用者眼中的程式（名稱、圖示、程式規則、靜音用）。
+// 商店式程式（設定、Microsoft Store）的外框 ApplicationFrameWindow 屬於 ApplicationFrameHost.exe，app_* 改抓裡面 CoreWindow 的程式（實驗 12）。
 pub fn foreground_window() -> Option<Hwnd>;
 pub fn info(hwnd: Hwnd) -> Option<WindowInfo>;
 pub fn process_start_time(pid: u32) -> Option<u64>;
@@ -297,7 +299,7 @@ impl Gate { attach / close_card / want_close / card_hidden, submit_password, req
 
 1. **上鎖**（分兩段，中間畫面不會空、也看不到替身被搬）：
    - 快捷鍵 → `foreground_window` → 已經是替身（含準備中的）就忽略 → `check_lockable`，不行就 `toast` → 同一個目標已經鎖住或準備中就忽略 → `resolve` 上鎖設定 → `capture`、模糊（霧化）→ `StandIn::create_hidden`：替身以**透明度 0** 開在真視窗的位置（建立失敗就 `toast`，真視窗沒動過）。
-   - **準備中**（`logic/lock_prep.rs`，app 每 15 ms 推進）：真視窗還看得見。替身出現後至少 220 ms，被搬過要再連續 150 ms 沒動，最多 700 ms → 請替身整個重畫 → 50 ms 後 `reveal`（不透明、蓋到最上面、拿焦點）→ 34 ms 後正式上鎖。2 秒拿不到替身視窗算建立失敗；目標關掉或自己藏起來就丟掉替身。準備中的替身**不准被啟用**（`chrome` 的 `hold_activation`，`reveal` 時才放行）：不擋的話 winit 顯示視窗時會順便啟用，透明的替身一建立就變成前景，Windows 的 Alt+Tab 清單沒記到，替身露出來時又已經是前景、不會再啟用一次，結果剛鎖好的替身在 Alt+Tab 排在很後面（2026-12-04，`examples/alttab_probe.rs`、`examples/show_watch.rs`）。替身判斷「有沒有按 Ctrl／Alt／Win」改問 Windows 的即時按鍵狀態，不用 Slint 記的（快捷鍵的 Win、Alt 放開常送不到替身，Slint 會以為還按著、把打的字都丟掉）。
+   - **準備中**（`logic/lock_prep.rs`，app 每 15 ms 推進）：真視窗還看得見。替身出現後至少 220 ms，被搬過要再連續 150 ms 沒動，最多 700 ms → 請替身整個重畫 → 50 ms 後 `reveal`（不透明、蓋到最上面、拿焦點）→ 34 ms 後正式上鎖。商店式程式（外框類別 `ApplicationFrameWindow`）在這 34 ms 之後多一步：真視窗先 `stealth::fade` 變全透明、等 300 ms 才藏（`hide_faded`），工作列預覽才拍到透明的那張；中途取消要 `unfade` 放回（實驗 12）。2 秒拿不到替身視窗算建立失敗；目標關掉或自己藏起來就丟掉替身。準備中的替身**不准被啟用**（`chrome` 的 `hold_activation`，`reveal` 時才放行）：不擋的話 winit 顯示視窗時會順便啟用，透明的替身一建立就變成前景，Windows 的 Alt+Tab 清單沒記到，替身露出來時又已經是前景、不會再啟用一次，結果剛鎖好的替身在 Alt+Tab 排在很後面（2026-12-04，`examples/alttab_probe.rs`、`examples/show_watch.rs`）。替身判斷「有沒有按 Ctrl／Alt／Win」改問 Windows 的即時按鍵狀態，不用 Slint 記的（快捷鍵的 Win、Alt 放開常送不到替身，Slint 會以為還按著、把打的字都丟掉）。
    - **正式上鎖**（`Locks::lock`）：`stealth::hide` → `guard.watch` → 靜音 → 進鎖定清單，app **同一輪馬上存檔**，焦點交給替身。藏不起來就丟掉替身、`toast`「這個視窗鎖不起來」。藏起到存檔之間沒有任何建立畫面的工作。
    - 準備中的**不是鎖**：不在清單、不算鎖定數量、卡片動作一律忽略（叫出來的卡片收回去）；按全部解鎖、結束 Haze 就整個取消，之後不會自己藏起來。
 2. **解鎖**：卡片送出密碼 → 交給 `gate`（`throttle.remaining` → `verify_password` → 失敗 `record_failure`（晃動或倒數））→ `Effect::Passed`：`Locks::unlock`（`win/lock.rs`）→ **背景執行緒**依序 `guard.unwatch` → `put_back`（`restore_show` 放位置並顯示、**維持全透明** → `placement::hold` 守位置 → `restore_finish` 還原透明；用替身最後的位置）→ `audio.release` → `on_done`，主執行緒不等；**守位置**：外部有東西會在顯示後數百毫秒內把視窗搬到螢幕正中央，所以每 30 ms 讀 `GetWindowRect`，差超過 2 px 就 `SetWindowPos` 放回，前 0.25 秒從沒不一致就直接結束（沒有搬視窗工具的電腦只多等這麼久）；有過不一致才要求至少 0.6 秒且連續 0.3 秒一致、上限 1.5 秒；使用者正在拖／縮放這個視窗（`GUI_INMOVESIZE`）時不搶、最大化／最小化不守；做完回主執行緒 `finish_unlock`：替身淡出、從清單移除並存檔。放回完成前替身一直在，紀錄也留在清單（當機仍可還原）。**貼齊還原**：解鎖有要求啟用視窗（`activate`）且替身最後的矩形對得上所在螢幕工作區的左半／右半／四角（`win/snap.rs`，容差各邊 24 px、寬高 40 px）時，`on_done` 之後等 250 ms，讓真視窗取得前景、確認 `GetForegroundWindow` 是它，用 `SendInput` 按 Win+方向鍵（四角是兩組、間隔 150 ms）；多個視窗同時解鎖時用鎖排隊。取不到前景就記下來略過（詳細紀錄，ADR-0021）。已知副作用：Windows 的 Snap Assist 可能跳出，是系統行為。

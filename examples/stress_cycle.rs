@@ -138,7 +138,7 @@ fn tick(run: &mut Run) {
                 Stage::Preparing { stand_in, id, info, since, revealed }
             } else {
                 let profile = LockProfile { veil: run.style, audio: AudioPolicy::Mute, title: TitleDisclosure::AppName };
-                match run.locks.lock(id, &info, profile, stand_in.hwnd()) {
+                match run.locks.lock(id, &info, profile, stand_in.hwnd(), None) {
                     Ok(()) => Stage::Locked { stand_in, id, since: now },
                     Err(_) => {
                         eprintln!("第 {} 輪藏不起來", run.cycle + 1);

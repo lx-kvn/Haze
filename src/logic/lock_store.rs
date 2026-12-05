@@ -306,6 +306,8 @@ mod tests {
             pid: 4242,
             process_start_time: 133_000_000_000_000_000,
             exe_path: r"C:\Program Files\App\app.exe".into(),
+            app_pid: 4242,
+            app_exe_path: r"C:\Program Files\App\app.exe".into(),
             profile: LockProfile { veil: VeilStyle::Solid, audio: AudioPolicy::Mute, title: TitleDisclosure::Locked },
             placement: Placement { x: -10, y: 20, width: 800, height: 600, state: ShowState::Maximized },
             hidden: HiddenState { original_ex_style: 0x0008_0100, original_layered: true, original_alpha: Some(200) },

@@ -20,6 +20,9 @@ pub const READY_TIMEOUT_MS: u64 = 2000;
 pub const PAINT_MS: u64 = 50;
 /// 變成不透明之後，等這麼久（讓畫面真的合成出去）才藏真視窗。
 pub const COVER_MS: u64 = 34;
+/// 商店式程式（設定、Microsoft Store）：替身蓋好之後真視窗先變全透明，等這麼久才藏，
+/// 工作列預覽拍到的才會是透明的那張（實驗 12，實測等 300 ms 有效，更短的沒試）。
+pub const FRAME_FADE_MS: u64 = 300;
 
 /// 每次檢查時看到的狀況。時間都是「從開始準備起算」的毫秒。
 #[derive(Clone, Copy, Debug)]
@@ -31,6 +34,8 @@ pub struct Observation {
     pub ready_ms: Option<u64>,
     /// 最後一次發現替身被搬走的時間
     pub moved_ms: Option<u64>,
+    /// 替身蓋好之後，真視窗先變透明再等多久才藏：一般 0（不用先透明），商店式程式 `FRAME_FADE_MS`
+    pub fade_ms: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +45,8 @@ pub enum Step {
     Repaint,
     /// 替身變成不透明
     Reveal,
+    /// 真視窗先變全透明（還不藏）。只有 `fade_ms` 大於 0 才會有這一步
+    Fade,
     /// 藏真視窗、正式上鎖
     Commit,
     /// 目標不見了：丟掉替身，什麼都不說
@@ -54,6 +61,7 @@ pub enum Phase {
     Settling,
     Painting { since_ms: u64 },
     Covering { since_ms: u64 },
+    Fading { since_ms: u64 },
 }
 
 impl Phase {
@@ -85,7 +93,17 @@ impl Phase {
                 }
             }
             Phase::Covering { since_ms } => {
-                if o.now_ms.saturating_sub(since_ms) >= COVER_MS { Step::Commit } else { Step::Wait }
+                if o.now_ms.saturating_sub(since_ms) < COVER_MS {
+                    Step::Wait
+                } else if o.fade_ms > 0 {
+                    *self = Phase::Fading { since_ms: o.now_ms };
+                    Step::Fade
+                } else {
+                    Step::Commit
+                }
+            }
+            Phase::Fading { since_ms } => {
+                if o.now_ms.saturating_sub(since_ms) >= o.fade_ms { Step::Commit } else { Step::Wait }
             }
         }
     }
@@ -149,7 +167,7 @@ mod tests {
     use super::*;
 
     fn obs(now_ms: u64, ready_ms: Option<u64>, moved_ms: Option<u64>) -> Observation {
-        Observation { now_ms, target_ok: true, ready_ms, moved_ms }
+        Observation { now_ms, target_ok: true, ready_ms, moved_ms, fade_ms: 0 }
     }
 
     /// 每 15 ms 看一次，回傳每個非 Wait 步驟發生的時間
@@ -180,6 +198,27 @@ mod tests {
     }
 
     #[test]
+    fn app_frame_fades_after_cover_then_waits_before_commit() {
+        // 商店式程式：蓋好 → 先透明 → 等 FRAME_FADE_MS 才藏
+        let mut phase = Phase::default();
+        let mut out = Vec::new();
+        for now in (0..2000).step_by(15) {
+            let o = Observation { now_ms: now, target_ok: true, ready_ms: Some(0), moved_ms: None, fade_ms: FRAME_FADE_MS };
+            let s = phase.step(o);
+            if s != Step::Wait {
+                out.push((now, s));
+            }
+            if s == Step::Commit {
+                break;
+            }
+        }
+        let kinds: Vec<Step> = out.iter().map(|s| s.1).collect();
+        assert_eq!(kinds, [Step::Repaint, Step::Reveal, Step::Fade, Step::Commit]);
+        assert!(out[2].0 - out[1].0 >= COVER_MS, "替身蓋好之後才透明");
+        assert!(out[3].0 - out[2].0 >= FRAME_FADE_MS, "透明之後等夠久才藏");
+    }
+
+    #[test]
     fn moved_once_waits_for_quiet() {
         // +141 ms（出現後 125 ms）被搬一次
         let steps = run(16, |now| (now >= 141).then_some(141));
@@ -198,7 +237,7 @@ mod tests {
     fn target_gone_drops_in_every_phase() {
         for start in [Phase::Settling, Phase::Painting { since_ms: 0 }, Phase::Covering { since_ms: 0 }] {
             let mut p = start;
-            let o = Observation { now_ms: 5000, target_ok: false, ready_ms: Some(0), moved_ms: None };
+            let o = Observation { now_ms: 5000, target_ok: false, ready_ms: Some(0), moved_ms: None, fade_ms: 0 };
             assert_eq!(p.step(o), Step::DropTargetGone);
         }
     }

@@ -5,7 +5,7 @@
 //! 座標一律是螢幕實體像素：每個會碰到座標的函式都暫時把「這條執行緒」切成
 //! per-monitor DPI aware（V2），用完切回原本的設定，不管整個程式設成什麼都一樣。
 
-use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND};
+use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, LPARAM};
 use windows::Win32::Security::{
     GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_MANDATORY_LABEL, TOKEN_QUERY,
     TokenIntegrityLevel,
@@ -18,9 +18,10 @@ use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GA_ROOT, GW_OWNER, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowTextLengthW,
-    GetWindowTextW, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
+    EnumChildWindows, GA_ROOT, GW_OWNER, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindow,
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
 };
+use windows::core::BOOL;
 
 use crate::model::{Hwnd, Placement};
 
@@ -31,9 +32,36 @@ pub struct WindowInfo {
     /// 行程建立時間（FILETIME，100 ns 為單位、從 1601 年起算）。拿來核對視窗代碼沒被重複使用。
     pub process_start_time: u64,
     pub exe_path: String,
+    /// 使用者眼中「這是哪個程式」：名稱、圖示、程式規則、靜音都看這兩個（實驗 12）。
+    /// 一般視窗就是 `pid`／`exe_path`；商店式程式（設定、Microsoft Store）的最上層視窗屬於
+    /// `ApplicationFrameHost.exe`，這兩個是裡面那層 `Windows.UI.Core.CoreWindow` 的程式。
+    /// `pid`／`exe_path` 照舊是最上層視窗自己的，守衛和當機還原核對視窗要用它。
+    pub app_pid: u32,
+    pub app_exe_path: String,
     pub title: String,
     pub class_name: String,
     pub placement: Placement,
+}
+
+/// 商店式程式的外框類別（實驗 12）
+pub const APP_FRAME_CLASS: &str = "ApplicationFrameWindow";
+const CORE_WINDOW_CLASS: &str = "Windows.UI.Core.CoreWindow";
+
+/// 外框裡面那層程式（CoreWindow）的 pid。找不到（例如被最小化時 CoreWindow 被搬出外框）回 None。
+fn framed_app_pid(frame: HWND, frame_pid: u32) -> Option<u32> {
+    unsafe extern "system" fn cb(h: HWND, l: LPARAM) -> BOOL {
+        let out = unsafe { &mut *(l.0 as *mut Vec<HWND>) };
+        out.push(h);
+        true.into()
+    }
+    let mut kids: Vec<HWND> = Vec::new();
+    unsafe {
+        let _ = EnumChildWindows(Some(frame), Some(cb), LPARAM(&mut kids as *mut _ as isize));
+    }
+    kids.into_iter()
+        .filter(|&c| class_name(c) == CORE_WINDOW_CLASS)
+        .filter_map(window_pid)
+        .find(|&p| p != frame_pid)
 }
 
 /// 不能鎖的原因（ADR-0015）。
@@ -103,13 +131,23 @@ pub fn info(hwnd: Hwnd) -> Option<WindowInfo> {
     let (exe_path, process_start_time) = with_process(pid, |p| (exe_path_of(p), start_time_of(p)))
         .map(|(e, t)| (e.unwrap_or_default(), t.unwrap_or(0)))
         .unwrap_or_default();
+    let class = class_name(h);
+    let (app_pid, app_exe_path) = match (class == APP_FRAME_CLASS).then(|| framed_app_pid(h, pid)).flatten() {
+        Some(ap) => match with_process(ap, exe_path_of).flatten() {
+            Some(e) if !e.is_empty() => (ap, e),
+            _ => (pid, exe_path.clone()),
+        },
+        None => (pid, exe_path.clone()),
+    };
     Some(WindowInfo {
         hwnd,
         pid,
         process_start_time,
         exe_path,
+        app_pid,
+        app_exe_path,
         title: window_title(h),
-        class_name: class_name(h),
+        class_name: class,
         placement: get_placement(hwnd)?,
     })
 }

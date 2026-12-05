@@ -280,7 +280,7 @@ fn lock_all(run: &mut Run) {
     for mut s in std::mem::take(&mut run.slots) {
         let profile = LockProfile { veil: run.style, audio: AudioPolicy::Mute, title: TitleDisclosure::AppName };
         let hwnd = s.stand_in.as_ref().and_then(StandIn::hwnd);
-        match run.locks.lock(s.id, &s.info, profile, hwnd) {
+        match run.locks.lock(s.id, &s.info, profile, hwnd, None) {
             Ok(()) => {
                 // app 每鎖一個就存一次
                 let _ = run.locks.save();
