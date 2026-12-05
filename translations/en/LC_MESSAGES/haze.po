@@ -288,11 +288,17 @@ msgstr "Reset Master Password"
 msgid "先確認是你本人，再設定新的主密碼。"
 msgstr "Confirm it’s you, then set a new master password."
 
-msgid "請在 {} 後再試，或使用 Windows Hello"
-msgstr "Try again in {}, or use Windows Hello"
+msgid "您輸入太多次錯誤的密碼，\n請 {} 後再試，或使用 Windows Hello"
+msgstr "Too many incorrect passwords.\nTry again in {}, or use Windows Hello"
 
-msgid "錯誤太多次，請在 {} 後再試"
-msgstr "Too many attempts. Try again in {}"
+msgid "您輸入太多次錯誤的密碼，\n請 {} 後再試"
+msgstr "Too many incorrect passwords.\nTry again in {}"
+
+msgid "{} 分 {} 秒"
+msgstr "{} min {} sec"
+
+msgid "{} 秒"
+msgstr "{} sec"
 
 msgid "主密碼"
 msgstr "Master password"

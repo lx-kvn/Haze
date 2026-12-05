@@ -75,6 +75,7 @@ slint::slint! {
                             Button { text: "晃動"; clicked => { root.act("shake"); } }
                             Button { text: "錯誤訊息"; clicked => { root.act("error"); } }
                             Button { text: "倒數 30 秒"; clicked => { root.act("wait"); } }
+                            Button { text: "倒數 1 分半"; clicked => { root.act("wait90"); } }
                             Button { text: "忙碌 3 秒"; clicked => { root.act("busy"); } }
                             Button { text: "成功淡出"; clicked => { root.act("success"); } }
                             Button { text: "鎖頭打開"; clicked => { root.act("open-lock"); } }
@@ -874,6 +875,21 @@ fn act(what: &str) {
             s.card().set_error(&haze::i18n::tr("Windows Hello 沒有通過，再試一次或輸入主密碼"));
         }),
         "wait" => with_last(|_, s| {
+            s.show_card(CardPurpose::Unlock);
+            s.card().set_wait(Some(Duration::from_secs(30)));
+        }),
+        // 腳本裡的「wait」是多等一步，要拍倒數用這個（有分鐘的樣子）
+        "wait90" => with_last(|_, s| {
+            s.show_card(CardPurpose::Unlock);
+            s.card().set_wait(Some(Duration::from_secs(90)));
+        }),
+        // 獨立解鎖視窗（U1～U4）進入倒數：看視窗會不會跟著長高
+        "uwait90" => {
+            if let Some(w) = g.unlock.borrow().as_ref() {
+                w.card().set_wait(Some(Duration::from_secs(90)));
+            }
+        }
+        "wait30" => with_last(|_, s| {
             s.show_card(CardPurpose::Unlock);
             s.card().set_wait(Some(Duration::from_secs(30)));
         }),

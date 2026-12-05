@@ -27,6 +27,11 @@ export component UnlockWindow inherits Window {
     callback forgot-hello();
     callback forgot-account();
     callback cancel-clicked();
+    // 內容變高或變矮了（例如出現兩行的錯誤等待倒數）：Rust 改視窗大小，不然最下面那排會被切掉
+    callback want-size-changed();
+    changed want-height => {
+        root.want-size-changed();
+    }
 
     public function shake-and-clear() {
         card.shake-and-clear();

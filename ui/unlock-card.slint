@@ -355,8 +355,12 @@ export component UnlockCard inherits Rectangle {
         }
     }
 
-    property <string> wait-clock: floor(root.wait-seconds / 60) + ":" + (mod(root.wait-seconds, 60) < 10 ? "0" : "") + mod(root.wait-seconds, 60);
-    property <string> wait-text: root.hello-available ? @tr("請在 {} 後再試，或使用 Windows Hello", root.wait-clock) : @tr("錯誤太多次，請在 {} 後再試", root.wait-clock);
+    // 「1 分 30 秒」；不到一分鐘只寫「45 秒」（2026-12-05 使用者要求，原本是 1:30）
+    property <int> wait-min: floor(root.wait-seconds / 60);
+    property <int> wait-sec: mod(root.wait-seconds, 60);
+    property <string> wait-clock: root.wait-min > 0 ? @tr("{} 分 {} 秒", root.wait-min, root.wait-sec) : @tr("{} 秒", root.wait-sec);
+    // 固定在「密碼，」後面換行：自動斷行會斷在「或使／用」，而且秒數一變斷點就跳
+    property <string> wait-text: root.hello-available ? @tr("您輸入太多次錯誤的密碼，\n請 {} 後再試，或使用 Windows Hello", root.wait-clock) : @tr("您輸入太多次錯誤的密碼，\n請 {} 後再試", root.wait-clock);
 
     // ── 陰影：真的高斯模糊，九宮格貼圖（src/ui/shadow.rs；2026-12-02 使用者回饋疊方塊的陰影有硬邊） ──
     if !root.plain: CardShadow {

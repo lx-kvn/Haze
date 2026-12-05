@@ -183,6 +183,18 @@ impl UnlockWindow {
             ui.on_hello_clicked(move || f(UnlockAction::Hello));
             let f = on_action.clone();
             ui.on_cancel_clicked(move || f(UnlockAction::Cancel));
+            // 內容高度變了（例如出現兩行的錯誤等待倒數）：視窗跟著改高度，左上角不動
+            let weak = ui.as_weak();
+            ui.on_want_size_changed(move || {
+                // 等一下再做：Slint 自己會先照最小高度把視窗撐大，但它以為有系統標題列，會多撐 30 左右，
+                // 要在它之後把多的收回來（2026-12-05 實測：自己先調好 +20，接著被它撐成 +58）
+                let weak = weak.clone();
+                slint::Timer::single_shot(Duration::from_millis(50), move || {
+                    if let Some(ui) = weak.upgrade() {
+                        fit_height(&ui);
+                    }
+                });
+            });
             let f = on_action.clone();
             let weak = ui.as_weak();
             ui.window().on_close_requested(move || {
@@ -295,4 +307,25 @@ impl UnlockWindow {
 /// 視窗要的 client 大小（邏輯像素）：寬度由卡片決定，高度是版面的建議高度
 fn client_size(ui: &UnlockUi) -> (f32, f32) {
     (ui.get_want_width(), ui.get_want_height())
+}
+
+/// 視窗已經出現之後內容變高／變矮：照「Slint 現在的內容高度差多少」把整個視窗加高或縮短，左上角不動。
+/// 用差值、不自己推外框厚度，Slint 先撐大過頭的那截也一起收回。
+/// 還沒綁上（剛建立）時不用管，出現時 ChromeEvent::Ready 會照最新的建議高度擺。
+fn fit_height(ui: &UnlockUi) {
+    let Some(h) = chrome::hwnd_of(ui.window()) else { return };
+    let want = ui.get_want_height();
+    let now = ui.window().size().to_logical(ui.window().scale_factor()).height;
+    let delta = ((want - now) * ui.window().scale_factor()).round() as i32;
+    if delta == 0 {
+        return;
+    }
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos};
+    unsafe {
+        let mut r = RECT::default();
+        if GetWindowRect(h.to_win(), &mut r).is_ok() {
+            let _ = SetWindowPos(h.to_win(), None, 0, 0, r.right - r.left, r.bottom - r.top + delta, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
 }
