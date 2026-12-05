@@ -44,7 +44,7 @@ description: 發布 Haze 新版本到 GitHub Release：決定版本號、改 Car
 
 - 標籤要跟 `Cargo.toml` 的版本一致，不一致 CI 會失敗：
   ```
-  git tag v<版本>
+  git tag -a v<版本> -m "Haze <版本>"
   git push origin v<版本>
   ```
 - `.github/workflows/release.yml` 會用同一支 `tools/build-release.ps1` 打包、附建置來源證明、建**草稿** Release（只有自己看得到）。
@@ -116,6 +116,9 @@ description: 發布 Haze 新版本到 GitHub Release：決定版本號、改 Car
 - 跟使用者回報 Release 網址。
 
 ## 坑
+
+- 標籤要用 `git tag -a ... -m ...`：這台電腦的 git 設定一律要帶說明的標籤，只打 `git tag v<版本>` 會失敗（`fatal: no tag message?`，2026-12-06）。
+- `SHA256SUMS.txt` 是 Windows 換行，Git Bash 的 `sha256sum -c` 要先 `tr -d ''` 才讀得懂。
 
 - `installer/haze.iss` [Code] 裡的 mutex 和兩個事件名字（`Haze-SingleInstance-…`、`Haze-RequestExit-…`、`Haze-ExitCancelled-…`）要跟 `src/win/instance.rs` 一樣，改一邊就要改另一邊。
 - `installer/haze.iss` 的 `AppId` 永遠不能改，不然升級會變成裝兩份。
